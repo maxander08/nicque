@@ -1,0 +1,58 @@
+/* Media player (Projector window: audio and video files).
+   Uses the GUI layer's --k-* tokens: warm paper surfaces, hairlines, the 2px radius and the one vermilion accent.
+   Every selector is namespaced .mp-* / .mp so nothing else in the shell or the nodes is touched. No font-family is set here:
+   the face is inherited from the dialog (typography.css); the readout uses the shared .mono class. */
+
+.mp { position: relative; container-type: inline-size; outline: none; }
+.mp.audio { width: min(720px, 90%); }
+.mp.video { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; background: #000; border: 1px solid var(--k-rule); border-radius: var(--k-r); }
+.mp.video:fullscreen { border: 0; border-radius: 0; }
+.mp.video:focus-visible, .mp.audio:focus-visible { outline: 2px solid var(--k-accent); outline-offset: 2px; }
+
+/* video picture */
+.mp-screen { position: relative; flex: 1 1 auto; min-height: 0; display: grid; place-items: center; overflow: hidden; border-radius: var(--k-r); cursor: pointer; }
+.mp-video { width: 100%; height: 100%; object-fit: contain; background: #000; display: block; }
+.mp-big { position: absolute; width: 64px; height: 64px; display: grid; place-items: center; background: rgb(23 22 21 / 0.82); border: 1px solid var(--k-rule-2); border-radius: var(--k-r); color: var(--k-ink); pointer-events: none; }
+
+/* control bar */
+.mp-bar { display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 8px 0 8px; background: var(--k-2); border: 1px solid var(--k-rule-2); border-radius: var(--k-r); color: var(--k-ink); transition: opacity var(--dur-panel), transform var(--dur-panel); }
+.mp.video .mp-bar { position: absolute; left: 12px; right: 12px; bottom: 12px; background: rgb(23 22 21 / 0.92); }
+.mp.video.idle.playing:not(.open) .mp-bar { opacity: 0; transform: translateY(6px); pointer-events: none; }
+.mp.video.idle.playing:not(.open) .mp-screen { cursor: none; }
+
+.mp-play, .mp-btn { flex: none; display: inline-grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: var(--k-r); background: none; color: var(--k-ink-2); transition: background var(--dur-micro), color var(--dur-micro); }
+.mp-btn:hover { background: var(--k-3); color: var(--k-ink); }
+.mp-btn[aria-pressed='true'], .mp-btn[aria-expanded='true'] { background: var(--k-3); color: var(--k-ink); }
+.mp-play { background: var(--k-accent); color: var(--k-accent-ink); }
+.mp-play:hover { background: var(--k-accent-hi); }
+.mp-play svg { fill: currentColor; }
+.mp .mp-play:focus-visible { outline-color: var(--k-ink); outline-offset: 2px; }
+
+.mp-time { flex: none; min-width: 7ch; font-size: 12px; color: var(--k-ink-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+/* sliders */
+.mp-range { -webkit-appearance: none; appearance: none; flex: 1 1 auto; min-width: 0; height: 24px; margin: 0; padding: 0; background: none; cursor: pointer; --p: 0%; }
+.mp-range:disabled { cursor: default; opacity: 0.45; }
+.mp-range::-webkit-slider-runnable-track { height: 3px; border-radius: 0; background: linear-gradient(to right, var(--k-accent) var(--p), var(--k-rule-2) var(--p)); }
+.mp-range::-moz-range-track { height: 3px; border-radius: 0; background: var(--k-rule-2); }
+.mp-range::-moz-range-progress { height: 3px; border-radius: 0; background: var(--k-accent); }
+.mp-range::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 10px; height: 10px; margin-top: -3.5px; border: 0; border-radius: 1px; background: var(--k-ink); transition: transform var(--dur-micro); }
+.mp-range::-moz-range-thumb { width: 10px; height: 10px; border: 0; border-radius: 1px; background: var(--k-ink); }
+.mp-range:hover:not(:disabled)::-webkit-slider-thumb, .mp-range:focus-visible::-webkit-slider-thumb { transform: scale(1.3); }
+.mp .mp-range:focus-visible { outline-offset: 2px; }
+
+.mp-vol { flex: none; display: flex; align-items: center; gap: 2px; }
+.mp-volume { flex: none; width: 72px; }
+
+/* “more” menu: the shared .menu-pop, anchored above the bar */
+.mp-more { position: relative; flex: none; }
+.mp .mp-menu { top: auto; bottom: calc(100% + 10px); left: auto; right: 0; min-width: 200px; max-height: min(70vh, 340px); overflow: auto; z-index: 130; }
+.mp-menu-h { padding: 6px 14px 4px; font-size: 10.5px; font-weight: 500; letter-spacing: var(--k-track); text-transform: uppercase; color: var(--k-ink-3); }
+.mp-opt { display: inline-flex; align-items: center; gap: 8px; }
+.mp-menu button[aria-checked='true'] { color: var(--k-accent-hi); }
+
+/* narrow windows: the volume slider folds away, the mute button stays */
+@container (max-width: 480px) {
+  .mp-volume { display: none; }
+  .mp-bar { gap: 6px; }
+}

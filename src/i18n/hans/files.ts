@@ -244,4 +244,14 @@ export const files: Record<string, string> = {
   'Add to the text': '加入文字',
   'Click a character to enlarge it; double-click to add it to the text above.': '点击字符可放大；双击可加入上方文字。',
   'This browser couldn’t load the font, so it can’t be previewed. The file may be damaged. The Details and Hex tabs still show what’s in it.': '此浏览器无法载入该字体，因此无法预览。文件可能已损坏。“详情”和“十六进制”标签页仍可查看其内容。',
+  /* media player (Projector window) */
+  'Media player': '媒体播放器',
+  'Play': '播放',
+  'Unmute': '取消静音',
+  'Seek': '播放进度',
+  '{a} of {b}': '{a} / {b}',
+  'Playback speed': '播放速度',
+  'Normal': '正常',
+  'More options': '更多选项',
+  'Picture in picture': '画中画',
 };

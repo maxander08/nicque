@@ -19,6 +19,7 @@ import { ImageCanvas } from './NodeView';
 import { Icon } from './icons';
 import { Modal } from './Modal';
 import { FontStage } from './FontStage';
+import { MediaPlayer } from './MediaPlayer';
 import { EntriesStage, HexStage, LISTABLE_ARCHIVES, useArchiveListing, useSheetRows, useSniffedText } from './FileViews';
 import { saveBlob } from './saveBlob';
 
@@ -175,8 +176,8 @@ function FileStage({ v }: { v: View }) {
       else if (file.type === 'font') body = <FontStage file={file} info={info} blob={blob.blob} />;
       else if (file.type === 'image') body = <div className="pw-img"><img src={blob.url} alt={file.name} onError={() => v.image ? undefined : setPlayFailed('This browser couldn’t draw this picture. The Hex and Details tabs still show what’s in it.')} /></div>;
       else if (file.type === 'pdf') body = <iframe className="pw-frame" src={blob.url} title={file.name} />;
-      else if (file.type === 'audio') body = <div className="pw-media"><span className="pw-badge">{'.' + file.ext.toUpperCase()}</span><audio controls src={blob.url} aria-label={file.name} onError={() => setPlayFailed('This browser can’t play this audio format. Download the file to play it elsewhere, or use the Hex tab to look inside.')} /></div>;
-      else body = <video className="pw-video" controls src={blob.url} aria-label={file.name} onError={() => setPlayFailed('This browser can’t play this video format. Download the file to play it elsewhere, or use the Hex tab to look inside.')} />;
+      else if (file.type === 'audio') body = <div className="pw-media"><span className="pw-badge">{'.' + file.ext.toUpperCase()}</span><MediaPlayer kind="audio" src={blob.url} name={file.name} duration={info?.duration} onError={() => setPlayFailed('This browser can’t play this audio format. Download the file to play it elsewhere, or use the Hex tab to look inside.')} /></div>;
+      else body = <MediaPlayer kind="video" src={blob.url} name={file.name} duration={info?.duration} onError={() => setPlayFailed('This browser can’t play this video format. Download the file to play it elsewhere, or use the Hex tab to look inside.')} />;
       break;
     case 'text': case 'source': body = <TextStage text={text ?? ''} cut={textCut} name={file.name} label={mode === 'source' ? tr('Source code') : undefined} />; break;
     case 'preview': body = <iframe className="pw-frame light" sandbox="" srcDoc={text} title={file.name} />; break;
