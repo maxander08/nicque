@@ -15,6 +15,15 @@
 .tp-cover.has-img { background: transparent; }
 .tp-cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; object-position: center; display: block; }
 .tp-cover svg { opacity: 0.7; }
+/* A found song or album sits in the same ring as the file in a File node (same inset from the node, same border weight and strength, same
+   room inside it), so the cover is framed and spaced exactly like the .XLSX and the video sample. The ring is the border, so the cover
+   drops its own hairline instead of carrying two. The cover is sized so cover, title and artist fit the ring whatever the language. */
+.node .node-body:has(> .tp-face.ready) { padding: 0; top: 32px; bottom: 10px; left: 10px; right: 10px; }
+.tp-face.ready { box-sizing: border-box; padding: var(--file-pad); gap: 4px; border: var(--file-ring-w) solid color-mix(in srgb, var(--c) var(--file-ring-mix), transparent); border-radius: 8px; overflow: hidden; }
+.tp-face.ready .tp-cover { width: min(78px, 100%); height: auto; aspect-ratio: 1; max-height: 78px; box-shadow: none; }
+.tp-face.ready .tp-name { margin-top: calc(var(--file-gap) - 4px); }
+/* Arabic and Hebrew titles read, centre and ellipsise from the right side, like the names in the Projector. */
+.tp-face.ready .tp-name, .tp-face.ready .tp-sub { unicode-bidi: plaintext; }
 .tp-face.loading .tp-cover { animation: tpPulse 1.4s ease-in-out infinite; }
 .tp-name { max-width: 100%; font-size: 11px; line-height: 1.2; font-weight: 500; color: #fff; letter-spacing: 0; text-transform: none; overflow-wrap: anywhere; }
 .tp-sub { max-width: 100%; font-size: 9.5px; line-height: 1.2; opacity: 0.72; letter-spacing: 0; text-transform: none; font-variant-numeric: tabular-nums; }

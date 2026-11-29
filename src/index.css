@@ -400,8 +400,10 @@ fieldset.driven { margin: 0; padding: 0; border: 0; min-width: 0; opacity: 0.5; 
 /* ───── Files: one node per kind of file. The face is a drop target (and a button) until it holds a file. ───── */
 .file-input { display: none; }
 /* One weight and strength for the inner border of every file face: the File nodes (.file-face.full) and the Projector's picture frame (.pf-frame). */
-:root { --file-ring-w: 1.5px; --file-ring-mix: 35%; }
-.file-face { width: 100%; height: 100%; min-width: 0; padding: 6px 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-align: center; color: inherit; font: inherit; background: transparent; border: var(--file-ring-w) dashed color-mix(in srgb, var(--c) 55%, transparent); border-radius: 8px; cursor: pointer; transition: background var(--dur-micro), border-color var(--dur-micro); }
+:root { --file-ring-w: 1.5px; --file-ring-mix: 35%; --file-pad: 8px; --file-gap: 8px; }
+/* --file-pad is the room between a file face's ring and what it holds, on all four sides; --file-gap is the room between the picture (or badge)
+   and the name under it. Both are the same, so the face is spaced evenly across and down. */
+.file-face { width: 100%; height: 100%; min-width: 0; box-sizing: border-box; padding: var(--file-pad); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-align: center; color: inherit; font: inherit; background: transparent; border: var(--file-ring-w) dashed color-mix(in srgb, var(--c) 55%, transparent); border-radius: 8px; cursor: pointer; transition: background var(--dur-micro), border-color var(--dur-micro); }
 .file-face:hover:not(:disabled), .file-face:focus-visible { border-color: var(--c); background: color-mix(in srgb, var(--c) 10%, transparent); outline: none; }
 .file-face:disabled { cursor: default; }
 .file-face.full { border-style: solid; border-color: color-mix(in srgb, var(--c) var(--file-ring-mix), transparent); }
@@ -414,10 +416,13 @@ fieldset.driven { margin: 0; padding: 0; border: 0; min-width: 0; opacity: 0.5; 
 .ff-exts { font-size: 8.5px; line-height: 1.25; letter-spacing: 0.03em; opacity: 0.6; max-width: 100%; word-spacing: 2px; }
 .ff-badge { flex: none; max-width: 100%; padding: 3px 9px; border: 1.5px solid currentColor; border-radius: 6px; font-size: 15px; line-height: 1.1; font-weight: 700; letter-spacing: 0.03em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ff-badge.bad { color: var(--warn); }
-.ff-thumb { flex: 1 1 0; min-height: 0; width: 100%; display: block; border-radius: 4px; overflow: hidden; background: #000; }
+.ff-thumb { flex: 1 1 0; min-height: 0; width: 100%; display: flex; justify-content: center; border-radius: 4px; overflow: hidden; }
+/* The picture is sized to its own proportions, so the room around it inside the ring is the same on every side (no black bars). */
+.ff-thumb .imgcv { width: auto; height: 100%; max-width: 100%; border-radius: 4px; object-fit: contain; background: #000; }
 .ff-name { max-width: 100%; font-size: 10.5px; line-height: 1.2; color: #e8f2ff; }
+.file-face .ff-name { margin-top: calc(var(--file-gap) - 4px); unicode-bidi: plaintext; }
 .ff-meta { max-width: 100%; font-size: 9.5px; line-height: 1.2; opacity: 0.65; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.node.f-file .node-body { padding: 0; top: 30px; bottom: 10px; left: 10px; right: 10px; }
+.node.f-file .node-body { padding: 0; top: 32px; bottom: 10px; left: 10px; right: 10px; }
 .node.f-file .node-title { left: 14px; right: 12px; }
 
 /* inspector */
@@ -468,6 +473,9 @@ fieldset.driven { margin: 0; padding: 0; border: 0; min-width: 0; opacity: 0.5; 
 .pf .pf-brand .brand-logo { max-width: none; }
 .pf .proj-text { font-size: 10.5px; line-height: 1.25; margin-top: 0; color: #2fd9cf; text-align: left; min-width: 0; overflow: hidden; align-self: center; }
 .pf .ff-name { color: #d7fffb; }
+/* A framed preview (a text or spreadsheet frame, a song's cover) gets the same room above the name as a File node. A video is shown without a frame, so it keeps its own. */
+.pf .pf-slot + .ff-name { margin-top: calc(var(--file-gap) - 3px); }
+.pf:has(.pf-frame.vid) .pf-slot + .ff-name { margin-top: 0; }
 
 /* Map and Globe: the picture on the node (still) and in the full-size window (draggable). Black, white and thin lines, like every Behavior. */
 .place-wrap { position: relative; width: 100%; height: 100%; border-radius: 6px; overflow: hidden; background: #000; }
