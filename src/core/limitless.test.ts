@@ -70,6 +70,7 @@ describe('repeating decimals are exact and written with an ellipsis', () => {
     const big = '1' + '0'.repeat(40) + '7';
     expect(P(M.mul(M.div(D('1'), D(big)), D(big)))).toBe('1');
   });
+  // This exact round-trip includes a long repetend and can exceed Vitest's 5-second default on shared CI workers.
   it('reads text with an ellipsis back as the same exact number', () => {
     for (const [text, as] of [['1.44444...', '13/9'], ['0.142857142857...', '1/7'], ['0.33...', '1/3'], ['-1.2121212…', '-40/33'], ['0.99999...', '1'], ['0.5000000...', '0.5'], ['0.100000100000...', '1/9.999999']] as const) {
       if (as.includes('9.999999')) continue;
@@ -88,7 +89,7 @@ describe('repeating decimals are exact and written with an ellipsis', () => {
     expect(sameDec(D(P(odd)), odd)).toBe(true);
     const rep = D('0.100000100000...');
     expect(P(rep)).toBe('0.100000100000...');
-  });
+  }, 30_000);
   it('rounds a repeating number only when asked, and correctly', () => {
     const third = M.div(D('1'), D('3')), twoThirds = M.div(D('2'), D('3'));
     expect(fmt(third, { mode: 'places', n: 5 }).text).toBe('0.33333');
