@@ -32,6 +32,10 @@ export const kindName = (t: MusicItem['type']) => (t === 'song' ? tr('Song') : t
 /** What a third-party node shows on its face. */
 export function ThirdPartyFace({ view }: { view: Record<string, any> }) {
   const it = view.item as MusicItem | undefined;
+  if (!it && (view.state === undefined || view.state === 'empty')) {
+    // Nothing to show yet: just the quiet cover, centred (the hint lives in the inspector and the accessible name).
+    return <div className="tp-face empty" role="img" aria-label={tr('Add a link or a title')}><Cover /></div>;
+  }
   if (!it) {
     const msg = view.state === 'loading' ? tr('Looking it up…') : view.state === 'error' ? tr('Not found') : tr('Add a link or a title');
     return <div className={`tp-face ${view.state ?? 'empty'}`}><Cover /><div className="tp-name clamp2" title={view.state === 'error' ? tr(String(view.message ?? '')) : undefined}>{msg}</div></div>;
@@ -48,7 +52,7 @@ export function ThirdPartyFace({ view }: { view: Record<string, any> }) {
 
 /** A tiny sample for the library tile. */
 export function ThirdPartyPreview() {
-  return <div className="tp-face empty"><Cover /><div className="tp-name clamp2">{tr('Add a link or a title')}</div></div>;
+  return <div className="tp-face empty" aria-hidden="true"><Cover /></div>;
 }
 
 const STATE_TEXT: Record<SubState, string> = {

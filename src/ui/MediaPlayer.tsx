@@ -5,7 +5,7 @@
 //
 // Keys (when the player has focus): Space or K play / pause · ← → skip 5 s · J L skip 10 s · ↑ ↓ volume · M mute ·
 // F full screen (video) · 0–9 jump to 0–90 % · Home / End.
-import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { tr } from '../i18n';
 import { Icon } from './icons';
 import './mediaplayer.css';
@@ -53,6 +53,19 @@ function Kebab() {
   );
 }
 
+/** The area a pop-up may use: the window, narrowed by every scrolling or clipping ancestor (the Projector's music stage scrolls and would cut a menu off). */
+function visibleBounds(from: HTMLElement | null) {
+  const vv = window.visualViewport;
+  let top = 0, bottom = vv ? vv.height : window.innerHeight;
+  for (let el = from?.parentElement ?? null; el && el !== document.body; el = el.parentElement) {
+    const o = getComputedStyle(el).overflowY;
+    if (o === 'visible') continue;
+    const r = el.getBoundingClientRect();
+    top = Math.max(top, r.top); bottom = Math.min(bottom, r.bottom);
+  }
+  return { top, bottom };
+}
+
 export function MediaPlayer({ kind, src, name, duration: known, onError }: MediaPlayerProps) {
   const video = kind === 'video';
   const root = useRef<HTMLDivElement>(null);
@@ -65,6 +78,8 @@ export function MediaPlayer({ kind, src, name, duration: known, onError }: Media
   const [rate, setRate] = useState(prefs.rate);
   const [loop, setLoop] = useState(false);
   const [menu, setMenu] = useState(false);
+  const [place, setPlace] = useState<{ down: boolean; max?: number }>({ down: false });
+  const menuRef = useRef<HTMLDivElement>(null);
   const [fs, setFs] = useState(false);
   const [idle, setIdle] = useState(false);
   const idleTimer = useRef(0);
@@ -100,6 +115,25 @@ export function MediaPlayer({ kind, src, name, duration: known, onError }: Media
     window.addEventListener('pointerdown', down, true);
     return () => window.removeEventListener('pointerdown', down, true);
   }, [menu]);
+
+  // The menu opens upward by default and flips below the bar when there is no room above it; its height never exceeds the room it has.
+  useLayoutEffect(() => {
+    if (!menu) { setPlace({ down: false }); return; }
+    const measure = () => {
+      const m = menuRef.current, host = m?.parentElement;
+      if (!m || !host) return;
+      const r = host.getBoundingClientRect(), b = visibleBounds(root.current);
+      const need = m.scrollHeight + 2, gap = 10, pad = 8;
+      const up = r.top - gap - Math.max(b.top, 0) - pad, down = b.bottom - r.bottom - gap - pad;
+      // In the Projector's music stage the menu drops below the bar (it would otherwise sit on top of the title and details).
+      const flip = (!video && !!root.current?.closest('.ms-player') && down >= need) || (up < need && down > up);
+      const room = Math.floor(flip ? down : up);
+      setPlace((p) => (p.down === flip && p.max === (room < need ? Math.max(96, room) : undefined) ? p : { down: flip, max: room < need ? Math.max(96, room) : undefined }));
+    };
+    measure();
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  }, [menu, video]);
 
   // Video controls fade out while it plays and the pointer is still.
   const wake = useCallback(() => {
@@ -250,7 +284,7 @@ export function MediaPlayer({ kind, src, name, duration: known, onError }: Media
             <Kebab />
           </button>
           {menu && (
-            <div className="menu-pop mp-menu" role="menu" aria-label={tr('More options')}>
+            <div ref={menuRef} className={`menu-pop mp-menu${place.down ? ' down' : ''}`} style={place.max ? { maxHeight: place.max } : undefined} role="menu" aria-label={tr('More options')}>
               <div className="mp-menu-h">{tr('Playback speed')}</div>
               {SPEEDS.map((r) => (
                 <button key={r} type="button" role="menuitemradio" aria-checked={r === rate} onClick={() => pickRate(r)}>

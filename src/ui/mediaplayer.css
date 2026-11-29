@@ -47,6 +47,7 @@
 /* “more” menu: the shared .menu-pop, anchored above the bar */
 .mp-more { position: relative; flex: none; }
 .mp .mp-menu { top: auto; bottom: calc(100% + 10px); left: auto; right: 0; min-width: 200px; max-height: min(70vh, 340px); overflow: auto; z-index: 130; }
+.mp .mp-menu.down { top: calc(100% + 10px); bottom: auto; }
 .mp-menu-h { padding: 6px 14px 4px; font-size: 10.5px; font-weight: 500; letter-spacing: var(--k-track); text-transform: uppercase; color: var(--k-ink-3); }
 .mp-opt { display: inline-flex; align-items: center; gap: 8px; }
 .mp-menu button[aria-checked='true'] { color: var(--k-accent-hi); }
