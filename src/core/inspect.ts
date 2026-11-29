@@ -128,3 +128,36 @@ export function gzipOriginalSize(b: Uint8Array): number | null {
   if (b.length < 18 || b[0] !== 0x1f || b[1] !== 0x8b) return null;
   return (b[b.length - 4] | (b[b.length - 3] << 8) | (b[b.length - 2] << 16) | (b[b.length - 1] << 24)) >>> 0;
 }
+
+// ---- readable strings inside binary files ---------------------------------------------------------------------------------------------
+
+export interface FoundString { offset: number; text: string }
+
+/**
+ * The runs of readable characters inside bytes that are not text: the words of an old .DOC or .XLS, the table names in an .ACCDB, the
+ * messages in a program. Finds 8-bit runs and UTF-16 (little endian) runs, each at least `min` characters long.
+ */
+export function extractStrings(b: Uint8Array, min = 5, limit = 5000): { items: FoundString[]; more: boolean } {
+  const items: FoundString[] = [];
+  const printable = (c: number) => (c >= 0x20 && c < 0x7f) || c === 0x09;
+  let i = 0;
+  while (i < b.length && items.length < limit) {
+    // UTF-16LE: printable, 0, printable, 0 …
+    if (printable(b[i]) && b[i + 1] === 0 && printable(b[i + 2] ?? 0) && b[i + 3] === 0) {
+      let j = i, s = '';
+      while (j + 1 < b.length && printable(b[j]) && b[j + 1] === 0) { s += String.fromCharCode(b[j]); j += 2; }
+      if (s.length >= min) items.push({ offset: i, text: s });
+      i = Math.max(j, i + 1);
+      continue;
+    }
+    if (printable(b[i])) {
+      let j = i, s = '';
+      while (j < b.length && printable(b[j])) { s += String.fromCharCode(b[j]); j++; }
+      if (s.length >= min && /[A-Za-z0-9]{3}/.test(s)) items.push({ offset: i, text: s });
+      i = j;
+      continue;
+    }
+    i++;
+  }
+  return { items, more: i < b.length };
+}

@@ -10,11 +10,15 @@ import { useSyncExternalStore } from 'react';
 import { useStore } from '../state/store';
 import { Icon } from './icons';
 import { EquationPlot } from './EquationPlot';
+import { SeriesPlot } from './SeriesPlot';
+import { BrandLogo } from './brandlogos';
+import { Cover, ThirdPartyFace, ThirdPartyPreview } from './ThirdParty';
+import { PROVIDER_BY_TYPE, type MusicItem } from '../core/thirdparty';
 import { EngineSteps } from './EngineSteps';
 import { GlobeView, MapView } from './PlaceViews';
 import { fmtCoords, placeLabel, type Place } from '../core/geo';
 import { FileFace, FilePreview, Thumb, useFileDrop } from './FilePanel';
-import { FILE_KIND_BY_TYPE, fmtBytes, type FileDescriptor } from '../core/files';
+import { FILE_KIND_BY_TYPE, fmtBytes, fmtDuration, type FileDescriptor } from '../core/files';
 import { routeLabel } from '../core/convert';
 import { formatText } from '../core/decimal';
 import type { FileKindId } from '../core/files';
@@ -23,7 +27,7 @@ import { fmtClockDate, fmtClockTime, fmtCountdown } from '../i18n/format';
 
 export const FAMILY_VAR: Record<string, string> = {
   sensor: '#ff2a2a', sense: '#6fd3ee', knowledge: '#a259ff', attention: '#f7c52b', fear: '#3ddc97', memory: '#86f0cc', apparatus: '#2fd6c0',
-  emotion: '#ff8a50', behavior: '#f4f4f4', projector: '#2fd9cf', node: '#ffc933', strmod: '#6ee05a', data: '#e84dff', timekeeping: '#ff7ac6', quantity: '#b6e34a', file: '#3aa0ff', actor: '#ff9f43', engine: '#e6c48a', info: '#7b8cff', workspace: '#c9a3ff',
+  emotion: '#ff8a50', behavior: '#f4f4f4', projector: '#2fd9cf', node: '#ffc933', strmod: '#6ee05a', data: '#e84dff', timekeeping: '#ff7ac6', quantity: '#b6e34a', file: '#3aa0ff', actor: '#ff9f43', engine: '#e6c48a', info: '#7b8cff', workspace: '#c9a3ff', applemusic: '#ff4d5e', spotify: '#1ed760', tidal: '#ffffff',
 };
 
 const TK_STATE: Record<string, string> = { idle: 'Ready', running: 'Running', paused: 'Paused', done: 'Done', stopped: 'Stopped', limit: 'Limit reached', armed: 'Armed', ringing: 'Ringing', snoozed: 'Snoozed' };
@@ -117,6 +121,16 @@ function ProjectorFace({ view }: { view: Record<string, any> }) {
   if (k === 'number') { const n = String(view.text).length; return <div className={`big n${n > 8 ? 3 : n > 5 ? 2 : 1}`} style={fs}>{view.text}</div>; }
   if (k === 'plot') return <EquationPlot plot={view.plot} />;
   if (k === 'text' || k === 'data') return <div className="proj-text pre clamp4" style={fs}>{String(view.text ?? '').slice(0, 360)}</div>;
+  if (k === 'music') {
+    const m = view.item as MusicItem;
+    return (
+      <div className="pf tp-pf">
+        <Cover src={m.artwork} />
+        <span className="ff-name clamp1" title={m.title}>{m.title}</span>
+        <span className="ff-meta">{m.artist || m.provider}</span>
+      </div>
+    );
+  }
   if (k === 'file') {
     const f = view.file as FileDescriptor;
     return (
@@ -214,6 +228,7 @@ function NodeViewImpl({ node, def, selected, conn, prefix, ro }: Props) {
     return typeof d === 'string' && v === d ? tr(v) : v;
   };
 
+  const provider = PROVIDER_BY_TYPE.get(def.type);
   const fileKind = FILE_KIND_BY_TYPE.get(def.type);
   const drop = useFileDrop(node.id, !fileKind || ro);
   const setParam = (patch: Record<string, unknown>, key?: string) => useStore.getState().setNodeParams(node.id, patch, key);
@@ -289,6 +304,7 @@ function NodeViewImpl({ node, def, selected, conn, prefix, ro }: Props) {
       );
       break;
     }
+    case 'tp-applemusic': case 'tp-spotify': case 'tp-tidal': body = <ThirdPartyFace view={view} />; break;
     case 'projector':
       body = (
         <div className="proj-wrap">
@@ -298,9 +314,9 @@ function NodeViewImpl({ node, def, selected, conn, prefix, ro }: Props) {
       );
       break;
     case 'meter':
-      body = view.plot ? (
+      body = view.plot || view.series ? (
         <div className="meter-wrap">
-          <EquationPlot plot={view.plot} />
+          {view.plot ? <EquationPlot plot={view.plot} /> : <SeriesPlot series={view.series} />}
           {!ro && <button className="expand" data-interactive aria-label={tr("Open graph full size")} onClick={() => useStore.getState().openDialog('meter', rid)}><Icon name="expand" /></button>}
         </div>
       ) : (
@@ -399,7 +415,9 @@ function NodeViewImpl({ node, def, selected, conn, prefix, ro }: Props) {
   }
 
   // The Meter's latest value is drawn in the title row, level with its name (switch it off with the “Show number” setting).
-  const meterNum = def.type === 'meter' && !view.plot && params.showNumber !== false
+  const meterNum = def.type === 'meter' && view.series && params.showNumber !== false
+    ? (view.series.shape === 'wave' && view.series.span ? fmtDuration(view.series.span) : view.series.note ? tr(String(view.series.note).replace(/^\d+\s/, '') === 'lines' ? '{n} lines' : String(view.series.note).replace(/^\d+\s/, '') === 'files' ? '{n} files' : '{n} values', { n: String(view.series.note).split(' ')[0] }) : '')
+    : def.type === 'meter' && !view.plot && params.showNumber !== false
     ? (view.lastText !== undefined ? String(view.lastText) : view.last !== undefined ? String(view.last) : '')
     : def.type === 'engine-calculus' ? String(view.short ?? '') : '';
 
@@ -435,7 +453,7 @@ function NodeViewImpl({ node, def, selected, conn, prefix, ro }: Props) {
         <>
           <div className="node-title">
             {dot}
-            <span className="t" title={title}>{title}</span>
+            {provider ? <span className="t brand" title={title}><BrandLogo id={provider.id} /></span> : <span className="t" title={title}>{title}</span>}
             {meterNum !== '' && <span className="meter-num" title={meterNum}>{meterNum}</span>}
             {level !== 'ok' && <span className={`mark ${level}`} aria-label={level === 'error' ? tr("Error") : tr("Warning")}>{level === 'error' ? '×' : '!'}</span>}
           </div>
@@ -489,6 +507,7 @@ export function PreviewNode({ def, scale = 0.78 }: { def: ModuleDef; scale?: num
   else if (def.type === 'timer') body = <div className="tk"><div className="tk-time">05:00.000</div><div className="tk-state">{tr("Running")}</div></div>;
   else if (def.type === 'alarm') body = <div className="tk"><div className="tk-time long">07:30:00.000</div><div className="tk-state">{tr("Armed")}</div></div>;
   else if (def.type === 'stopwatch') body = <div className="tk"><div className="tk-time">01:23.400</div><div className="tk-state">{tr("Running")}</div></div>;
+  else if (PROVIDER_BY_TYPE.has(def.type)) body = <ThirdPartyPreview />;
   else if (FILE_KIND_BY_TYPE.has(def.type)) body = <FilePreview kind={FILE_KIND_BY_TYPE.get(def.type)!} />;
   else if (def.family === 'quantity') body = <QuantityFace text={def.type === 'qty-time' ? localizeDuration(def.chip?.(defaultParams(def)) ?? '') : (def.chip?.(defaultParams(def)) ?? '')} sub="" />;
   else if (def.type === 'vital') body = <svg className="art" viewBox="0 0 100 40"><circle cx="50" cy="20" r="8" fill="currentColor" /></svg>;
@@ -499,7 +518,7 @@ export function PreviewNode({ def, scale = 0.78 }: { def: ModuleDef; scale?: num
           <div className="chip-row"><span className="chip-glyph">{def.glyph}</span></div>
         ) : (
           <>
-            <div className="node-title">{(def.type === 'vision' || def.type === 'hearing') && <span className="dot live" />}<span className="t">{faceName(def) ?? def.name}</span></div>
+            <div className="node-title">{(def.type === 'vision' || def.type === 'hearing') && <span className="dot live" />}{PROVIDER_BY_TYPE.has(def.type) ? <span className="t brand"><BrandLogo id={PROVIDER_BY_TYPE.get(def.type)!.id} /></span> : <span className="t">{faceName(def) ?? def.name}</span>}</div>
             <div className="node-body">{body}</div>
           </>
         )}

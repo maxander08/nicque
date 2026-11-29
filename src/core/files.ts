@@ -2,6 +2,7 @@
 // The browser side (reading, decoding, persisting) lives in runtime/files.ts; this module only describes the kinds, sorts a
 // file name into one, and keeps what has been learned about each loaded file where the node's run() can reach it.
 import type { ImageSig } from './types';
+import type { FileSeries } from './meterseries';
 
 export type FileKindId =
   | 'document' | 'text' | 'pdf' | 'audio' | 'video' | 'image' | 'spreadsheet' | 'presentation' | 'executable' | 'web' | 'compressed' | 'font' | 'misc';
@@ -113,6 +114,8 @@ export interface FileInfo {
   fontVersion?: string;
   /** Fonts: the name the font is registered under in this page (see runtime/fonts.ts), so previews can draw with it. */
   cssFamily?: string;
+  /** What a Meter plots for this file when it takes bytes to find out: a waveform, a spreadsheet column, archive entry sizes, a byte histogram. */
+  series?: FileSeries;
   /** An explanation shown in the inspector (not a problem): “text cannot be read from the old .DOC format”. */
   note?: string;
   /** A real problem the node reports as a warning. */

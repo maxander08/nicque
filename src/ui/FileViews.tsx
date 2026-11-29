@@ -98,12 +98,30 @@ export const LISTABLE_ARCHIVES = new Set(['zip', 'tar', 'gz', 'tgz']);
 
 export function EntriesStage({ listing, expected }: { listing: Listing | null | undefined; expected?: number }) {
   const lines = listing?.lines ?? [];
+  const rows = lines.map((l) => { const [name, rest] = l.split('\t'); const size = rest ? parseInt(rest, 10) : undefined; return { name, dir: name.endsWith('/'), size: Number.isFinite(size) ? size : undefined }; });
+  const total = rows.reduce((a, r) => a + (r.size ?? 0), 0);
   return (
     <div className="pw-col">
-      <div className="pw-bar"><span className="pw-meta">{tr('{n} files inside', { n: String(expected ?? lines.filter((l) => !l.endsWith('/')).length) })}</span></div>
+      <div className="pw-bar"><span className="pw-meta">{tr('{n} files inside', { n: String(expected ?? lines.filter((l) => !l.endsWith('/')).length) })}{total ? ` · ${fmtBytes(total)}` : ''}</span></div>
       {listing?.note && <p className="callout info"><Icon name="alert" size={14} />{tr(listing.note)}</p>}
       {listing?.more && <p className="callout info"><Icon name="alert" size={14} />{tr('Only the first entries are listed.')}</p>}
-      <pre className="pw-pre" tabIndex={0}>{listing === undefined ? tr('Reading…') : lines.length ? lines.join('\n') : tr('(empty)')}</pre>
+      <div className="pw-scroll en-wrap" tabIndex={0} aria-label={tr('Contents')}>
+        {listing === undefined ? <p className="muted pad12">{tr('Reading…')}</p> : !rows.length ? <p className="muted pad12">{tr('(empty)')}</p> : (
+          <table className="en">
+            <thead><tr><th scope="col">{tr('Name')}</th><th scope="col" className="r">{tr('Size')}</th></tr></thead>
+            <tbody>{rows.map((r, i) => {
+              const parts = r.name.replace(/\/$/, '').split('/');
+              const base = parts.pop() ?? r.name;
+              return (
+                <tr key={i} className={r.dir ? 'dir' : ''}>
+                  <td title={r.name}><span className="en-ind" style={{ width: parts.length * 14 }} aria-hidden="true" /><span className="en-ic" aria-hidden="true">{r.dir ? '▸' : ''}</span><span className="en-name">{base}</span>{!r.dir && /\.[A-Za-z0-9]{1,5}$/.test(base) && <span className="en-ext">{base.split('.').pop()!.toUpperCase()}</span>}</td>
+                  <td className="r">{r.size !== undefined ? fmtBytes(r.size) : ''}</td>
+                </tr>
+              );
+            })}</tbody>
+          </table>
+        )}
+      </div>
     </div>
   );
 }

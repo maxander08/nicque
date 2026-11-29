@@ -6,6 +6,8 @@ import App from "./App";
 import "./runtime/convert";
 // Map and Globe: registers the place look-up (OpenStreetMap Nominatim).
 import "./runtime/geocode";
+// Third-Party Nuclei (Apple Music, Spotify, TIDAL): registers the song and album look-up and the Apple Music sign-in.
+import "./runtime/thirdparty";
 // Shell layer: loaded last so it overrides index.css / docs.css for shell selectors only.
 import "./ui/shell.css";
 // GUI layer: the redesigned surrounding interface (dark specimen theme). Scoped to shell containers; never targets nodes, canvas or map.

@@ -1,5 +1,6 @@
 // The Projector's view of a font file: type your own text in it, see it at every size, and browse the characters it can draw.
 // The font is installed into this page under a private name (runtime/fonts.ts) — nothing is uploaded or installed on the computer.
+import { Select, Slider } from './controls';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { SPECIMEN } from '../core/fontinfo';
 import type { FileDescriptor, FileInfo } from '../core/files';
@@ -145,12 +146,10 @@ export function FontStage({ file, info, blob }: { file: FileDescriptor; info?: F
     <div className={`fs ${invert ? 'light' : ''}`}>
       <div className="fs-bar">
         <label className="fs-ctl">{tr('Sample')}
-          <select value={preset} onChange={(e) => { setPreset(e.target.value); const p = PRESETS.find((x) => x.id === e.target.value); if (p && p.id !== 'custom') setText(p.text); }}>
-            {PRESETS.map((p) => <option key={p.id} value={p.id}>{tr(p.label)}</option>)}
-          </select>
+          <Select label={tr('Sample')} value={preset} options={PRESETS.map((p) => ({ value: p.id, label: tr(p.label) }))} onChange={(v) => { setPreset(v); const p = PRESETS.find((x) => x.id === v); if (p && p.id !== 'custom') setText(p.text); }} />
         </label>
         <label className="fs-ctl">{tr('Size')}
-          <input type="range" min={10} max={200} value={size} onChange={(e) => setSize(Number(e.target.value))} aria-valuetext={`${size} px`} />
+          <Slider min={10} max={200} value={size} label={tr('Size')} valueText={`${size} px`} onChange={setSize} />
           <span className="pw-meta fs-num">{size} px</span>
         </label>
         <button type="button" className="btn sm" aria-pressed={invert} onClick={() => setInvert(!invert)}>{invert ? tr('Dark background') : tr('Light background')}</button>

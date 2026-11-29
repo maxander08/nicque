@@ -27,6 +27,8 @@ const DATA_FACES: Record<string, RegExp> = {
   setlanguage: /^English$/, // a language's own name is always written in that language
   map: /^© OpenStreetMap contributors(?: · OpenFreeMap · © OpenMapTiles)?$/, // required source attribution; provider names stay in their official form in every language
 };
+// Third-party nodes show the brand's own logo: a service's name stays in its official form in every language.
+for (const t of ['tp-applemusic', 'tp-spotify', 'tp-tidal']) DATA_FACES[t] = /^(Apple Music|Spotify|TIDAL)$/;
 // Files nodes show the file formats they take (.DOCX .DOC): format names are Latin in every language.
 for (const k of FILE_KINDS) DATA_FACES[k.type] = /^[.A-Z0-9\s]+$/;
 // The Actors show what flows through them, not interface text: a converted amount with its unit symbol (0.0006ft, ← 1m),

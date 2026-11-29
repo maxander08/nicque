@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactElement } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactElement } from 'react';
 import type { CompoundDef, Edge, ModuleDef, NodeInst, ParamDef } from '../core/types';
 import { SETTING_PREFIX, getDef, nodeTitle, paramDefsOf, portList } from '../core/registry';
 import { packageById } from '../core/packages';
@@ -15,6 +15,9 @@ import { bridge, useStore } from '../state/store';
 import { Icon } from './icons';
 import { FAMILY_VAR } from './NodeView';
 import { FileInspector } from './FilePanel';
+import { ThirdPartyPanel } from './ThirdParty';
+import { isThirdPartyType } from '../core/thirdparty';
+import { Checkbox, Combo, FilePick, RadioGroup, Select, Slider, Stepper } from './controls';
 import { ExactValuePanel, FileConverterPanel, ProjectorPanel, UnitConverterPanel } from './ActorPanel';
 import { CalculusPanel } from './EnginePanel';
 import { FILE_KIND_BY_TYPE } from '../core/files';
@@ -46,11 +49,12 @@ function NumberField({ id, p, value, onChange }: { id?: string; p: Extract<Param
   };
   return (
     <div className="num-field">
-      {sliderOk && <input type="range" min={p.min} max={p.max} step={p.step} value={Number.isFinite(num) ? num : p.default} aria-label={p.label} onChange={(e) => onChange(Number(e.target.value))} />}
+      {sliderOk && <Slider min={p.min} max={p.max} step={p.step} value={Number.isFinite(num) ? num : p.default} label={p.label} onChange={onChange} />}
       <div className="num-box">
         <input id={id} type="text" inputMode="decimal" value={text} aria-label={tr('{label} value', { label: p.label })} onChange={(e) => commit(e.target.value)} onBlur={() => setText(shown(value))}
           onKeyDown={(e) => { if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); nudge(e.key === 'ArrowUp' ? 1 : -1, e.shiftKey); } }} />
         {p.unit && <span className="unit">{p.unit}</span>}
+        <Stepper label={p.label} onStep={nudge} canDec={!(num <= p.min)} canInc={!(num >= p.max)} />
       </div>
     </div>
   );
@@ -111,7 +115,7 @@ function DurationField({ id, p, base, value, onChange }: { id?: string; p: Numbe
   const seconds = fromBaseUnit(num, base);
   return (
     <div className="num-field dur-field">
-      {sliderOk && <input type="range" min={p.min} max={p.max} step={p.step} value={num} aria-label={p.label} onChange={(e) => setExact(Number(e.target.value))} />}
+      {sliderOk && <Slider min={p.min} max={p.max} step={p.step} value={num} label={p.label} valueText={formatBase(num, base)} onChange={setExact} />}
       <div className={`num-box ${error ? 'bad' : ''}`}>
         <input id={id} type="text" value={text} spellCheck={false} autoComplete="off" aria-invalid={!!error} aria-label={tr('{label} value', { label: p.label })}
           placeholder={tr('2 h 40 min, 90 s, 1:30:00')}
@@ -129,18 +133,15 @@ function DurationField({ id, p, base, value, onChange }: { id?: string; p: Numbe
   );
 }
 
-/** One shared <datalist>. Memoized so typing in the field never re-renders its thousands of options. */
-const Suggestions = memo(function Suggestions({ id, source }: { id: string; source: () => string[] }) {
-  return <datalist id={id}>{source().map((s) => <option key={s} value={s} />)}</datalist>;
-});
-
 function ParamRow({ p, value, onChange, onAction, driven }: { p: ParamDef; value: unknown; onChange: (v: unknown) => void; onAction?: (c: string) => void; driven?: boolean }) {
   const id = `f-${p.key}`;
   let control: ReactElement;
   switch (p.kind) {
     case 'number': control = p.time ? <DurationField id={id} p={p} base={p.time} value={value} onChange={onChange} /> : <NumberField id={id} p={p} value={value} onChange={onChange} />; break;
-    case 'select': control = (
-      <select id={id} value={String(value)} onChange={(e) => onChange(e.target.value)}>{p.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select>
+    case 'select': control = p.options.length <= 3 && p.options.every((o) => [...o.label].length <= 14) ? (
+      <RadioGroup id={id} name={`r-${p.key}`} label={p.label} value={String(value)} options={p.options} onChange={onChange} />
+    ) : (
+      <Select id={id} label={p.label} value={String(value)} options={p.options} onChange={onChange} />
     ); break;
     case 'bool': control = (
       <button id={id} role="switch" aria-checked={!!value} className={`toggle ${value ? 'on' : ''}`} onClick={() => onChange(!value)}><i /><span className="sr">{p.label}</span></button>
@@ -148,10 +149,9 @@ function ParamRow({ p, value, onChange, onAction, driven }: { p: ParamDef; value
     case 'text': control = p.multiline ? (
       <textarea id={id} rows={3} value={String(value ?? '')} maxLength={p.maxLength} placeholder={p.placeholder} spellCheck={false} onChange={(e) => onChange(e.target.value)} />
     ) : (
-      <>
-        <input id={id} type="text" value={String(value ?? '')} maxLength={p.maxLength} placeholder={p.placeholder} spellCheck={false} autoComplete="off" list={p.suggest ? `dl-${p.key}` : undefined} onChange={(e) => onChange(e.target.value)} />
-        {p.suggest && <Suggestions id={`dl-${p.key}`} source={p.suggest} />}
-      </>
+      p.suggest
+        ? <Combo id={id} value={String(value ?? '')} maxLength={p.maxLength} placeholder={p.placeholder} suggest={p.suggest} onChange={onChange} />
+        : <input id={id} type="text" value={String(value ?? '')} maxLength={p.maxLength} placeholder={p.placeholder} spellCheck={false} autoComplete="off" onChange={(e) => onChange(e.target.value)} />
     ); break;
     case 'action': control = <button className="btn" onClick={() => onAction?.(p.command)}>{p.label}</button>; break;
   }
@@ -215,22 +215,18 @@ function PortTable({ node, def }: { node: NodeInst; def: ModuleDef }) {
           <div className="port-row" key={`i${p.id}`}>
             <div className="ph"><span className="pdir">{tr("IN")}</span><b>{p.label}</b><span className="ptype">{trFace(p.type)}{p.optional ? ' · ' + tr('optional') : ''}</span></div>
             <div className="pval">{sig ? <>{describe(sig.v)}<i> {tr("strength")} {sig.s.toFixed(2)}</i>{viewBtn(p.label, sig.v)}</> : <span className="muted">{edge ? tr('no signal yet') : p.optional ? tr("not connected (optional)") : tr("not connected (required)")}</span>}</div>
-            <select aria-label={tr('Source for input {label}', { label: p.label })} value={sel} onChange={(e) => {
-              if (!e.target.value) { if (edge) st.removeEdge(edge.id); return; }
-              const [fn, fp] = e.target.value.split('|');
-              st.edit((s) => {
-                const chk = checkConnection(s.graph, fn, fp, node.id, p.id, s.compounds);
-                if (!chk.ok) { st.toast(chk.reason ?? tr("Incompatible"), 'error'); return null; }
-                return null;
-              });
-              st.connectPorts(fn, fp, node.id, p.id);
-            }}>
-              <option value="">{tr("— not connected —")}</option>
-              {options.map((o) => {
-                const chk = checkConnection(graph, o.node, o.port, node.id, p.id, compounds);
-                return <option key={o.id} value={o.id} disabled={!chk.ok}>{o.label}{chk.ok ? '' : tr(' — incompatible ({from} → {to})', { from: trFace(o.type), to: trFace(p.type) })}</option>;
-              })}
-            </select>
+            <Select label={tr('Source for input {label}', { label: p.label })} value={sel}
+              options={[{ value: '', label: tr("— not connected —") }, ...options.map((o) => { const chk = checkConnection(graph, o.node, o.port, node.id, p.id, compounds); return { value: o.id, label: o.label + (chk.ok ? '' : tr(' — incompatible ({from} → {to})', { from: trFace(o.type), to: trFace(p.type) })), disabled: !chk.ok }; })]}
+              onChange={(v) => {
+                if (!v) { if (edge) st.removeEdge(edge.id); return; }
+                const [fn, fp] = v.split('|');
+                st.edit((s) => {
+                  const chk = checkConnection(s.graph, fn, fp, node.id, p.id, s.compounds);
+                  if (!chk.ok) { st.toast(chk.reason ?? tr("Incompatible"), 'error'); return null; }
+                  return null;
+                });
+                st.connectPorts(fn, fp, node.id, p.id);
+              }} />
             <p className="doc">{p.doc}</p>
           </div>
         );
@@ -290,9 +286,7 @@ function VisionFile({ node }: { node: NodeInst }) {
   return (
     <div className="field">
       <label htmlFor="vfile">{tr("Image file")}</label>
-      <input id="vfile" type="file" accept="image/*" onChange={(e) => {
-        const f = e.target.files?.[0];
-        if (!f) return;
+      <FilePick id="vfile" accept="image/*" onFile={(f) => {
         const r = new FileReader();
         r.onload = () => {
           const im = new Image();
@@ -373,7 +367,7 @@ function CompoundPanel({ node, cdef }: { node: NodeInst; cdef: CompoundDef }) {
             {pds.map((p) => {
               const ex = cdef.exposed.find((e) => e.nodeId === n.id && e.param === p.key);
               return (
-                <label key={p.key} className="chk"><input type="checkbox" checked={!!ex} onChange={(e) => st.updateCompound(cdef.id, (c) => ({ ...c, exposed: e.target.checked ? [...c.exposed, { key: `${n.id}_${p.key}`, label: `${d.name} ${p.label}`, nodeId: n.id, param: p.key }] : c.exposed.filter((x) => !(x.nodeId === n.id && x.param === p.key)) }))} /> {p.label}</label>
+                <Checkbox key={p.key} className="chk" checked={!!ex} onChange={(on) => st.updateCompound(cdef.id, (c) => ({ ...c, exposed: on ? [...c.exposed, { key: `${n.id}_${p.key}`, label: `${d.name} ${p.label}`, nodeId: n.id, param: p.key }] : c.exposed.filter((x) => !(x.nodeId === n.id && x.param === p.key)) }))}>{p.label}</Checkbox>
               );
             })}
           </details>
@@ -425,6 +419,7 @@ function NodePanel({ id }: { id: string }) {
       {node.type === 'actor-numfmt' && <Section title={tr("Result")}><ExactValuePanel node={node} field="text" hint={tr('The full result, every digit. The node face only shows as much as fits.')} /></Section>}
       {node.type === 'engine-calculus' && <Section title={tr("Analysis")}><CalculusPanel node={node} /></Section>}
       {node.type === 'decimal' && <Section title={tr("Exact value")}><ExactValuePanel node={node} field="chip" hint={tr('Every digit of the number, never rounded. Use a Number Formatter to round it.')} /></Section>}
+      {isThirdPartyType(node.type) && <Section title={tr("Music")}><ThirdPartyPanel node={node} /></Section>}
       {FILE_KIND_BY_TYPE.has(node.type) && <Section title={tr("File")}><FileInspector node={node} kind={FILE_KIND_BY_TYPE.get(node.type)!} /></Section>}
       {defs.length > 0 && (
         <Section title={tr("Settings")}>

@@ -13,6 +13,8 @@ import { Icon } from './icons';
 import { Modal } from './Modal';
 import { ImageCanvas } from './NodeView';
 import { GlobeView, MapView } from './PlaceViews';
+import { SeriesPlot, seriesFacts } from './SeriesPlot';
+import type { FileSeries } from '../core/meterseries';
 
 const toast = (m: string, k: 'ok' | 'info' | 'error' = 'ok') => useStore.getState().toast(m, k);
 
@@ -97,12 +99,14 @@ export function MeterWindow({ onClose }: { onClose: () => void }) {
   const { view, params, running } = useNode();
   const plot = view.plot as Plot | undefined;
   const hist = view.hist as number[] | undefined;
+  const series = view.series as FileSeries | undefined;
   const stats = useMemo(() => (hist && hist.length ? { last: hist[hist.length - 1], min: Math.min(...hist), max: Math.max(...hist), n: hist.length } : null), [hist]);
   return (
     <FullWindow title={tr('Graph')} label={tr('Meter, full size')} onClose={onClose}>
       <div className="pw-col">
         <div className="graph-full" aria-live="polite" style={{ flex: '1 1 auto', minHeight: 0 }}>
           {plot ? <EquationPlot plot={plot} detail />
+            : series ? <SeriesPlot series={series} detail />
             : stats ? <History hist={hist!} auto={params.auto !== false} />
             : <p className="muted">{running ? tr('Nothing has arrived at this Meter yet.') : tr('Press Run to see what this Meter receives.')}</p>}
         </div>
@@ -112,7 +116,12 @@ export function MeterWindow({ onClose }: { onClose: () => void }) {
             <li className="muted">x ∈ [{fmtNum(plot.xMin)}, {fmtNum(plot.xMax)}] · y ∈ [{fmtNum(plot.yMin, 3)}, {fmtNum(plot.yMax, 3)}]{plot.usesT ? ` · t = ${fmtNum(plot.t, 2)} s` : ''}</li>
           </ul>
         )}
-        {stats && !plot && (
+        {series && (
+          <ul className="graph-legend">
+            {seriesFacts(series, String(view.fileName ?? '')).map(([k, v]) => <li key={k}>{k} <code>{v}</code></li>)}
+          </ul>
+        )}
+        {stats && !plot && !series && (
           <ul className="graph-legend">
             <li>{tr('Latest')} <code>{String(view.lastText ?? fmtNum(stats.last, 6))}</code></li>
             <li>{tr('Lowest')} <code>{fmtNum(stats.min, 6)}</code></li>

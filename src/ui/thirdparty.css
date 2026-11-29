@@ -1,0 +1,83 @@
+/* Third-Party Nuclei: node faces (inside .node, so they follow the node's own look: the brand colour comes from --c), the inspector's
+   Music panel and the Projector's music stage (GUI tokens --k-*). */
+
+/* ---- node: family backgrounds and the logo in the title row ---- */
+.f-applemusic { --f: #170509; } .f-spotify { --f: #03130a; } .f-tidal { --f: #000; }
+.node-title .t.brand { display: flex; align-items: center; overflow: visible; min-width: 0; }
+.brand-logo { display: block; flex: none; max-width: 100%; overflow: visible; fill: currentColor; stroke: none; filter: none; }
+.node.f-tidal .brand-logo { color: #fff; }
+.node.f-applemusic .node-body, .node.f-spotify .node-body, .node.f-tidal .node-body { top: 34px; }
+
+/* ---- node: face ---- */
+.tp-face { width: 100%; height: 100%; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-align: center; }
+.tp-cover { flex: none; position: relative; width: 86px; height: 86px; max-width: 100%; display: grid; place-items: center; overflow: hidden; border-radius: 4px; background: rgb(255 255 255 / 0.05); color: currentColor; box-shadow: 0 0 0 1px color-mix(in srgb, currentColor 28%, transparent); }
+.tp-cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+.tp-cover svg { opacity: 0.7; }
+.tp-face.loading .tp-cover { animation: tpPulse 1.4s ease-in-out infinite; }
+.tp-name { max-width: 100%; font-size: 11px; line-height: 1.2; font-weight: 500; color: #fff; letter-spacing: 0; text-transform: none; overflow-wrap: anywhere; }
+.tp-sub { max-width: 100%; font-size: 9.5px; line-height: 1.2; opacity: 0.72; letter-spacing: 0; text-transform: none; font-variant-numeric: tabular-nums; }
+.tp-face.empty .tp-name, .tp-face.error .tp-name, .tp-face.loading .tp-name { font-size: 10px; font-weight: 400; opacity: 0.8; }
+@keyframes tpPulse { 50% { opacity: 0.45; } }
+@media (prefers-reduced-motion: reduce) { .tp-face.loading .tp-cover { animation: none; } }
+
+/* ---- Projector face ---- */
+.pf.tp-pf .tp-cover { width: auto; height: auto; flex: 1 1 0; min-height: 0; aspect-ratio: 1; }
+
+/* ---- inspector panel ---- */
+.tp-panel { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.tp-card { display: flex; gap: 12px; align-items: flex-start; min-width: 0; }
+.tp-card .tp-cover { width: 72px; height: 72px; color: var(--k-ink-3); box-shadow: 0 0 0 1px var(--k-rule-2); border-radius: var(--k-r); }
+.tp-card-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: 12px; color: var(--k-ink-2); }
+.tp-card-title { color: var(--k-ink); font-weight: 500; font-size: 13px; overflow-wrap: anywhere; }
+.tp-open { margin-top: 4px; color: var(--k-accent); text-decoration: underline; text-underline-offset: 2px; width: fit-content; }
+.tp-open:hover { color: var(--k-accent-hi); }
+.tp-acct { display: flex; flex-direction: column; gap: 10px; }
+.tp-status { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 10px; background: var(--k-2); border: 1px solid var(--k-rule-2); border-radius: var(--k-r); font-size: 12px; color: var(--k-ink-2); }
+.tp-status i { flex: none; width: 14px; height: 14px; display: grid; place-items: center; border: 1.5px solid var(--k-ink-3); border-radius: 50%; }
+.tp-status b { font-weight: 500; color: var(--k-ink); }
+.tp-status.ok i { background: var(--k-ok); border-color: var(--k-ok); color: #0b1a0e; }
+.tp-status.ok span { color: var(--k-ok); }
+.tp-status.warn i { border-style: dashed; border-color: var(--k-warn); }
+.tp-status.warn span { color: var(--k-warn); }
+
+/* ---- Projector: the music stage ---- */
+.ms { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(200px, 40%) minmax(0, 1fr); gap: 24px; padding: 8px 4px; overflow: auto; align-content: start; }
+.ms-art { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.ms-art .tp-cover { width: 100%; height: auto; max-width: 420px; aspect-ratio: 1; border-radius: 4px; color: var(--k-ink-3); box-shadow: 0 0 0 1px var(--k-rule-2), var(--k-shadow-s); }
+.ms-art .tp-cover svg { width: 64px; height: 64px; }
+.ms-brand { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--k-ink-3); font-size: 12px; }
+.ms-brand .brand-logo { font-size: 12px; }
+.ms-main { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.ms-kind { font-size: 10.5px; letter-spacing: var(--k-track); text-transform: uppercase; color: var(--k-ink-3); }
+.ms-title { margin: 0; font-size: clamp(22px, 3.4vw, 36px); line-height: 1.12; font-weight: 500; letter-spacing: -0.02em; color: var(--k-ink); overflow-wrap: anywhere; }
+.ms-artist { font-size: clamp(14px, 1.8vw, 18px); color: var(--k-ink-2); overflow-wrap: anywhere; }
+.ms-facts { display: flex; flex-wrap: wrap; gap: 6px 8px; margin: 0; padding: 0; list-style: none; }
+.ms-facts li { padding: 3px 8px; border: 1px solid var(--k-rule-2); border-radius: var(--k-r); font-size: 11.5px; color: var(--k-ink-2); font-variant-numeric: tabular-nums; }
+.ms-facts li.e { color: var(--k-ink); border-color: var(--k-ink-3); }
+.ms-player { display: flex; flex-direction: column; gap: 8px; }
+.ms-player .mp.audio { width: 100%; }
+.ms-embed { width: 100%; border: 0; border-radius: 12px; background: transparent; color-scheme: normal; }
+.ms-note { margin: 0; font-size: 12px; line-height: 1.5; color: var(--k-ink-3); }
+.ms-link { color: var(--k-accent); text-decoration: underline; text-underline-offset: 2px; }
+.ms-tracks { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--k-rule); }
+.ms-tracks li { border-bottom: 1px solid var(--k-rule); }
+.ms-track { width: 100%; display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 40px; padding: 6px 8px; background: none; border: 0; color: var(--k-ink-2); text-align: left; cursor: pointer; font-size: 13px; }
+.ms-track:hover:not(:disabled) { background: var(--k-2); color: var(--k-ink); }
+.ms-track:disabled { cursor: default; opacity: 0.55; }
+.ms-track.on { background: var(--k-2); color: var(--k-ink); box-shadow: inset 2px 0 0 var(--k-accent); }
+.ms-track .n { color: var(--k-ink-3); font-variant-numeric: tabular-nums; text-align: right; }
+.ms-track .t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ms-track .t small { display: block; color: var(--k-ink-3); font-size: 11px; overflow: hidden; text-overflow: ellipsis; }
+.ms-track .d { color: var(--k-ink-3); font-variant-numeric: tabular-nums; font-size: 12px; }
+.ms-explicit { display: inline-grid; place-items: center; width: 14px; height: 14px; margin-left: 6px; border-radius: 2px; background: var(--k-3); color: var(--k-ink-2); font-size: 9px; line-height: 1; vertical-align: 1px; }
+.ms-seek { flex: 1 1 auto; }
+
+@media (max-width: 760px) {
+  .ms { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .ms-art { flex-direction: row; align-items: flex-end; }
+  .ms-art .tp-cover { width: min(46vw, 220px); }
+  .ms-track { min-height: 48px; }
+}
+@media (max-width: 480px) { .ms-art { flex-direction: column; align-items: flex-start; } .ms-art .tp-cover { width: 100%; max-width: 320px; } }
+/* The cover is positioned, so the Projector's expand button has to sit above it to stay clickable. */
+.proj-wrap .expand { z-index: 2; }

@@ -1,3 +1,4 @@
+import { Select } from './controls';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import qrcode from 'qrcode-generator';
 import { TEMPLATES } from '../core/library';
@@ -170,13 +171,13 @@ function Settings({ onClose }: { onClose: () => void }) {
       <div className="field inline"><label htmlFor="s-map">{tr("Overview map")}</label><button id="s-map" role="switch" aria-checked={s.minimap} className={`toggle ${s.minimap ? 'on' : ''}`} onClick={() => set({ minimap: !s.minimap })}><i /></button></div>
       <div className="field inline"><label htmlFor="s-pins">{tr("Setting pin names")}</label><button id="s-pins" role="switch" aria-checked={s.pinLabels} className={`toggle ${s.pinLabels ? 'on' : ''}`} onClick={() => set({ pinLabels: !s.pinLabels })}><i /></button><p className="doc">{tr("While a module is highlighted (pointed at, or selected with a tap), each of its setting pins shows what it’s for.")}</p></div>
       <div className="field"><label htmlFor="s-motion">{tr("Motion")}</label>
-        <select id="s-motion" value={s.motion} onChange={(e) => set({ motion: e.target.value as any })}><option value="system">{tr("Follow system setting")}</option><option value="reduced">{tr("Reduce motion")}</option><option value="full">{tr("Full motion")}</option></select>
+        <Select id="s-motion" label={tr("Motion")} value={s.motion} onChange={(v) => set({ motion: v as any })} options={[{ value: 'system', label: tr("Follow system setting") }, { value: 'reduced', label: tr("Reduce motion") }, { value: 'full', label: tr("Full motion") }]} />
         <p className="doc">{tr("Reduced motion turns off camera transitions and settling movement. State changes stay visible.")}</p></div>
       <div className="field"><label htmlFor="s-tick">{tr("Simulation tick")}</label>
-        <select id="s-tick" value={s.tickMs} onChange={(e) => set({ tickMs: Number(e.target.value) })}>{[10, 20, 25, 50, 100, 200].map((t) => <option key={t} value={t}>{tr("{ms} ms ({hz} Hz)", { ms: t, hz: Math.round(1000 / t) })}</option>)}</select>
+        <Select id="s-tick" label={tr("Simulation tick")} value={String(s.tickMs)} onChange={(v) => set({ tickMs: Number(v) })} options={[10, 20, 25, 50, 100, 200].map((t) => ({ value: String(t), label: tr("{ms} ms ({hz} Hz)", { ms: t, hz: Math.round(1000 / t) }) }))} />
         <p className="doc">{tr("How finely the engine keeps time. Shorter ticks give more precise timing but evaluate more often. Output values never depend on the screen’s refresh rate.")}</p></div>
       <div className="field"><label htmlFor="s-speed">{tr("Simulation speed")}</label>
-        <select id="s-speed" value={s.speed} onChange={(e) => set({ speed: Number(e.target.value) })}>{[0.25, 0.5, 1, 2, 4].map((t) => <option key={t} value={t}>×{t}</option>)}</select></div>
+        <Select id="s-speed" label={tr("Simulation speed")} value={String(s.speed)} onChange={(v) => set({ speed: Number(v) })} options={[0.25, 0.5, 1, 2, 4].map((t) => ({ value: String(t), label: `×${t}` }))} /></div>
       <h3 className="sec">{tr("Storage")}</h3>
       <p className="prose">{storageAvailable() ? tr("Autosave and saved programs use this browser’s local storage.") : tr("Local storage isn’t available. Use File → Export to keep your work.")}</p>
       <div className="btn-row"><button className="btn danger" onClick={() => st.confirm({ title: tr("Erase all saved data?"), body: tr("This deletes autosave, saved programs, your compound library and settings from this browser. The current workspace stays open until you reload."), confirm: tr("Erase data"), danger: true, onConfirm: () => { clearAll(); st.toast(tr("Browser data erased."), 'ok'); } })}>{tr("Erase browser data…")}</button></div>

@@ -26,7 +26,7 @@ const host = document.createElement('div');
 document.body.appendChild(host);
 
 // Latin that is right in every language: product name, file formats, SI/technical symbols, key names, code.
-const OK = /^(Nicque|Nic|que|Gosling|JSON|PNG|SVG|QR|URL|HTML|CSV|RGB|HSL|HSV|UTC|Hz|kHz|ms|Ctrl|Cmd|Shift|Alt|Enter|Esc|Del|Tab|Space|AM|PM|OK|ID|API|FPS|PCM|WAV|MP3|GPS|CPU|3D|2D|[A-Z]{1,3}\d?)$/;
+const OK = /^(Apple Music|Spotify|TIDAL|https?:\/\/\S+|Nicque|Nic|que|Gosling|JSON|PNG|SVG|QR|URL|HTML|CSV|RGB|HSL|HSV|UTC|Hz|kHz|ms|Ctrl|Cmd|Shift|Alt|Enter|Esc|Del|Tab|Space|AM|PM|OK|ID|API|FPS|PCM|WAV|MP3|GPS|CPU|3D|2D|[A-Z]{1,3}\d?)$/;
 
 function strings(): string[] {
   const out: string[] = [];

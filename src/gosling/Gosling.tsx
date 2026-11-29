@@ -2,6 +2,7 @@ import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type R
 import { tr } from '../i18n';
 import { bridge, useStore } from '../state/store';
 import { Icon } from '../ui/icons';
+import { Checkbox, Select, Slider } from '../ui/controls';
 import { useGosling, type Msg } from './store';
 import { loadVoices, speechLang, synthesisSupported, voicesFor } from './voice';
 import { speakMessage, useGoslingVoice, voiceErrorText, type VoicePhase } from './useVoice';
@@ -150,16 +151,14 @@ function VoiceSettings() {
       <p>{tr('Talk to Gosling with the microphone button, or tap the waveform for hands-free Voice mode: I listen, answer out loud, and listen again.')}</p>
       {synthesisSupported() ? (
         <>
-          <label className="g-check"><input type="checkbox" checked={voice.readAloud} onChange={(e) => setVoice({ readAloud: e.target.checked })} /> {tr('Read every reply aloud')}</label>
+          <Checkbox className="g-check" checked={voice.readAloud} onChange={(v) => setVoice({ readAloud: v })}>{tr('Read every reply aloud')}</Checkbox>
           <div className="g-fields">
             <label>{tr('Voice')}
-              <select value={selectedURI} onChange={(e) => setVoice({ voiceURI: e.target.value })}>
-                <option value="">{tr('Best available for this language')}</option>
-                {mine.map((v) => <option key={v.voiceURI} value={v.voiceURI}>{v.name} ({v.lang})</option>)}
-              </select>
+              <Select label={tr('Voice')} value={selectedURI} onChange={(v) => setVoice({ voiceURI: v })}
+                options={[{ value: '', label: tr('Best available for this language') }, ...mine.map((v) => ({ value: v.voiceURI, label: `${v.name} (${v.lang})` }))]} />
             </label>
             <label>{tr('Speed')} · {voice.rate.toFixed(2)}×
-              <input type="range" min={0.7} max={1.5} step={0.05} value={voice.rate} onChange={(e) => setVoice({ rate: Number(e.target.value) })} />
+              <Slider min={0.7} max={1.5} step={0.05} value={voice.rate} label={tr('Speed')} valueText={`${voice.rate.toFixed(2)}×`} onChange={(v) => setVoice({ rate: v })} />
             </label>
           </div>
           <div className="g-set-actions"><button type="button" className="g-btn" onClick={() => speakMessage(tr('Hi, I’m Gosling. This is how I sound.'))}>{tr('Preview voice')}</button></div>
@@ -181,7 +180,7 @@ function SettingsPane() {
       <h3>{tr('How Gosling thinks')}</h3>
       <p>{tr('Out of the box Gosling runs entirely in this browser: it reads your live workspace and Nicque’s own documentation, and can build for you. Nothing leaves your device.')}</p>
       <p>{tr('For open-ended questions about anything, you can connect a language model of your choice (any OpenAI-compatible endpoint). Gosling then sends each question plus a compact picture of your workspace to that service, and the model can create and edit modules through Gosling’s tools.')}</p>
-      <label className="g-check"><input type="checkbox" checked={llm.enabled} onChange={(e) => setLlm({ enabled: e.target.checked })} /> {tr('Use a language model')}</label>
+      <Checkbox className="g-check" checked={llm.enabled} onChange={(v) => setLlm({ enabled: v })}>{tr('Use a language model')}</Checkbox>
       <div className={`g-fields${llm.enabled ? '' : ' off'}`}>
         <label>{tr('Endpoint')}<input value={llm.baseUrl} onChange={(e) => setLlm({ baseUrl: e.target.value })} spellCheck={false} placeholder="https://api.openai.com/v1" /></label>
         <label>{tr('Model')}<input value={llm.model} onChange={(e) => setLlm({ model: e.target.value })} spellCheck={false} placeholder="gpt-4o-mini" /></label>

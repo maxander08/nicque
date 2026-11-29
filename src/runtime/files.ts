@@ -5,6 +5,8 @@
 // program is opened, `hydrate` looks every referenced id up again; ids that are not found are reported as missing, which is what
 // happens to a program that was shared or imported from another machine.
 import { strFromU8, unzipSync } from 'fflate';
+import { firstNumericColumn, peaksOf, type FileSeries } from '../core/meterseries';
+import { readXlsx } from '../core/formats';
 import type { ImageSig } from '../core/types';
 import {
   FILE_KIND_BY_TYPE, MAX_FILE_BYTES, descriptorOf, MAX_TEXT_CHARS, accepts, classify, extList, extOf, fmtBytes, getFileInfo, setFileInfo, setFileState, fileState, onFileForgotten,
@@ -187,6 +189,49 @@ function probeMedia(file: Blob, video: boolean): Promise<MediaMeta> {
   });
 }
 
+
+// ---- what a Meter plots -------------------------------------------------------------------------------------------
+
+/** Decoding keeps the whole recording in memory, so very large files are left alone (their Meter stays empty rather than freezing the tab). */
+const WAVE_MAX_BYTES = 96 * 1024 * 1024;
+const WAVE_BINS = 480;
+
+/** A waveform: the loudest sample in each of 480 slices of the recording, 0..1. The sound of every channel counts. */
+async function waveform(file: Blob): Promise<number[] | undefined> {
+  if (file.size > WAVE_MAX_BYTES) return undefined;
+  try {
+    const Ctx: typeof OfflineAudioContext | undefined = window.OfflineAudioContext ?? (window as any).webkitOfflineAudioContext;
+    if (!Ctx) return undefined;
+    const buf = await new Ctx(1, 1, 44100).decodeAudioData(await file.arrayBuffer());
+    const n = buf.length;
+    if (!n) return undefined;
+    const out = new Array<number>(WAVE_BINS).fill(0);
+    for (let c = 0; c < buf.numberOfChannels; c++) {
+      const d = buf.getChannelData(c);
+      for (let i = 0; i < WAVE_BINS; i++) {
+        const a = Math.floor((i * n) / WAVE_BINS), b = Math.max(a + 1, Math.floor(((i + 1) * n) / WAVE_BINS));
+        const step = Math.max(1, Math.floor((b - a) / 256));
+        let m = out[i];
+        for (let j = a; j < b; j += step) { const v = Math.abs(d[j]); if (v > m) m = v; }
+        out[i] = m;
+      }
+    }
+    const top = Math.max(...out, 1e-6);
+    return out.map((v) => Math.round((v / top) * 1000) / 1000);
+  } catch { return undefined; }
+}
+
+/** How often each byte value turns up in the first 4 MB, grouped into 64 bins: the “shape” of a file that is not text. */
+async function byteShape(file: Blob): Promise<FileSeries | undefined> {
+  try {
+    const b = new Uint8Array(await file.slice(0, 4 * 1024 * 1024).arrayBuffer());
+    if (!b.length) return undefined;
+    const bins = new Array<number>(64).fill(0);
+    for (let i = 0; i < b.length; i++) bins[b[i] >> 2]++;
+    return { shape: 'bars', values: bins, label: 'Byte values', unit: 'bytes' };
+  } catch { return undefined; }
+}
+
 const TEXT_KINDS = new Set(['text', 'web']);
 
 /** Work out everything the node can offer about a file. Never throws: problems become `warn` or `note` on the result. */
@@ -220,8 +265,10 @@ export async function analyse(id: string, file: File): Promise<FileInfo> {
       if (ext === 'zip') {
         try {
           const names: string[] = [];
-          unzipSync(new Uint8Array(await file.arrayBuffer()), { filter: (f) => { names.push(f.name); return false; } });
+          const sizes: number[] = [];
+          unzipSync(new Uint8Array(await file.arrayBuffer()), { filter: (f) => { names.push(f.name); if (!f.name.endsWith('/')) sizes.push(f.originalSize); return false; } });
           info.entries = names.filter((n) => !n.endsWith('/')).length;
+          if (sizes.length > 1) info.series = { shape: 'bars', values: peaksOf(sizes, 64), label: 'Entry size', unit: 'bytes', note: `${sizes.length} files` };
         } catch { info.warn = 'Couldn’t read this ZIP archive. It may be damaged.'; }
       } else info.note = 'Only .ZIP archives are looked into. This type is stored but not opened.';
     } else if (kind.id === 'image') {
@@ -231,6 +278,8 @@ export async function analyse(id: string, file: File): Promise<FileInfo> {
     } else if (kind.id === 'audio' || kind.id === 'video') {
       const m = await probeMedia(file, kind.id === 'video');
       info.duration = m.duration; info.width = m.width; info.height = m.height; info.image = m.frame;
+      const wave = await waveform(file);
+      if (wave) info.series = { shape: 'wave', values: wave, label: 'Waveform', span: m.duration };
       if (m.duration === undefined) info.note = 'This browser couldn’t read the file’s header (it doesn’t support that format here). The file is stored, but there’s no length or size.';
     } else if (kind.id === 'font') {
       const r = await readFont(id, file);
@@ -245,9 +294,18 @@ export async function analyse(id: string, file: File): Promise<FileInfo> {
       else if (!r.css) info.warn = 'This browser refused to load the font (it may be damaged or use an unsupported variant), so there’s no Specimen or live preview.';
       else if (m && !m.complete) info.note = 'WOFF2 fonts are compressed. This browser can’t unpack the names inside, so the family comes from the file name and the glyph count is unknown. The font itself works.';
       else if (!m) info.note = 'The font works, but its names couldn’t be read, so the family comes from the file name.';
-    } else if (kind.id === 'spreadsheet') info.note = 'Workbooks and databases are stored, but their cells aren’t read. Use .CSV for readable content.';
-    else if (kind.id === 'executable') info.note = 'Executables are only described, never run.';
+    } else if (kind.id === 'spreadsheet') {
+      info.note = 'Workbooks and databases are stored, but their cells aren’t read. Use .CSV for readable content.';
+      if (ext === 'xlsx') {
+        try {
+          const col = firstNumericColumn(readXlsx(new Uint8Array(await file.arrayBuffer())));
+          if (col) info.series = { shape: 'line', values: peaksOf(col.values, 400), label: col.header, note: `${col.values.length} values` };
+        } catch { /* the Meter just has nothing to plot */ }
+      }
+    } else if (kind.id === 'executable') info.note = 'Executables are only described, never run.';
     else if (kind.id === 'pdf') info.note = 'The text inside a PDF isn’t extracted.';
+    // A file with no words, picture or sound to plot still has a shape: how its bytes are spread.
+    if (!info.series && info.text === undefined && !info.image && kind.id !== 'audio' && kind.id !== 'video') info.series = await byteShape(file);
   } catch {
     info.warn = 'The file couldn’t be read.';
   }

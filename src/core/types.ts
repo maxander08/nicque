@@ -154,10 +154,13 @@ export type Family =
   | 'file'
   | 'actor'
   | 'engine'
+  | 'applemusic'
+  | 'spotify'
+  | 'tidal'
   | 'info'
   | 'workspace';
 
-export type Category = 'Sensor' | 'Nucleus' | 'Behavior' | 'Node' | 'String Modifiers' | 'Base Data' | 'Timekeeping' | 'Quantities' | 'Files' | 'Actors' | 'Engines' | 'Info' | 'Workspace Settings';
+export type Category = 'Sensor' | 'Nucleus' | 'Third-Party Nucleus' | 'Behavior' | 'Node' | 'String Modifiers' | 'Base Data' | 'Timekeeping' | 'Quantities' | 'Files' | 'Actors' | 'Engines' | 'Info' | 'Workspace Settings';
 
 export interface ModuleDoc {
   summary: string;

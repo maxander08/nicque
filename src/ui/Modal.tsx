@@ -11,7 +11,7 @@ export function Modal({ title, onClose, children, wide, full, label, actions }: 
     const focusables = () => [...el.querySelectorAll<HTMLElement>('button,[href],input,select,textarea,[tabindex]:not([tabindex="-1"])')].filter((x) => !x.hasAttribute('disabled'));
     (el.querySelector<HTMLElement>('[data-autofocus]') ?? focusables()[0] ?? el).focus();
     const key = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') { e.stopPropagation(); onClose(); }
+      if (e.key === 'Escape') { if (document.querySelector('[data-k-popup]')) return; e.stopPropagation(); onClose(); } // an open menu takes Escape first
       if (e.key === 'Tab') {
         const f = focusables();
         if (!f.length) return;

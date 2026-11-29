@@ -20,6 +20,9 @@ import { Icon } from './icons';
 import { Modal } from './Modal';
 import { FontStage } from './FontStage';
 import { MediaPlayer } from './MediaPlayer';
+import { MusicStage } from './MusicStage';
+import { ReaderStage, SheetStage, SlidesStage, StringsStage } from './FileStages';
+import type { MusicItem } from '../core/thirdparty';
 import { EntriesStage, HexStage, LISTABLE_ARCHIVES, useArchiveListing, useSheetRows, useSniffedText } from './FileViews';
 import { saveBlob } from './saveBlob';
 
@@ -71,24 +74,9 @@ function TextStage({ text, cut, name, label, fontSize }: { text: string; cut?: b
   );
 }
 
-function GridTable({ rows, note }: { rows: string[][]; note?: string }) {
-  const shown = rows.slice(0, 1000);
-  const w = Math.min(60, Math.max(0, ...shown.map((r) => r.length)));
-  return (
-    <div className="pw-col">
-      <div className="pw-bar"><span className="pw-meta">{tr('{r} rows · {c} columns', { r: rows.length.toLocaleString('en-US'), c: w })}</span></div>
-      {note && <p className="callout info"><Icon name="alert" size={14} />{tr(note)}</p>}
-      {rows.length > shown.length && <p className="callout info"><Icon name="alert" size={14} />{tr('Only the first 1 000 rows are shown. The Text tab has all of them.')}</p>}
-      <div className="pw-scroll">
-        <table className="pw-table"><tbody>{shown.map((r, y) => <tr key={y}>{Array.from({ length: w }, (_, x) => (y === 0 ? <th key={x}>{r[x] ?? ''}</th> : <td key={x}>{r[x] ?? ''}</td>))}</tr>)}</tbody></table>
-      </div>
-    </div>
-  );
-}
-
-function CsvTable({ text }: { text: string }) {
+function CsvSheet({ text }: { text: string }) {
   const rows = useMemo(() => parseDelimited(text), [text]);
-  return <GridTable rows={rows} />;
+  return <SheetStage rows={rows} />;
 }
 
 // ---- files ---------------------------------------------------------------------------------------------------------------------
@@ -121,8 +109,8 @@ function FileCard({ file, info, note }: { file: FileDescriptor; info?: FileInfo;
   );
 }
 
-type Mode = 'view' | 'text' | 'source' | 'preview' | 'table' | 'entries' | 'hex' | 'details';
-const MODE_LABEL: Record<Mode, string> = { view: 'View', text: 'Text', source: 'Source code', preview: 'Preview', table: 'Table', entries: 'Contents', hex: 'Hex', details: 'Details' };
+type Mode = 'view' | 'slides' | 'reader' | 'text' | 'source' | 'preview' | 'table' | 'entries' | 'strings' | 'hex' | 'details';
+const MODE_LABEL: Record<Mode, string> = { view: 'View', slides: 'Slideshow', reader: 'Reader', text: 'Text', source: 'Source code', preview: 'Preview', table: 'Table', entries: 'Contents', strings: 'Strings', hex: 'Hex', details: 'Details' };
 
 /** Kinds the browser shows or plays by itself from the stored bytes. */
 const NATIVE_VIEW = new Set(['image', 'pdf', 'audio', 'video']);
@@ -151,10 +139,13 @@ function FileStage({ v }: { v: View }) {
   const modes: Mode[] = [];
   if (present) {
     if (NATIVE_VIEW.has(file.type) || file.type === 'font') modes.push('view');
+    if (file.type === 'presentation' && text !== undefined) modes.push('slides');
+    if (text !== undefined && (file.type === 'document' || (file.type === 'text' && file.ext !== 'rtf'))) modes.push('reader');
     if (text !== undefined) modes.push(file.type === 'web' || file.type === 'executable' ? 'source' : 'text');
     if (file.type === 'web' && file.ext === 'html' && text !== undefined) modes.push('preview');
     if ((file.type === 'spreadsheet' && file.ext === 'csv' && text !== undefined) || (isXlsx && sheet)) modes.push('table');
     if (listable && listing !== null && (listing === undefined || listing.lines.length || listing.note || file.ext === 'zip' || file.ext === 'tar')) modes.push('entries');
+    if (bytes && (file.type === 'executable' || file.type === 'misc' || ['doc', 'xls', 'accdb'].includes(file.ext))) modes.push('strings');
     if (bytes) modes.push('hex');
   }
   modes.push('details');
@@ -181,7 +172,10 @@ function FileStage({ v }: { v: View }) {
       break;
     case 'text': case 'source': body = <TextStage text={text ?? ''} cut={textCut} name={file.name} label={mode === 'source' ? tr('Source code') : undefined} />; break;
     case 'preview': body = <iframe className="pw-frame light" sandbox="" srcDoc={text} title={file.name} />; break;
-    case 'table': body = isXlsx && sheet ? <GridTable rows={sheet} note="Only the first sheet of the workbook is shown." /> : <CsvTable text={text ?? ''} />; break;
+    case 'slides': body = <SlidesStage text={text ?? ''} />; break;
+    case 'reader': body = <ReaderStage text={text ?? ''} format={file.type === 'document' ? 'paper' : file.ext === 'md' ? 'markdown' : 'plain'} />; break;
+    case 'strings': body = bytes ? <StringsStage blob={bytes} /> : null; break;
+    case 'table': body = isXlsx && sheet ? <SheetStage rows={sheet} note="Only the first sheet of the workbook is shown." /> : <CsvSheet text={text ?? ''} />; break;
     case 'entries': body = <EntriesStage listing={listing} expected={file.ext === 'zip' ? info?.entries : undefined} />; break;
     case 'hex': body = bytes ? <HexStage blob={bytes} /> : null; break;
     default: body = <FileCard file={file} info={info} note={present ? undefined : 'This file isn’t in this browser any more. Programs that were shared or imported don’t carry their files, so drop it on its Files node again.'} />;
@@ -235,6 +229,7 @@ function Stage({ v, running }: { v: View | undefined; running: boolean }) {
     case 'data': return <TextStage text={String(v.text ?? '')} cut={!!v.cut} name="projector" label="JSON" fontSize={Number(v.fontSize)} />;
     case 'image': return <div className="pw-img"><ImageCanvas img={v.image} /></div>;
     case 'plot': return <div className="pw-plot"><EquationPlot plot={v.plot as Plot} detail /></div>;
+    case 'music': return <MusicStage item={v.item as MusicItem} />;
     case 'file': return <FileStage v={v} />;
   }
   return null;

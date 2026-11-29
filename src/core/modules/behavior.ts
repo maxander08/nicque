@@ -9,6 +9,8 @@ import { requestPlace, type Place } from '../geo';
 import { cityLabels } from '../worldclock';
 import { getLang } from '../../i18n';
 import { getFileInfo, isFileDescriptor } from '../files';
+import { meterSeriesOf } from '../meterseries';
+import { isMusicItem } from '../thirdparty';
 import { cmykToRgb, parseHex, rgbToCmyk, rgbToHex, rgbToHsv, type RGB } from '../colorspaces';
 import { nearestPantone, pantoneToRgb } from '../pantone';
 
@@ -34,6 +36,7 @@ export function projectView(v: unknown, format = 'auto'): Record<string, unknown
       : toPlain(d);
     return { kind: 'number', text: t, value: toNum(v) };
   }
+  if (isMusicItem(v)) return { kind: 'music', item: v };
   if (isFileDescriptor(v)) {
     const info = getFileInfo(v.id);
     return { kind: 'file', file: v, present: !!info, image: info?.image, ...(info?.text !== undefined ? cut(info.text) : {}), textCut: info?.textCut, info };
@@ -104,7 +107,7 @@ export const behaviors: ModuleDef[] = [
   },
   {
     ...base, type: 'meter', name: 'Meter', caption: 'Meter Display', glyph: 'meter', size: 'square', keywords: 'plot graph scope history equation function curve axes',
-    inputs: [inp('in', 'Input', 'any', 'A numeric signal (plotted over time) or an Equation (graphed as y against x).')], outputs: [],
+    inputs: [inp('in', 'Input', 'any', 'A numeric signal (plotted over time), an Equation (graphed as y against x), or the File output of a Files node (its waveform, column or shape).')], outputs: [],
     params: [num('window', 'Window', 80, 10, 400, 1, 'How many samples the plot keeps (numeric signals only).'), bol('auto', 'Auto scale', true, 'Fit the plot to the range of the data. Otherwise it shows 0–1. Equations use the range set on the Equation node.'), bol('showNumber', 'Show number', true, 'Show the latest value as a number at the top of the node, next to its name (numeric signals only).')],
     run(c) {
       const v = c.get('in');
@@ -113,6 +116,14 @@ export const behaviors: ModuleDef[] = [
         if (!r.ok) { c.view({}); return c.fail(r.error); }
         return c.view({ plot: r.plot });
       }
+      // A file from a Files node: plot what is inside it (the waveform of a recording, a column of a spreadsheet, …).
+      if (isFileDescriptor(v)) {
+        const info = getFileInfo(v.id);
+        if (!info) { c.view({}); return c.warn(`“${v.name}” isn’t in this browser. Drop it on its Files node again.`); }
+        const series = meterSeriesOf(v.type, info);
+        if (!series) { c.view({}); return c.warn('This file has nothing a Meter can plot. Try an audio, video, picture, text or spreadsheet file.'); }
+        return c.view({ series, fileName: v.name });
+      }
       const x = toNum(v);
       if (Number.isNaN(x)) return c.warn('Input is not numeric.');
       const h: number[] = (c.state.h ??= []);
@@ -120,7 +131,7 @@ export const behaviors: ModuleDef[] = [
       while (h.length > c.num('window')) h.shift();
       c.view({ hist: h.slice(), last: x, lastText: toText(v) });
     },
-    doc: { summary: 'A live plot of a numeric signal, or the graph of an Equation.', runtime: 'Numeric input: records one sample each time the input changes and draws it over time. Equation input: samples every curve across the equation’s x range and draws them over dimmed gray axes through x = 0 and y = 0. Click the expand icon for a labelled full-size graph.', errors: ['An equation that can’t be parsed gives an error naming the problem.'] },
+    doc: { summary: 'A live plot of a numeric signal, or the graph of an Equation.', runtime: 'Numeric input: records one sample each time the input changes and draws it over time. Equation input: samples every curve across the equation’s x range and draws them over dimmed gray axes through x = 0 and y = 0. File input: draws what is inside the file: the waveform of an Audio or Video file, the first column of numbers in a Spreadsheet, how long each line of a Text, Document, Web or Presentation file is, the brightness of an Image, the sizes inside a ZIP, and the spread of byte values for any other file. Click the expand icon for a labelled full-size graph.', errors: ['An equation that can’t be parsed gives an error naming the problem.', 'A file this browser can’t decode (or that has nothing to plot) gives a warning and an empty plot.'], examples: ['Audio File → Meter: see the waveform of a recording.', 'Spreadsheet File → Meter: plot the first column of numbers.'] },
   },
   {
     ...base, type: 'audio', name: 'Audio', caption: 'Audio Speaker', glyph: 'audio', size: 'small', keywords: 'sound speaker tone oscillator play',

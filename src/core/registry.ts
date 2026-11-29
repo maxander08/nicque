@@ -12,6 +12,7 @@ import { files } from './modules/files';
 import { actors } from './modules/actors';
 import { engines } from './modules/engines';
 import { workspace } from './modules/workspace';
+import { thirdParty } from './modules/thirdparty';
 import { getLang, tr } from '../i18n';
 import { localizeDef } from './localize';
 import { txt } from './modules/kit';
@@ -43,11 +44,11 @@ const compoundShell: ModuleDef = {
   doc: { summary: 'A reusable subsystem: a group of modules wrapped with defined inputs, outputs and exposed settings.', runtime: 'At run time the compound is expanded into its inner modules. Open it to inspect the inner graph.' },
 };
 
-export const MODULES: ModuleDef[] = [...sensors, ...nuclei, ...behaviors, ...places, ...nodes, ...strmods, ...baseData, ...timekeeping, ...quantities, ...files, ...actors, ...engines, ...info, ...workspace];
+export const MODULES: ModuleDef[] = [...sensors, ...nuclei, ...thirdParty, ...behaviors, ...places, ...nodes, ...strmods, ...baseData, ...timekeeping, ...quantities, ...files, ...actors, ...engines, ...info, ...workspace];
 const BY_TYPE = new Map(MODULES.map((m) => [m.type, m]));
 /** Library view: the modules with their text in the current language. */
 export const localizedModules = (): ModuleDef[] => MODULES.map(localizeDef);
-export const CATEGORIES = ['Sensor', 'Nucleus', 'Behavior', 'Node', 'String Modifiers', 'Base Data', 'Timekeeping', 'Quantities', 'Files', 'Actors', 'Engines', 'Info', 'Workspace Settings'] as const;
+export const CATEGORIES = ['Sensor', 'Nucleus', 'Third-Party Nucleus', 'Behavior', 'Node', 'String Modifiers', 'Base Data', 'Timekeeping', 'Quantities', 'Files', 'Actors', 'Engines', 'Info', 'Workspace Settings'] as const;
 
 // ---- setting pins -------------------------------------------------------------------------------------------
 // Every setting of a module (number, choice, text, switch) also exists as an optional input pin. While a signal
