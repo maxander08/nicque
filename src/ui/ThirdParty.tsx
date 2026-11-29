@@ -1,8 +1,9 @@
-// The Third-Party Nuclei in the interface: the face drawn inside the node (cover, title, artist) and the inspector's Music panel
+// The Third-Party Nuclei in the interface: the face drawn inside the node (cover, title, artist) and the inspector's Music or Video panel
 // (what was found, the service’s link, and the Apple Music sign-in with its subscription status).
 import { useState, useSyncExternalStore } from 'react';
 import type { NodeInst } from '../core/types';
-import { PROVIDER_BY_TYPE, getSub, musicVersion, retryMusic, subscribeMusic, type MusicItem, type SubState } from '../core/thirdparty';
+import { PROVIDERS, PROVIDER_BY_TYPE, getSub, musicVersion, retryMusic, subscribeMusic, type MusicItem, type SubState, type VideoItem } from '../core/thirdparty';
+import { fmtDuration } from '../core/files';
 import { engine, useNodeVer } from '../runtime/session';
 import { getDeveloperToken, setDeveloperToken, signInAppleMusic, signOutAppleMusic } from '../runtime/thirdparty';
 import { tr } from '../i18n';
@@ -17,29 +18,50 @@ const Note = () => (
   </svg>
 );
 
-/** A cover picture that falls back to a quiet placeholder when there is none (or it fails to load). */
-export function Cover({ src, className = '' }: { src?: string; className?: string }) {
+const Clip = () => (
+  <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+    <rect x="3" y="5" width="18" height="14" rx="2.5" /><path d="M10 9.5v5l4.2-2.5z" />
+  </svg>
+);
+
+/** A cover picture that falls back to a quiet placeholder when there is none (or it fails to load). A video's placeholder is a clip, not a note. */
+export function Cover({ src, className = '', video = false }: { src?: string; className?: string; video?: boolean }) {
   const [bad, setBad] = useState('');
   const shown = !!src && bad !== src;
   return (
-    <span className={`tp-cover ${className}${shown ? ' has-img' : ''}`}>
-      {src && bad !== src ? <img src={src} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" draggable={false} onError={() => setBad(src)} /> : <Note />}
+    <span className={`tp-cover ${className}${video ? ' vid' : ''}${shown ? ' has-img' : ''}`}>
+      {src && bad !== src ? <img src={src} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" draggable={false} onError={() => setBad(src)} /> : video ? <Clip /> : <Note />}
     </span>
   );
 }
 
+/** A video's title; when the service shares none, “YouTube video”, “Instagram video”… in the interface language. */
+export const videoTitle = (it: VideoItem) => it.title || tr('{name} video', { name: PROVIDERS[it.provider].name });
+
 export const kindName = (t: MusicItem['type']) => (t === 'song' ? tr('Song') : tr('Album'));
 
 /** What a third-party node shows on its face. */
-export function ThirdPartyFace({ view }: { view: Record<string, any> }) {
-  const it = view.item as MusicItem | undefined;
+export function ThirdPartyFace({ view, video = false }: { view: Record<string, any>; video?: boolean }) {
+  const it = view.item as MusicItem | VideoItem | undefined;
+  const hint = video ? tr('Add a link') : tr('Add a link or a title');
   if (!it && (view.state === undefined || view.state === 'empty')) {
     // Nothing to show yet: just the quiet cover, centred (the hint lives in the inspector and the accessible name).
-    return <div className="tp-face empty" role="img" aria-label={tr('Add a link or a title')}><Cover /></div>;
+    return <div className="tp-face empty" role="img" aria-label={hint}><Cover video={video} /></div>;
   }
   if (!it) {
-    const msg = view.state === 'loading' ? tr('Looking it up…') : view.state === 'error' ? tr('Not found') : tr('Add a link or a title');
-    return <div className={`tp-face ${view.state ?? 'empty'}`}><Cover /><div className="tp-name clamp2" title={view.state === 'error' ? tr(String(view.message ?? '')) : undefined}>{msg}</div></div>;
+    const msg = view.state === 'loading' ? tr('Looking it up…') : view.state === 'error' ? tr('Not found') : hint;
+    return <div className={`tp-face ${view.state ?? 'empty'}`}><Cover video={video} /><div className="tp-name clamp2" title={view.state === 'error' ? tr(String(view.message ?? '')) : undefined}>{msg}</div></div>;
+  }
+  if (it.kind === 'video') {
+    const name = videoTitle(it);
+    const sub = [it.author, it.year ?? ''].filter(Boolean).join(' · ') || tr('Video');
+    return (
+      <div className="tp-face ready">
+        <Cover src={it.thumbnail} video />
+        <div className="tp-name clamp1" title={name}>{name}</div>
+        <div className="tp-sub clamp1" title={sub}>{sub}</div>
+      </div>
+    );
   }
   const sub = [it.artist, it.year ?? ''].filter(Boolean).join(' · ') || kindName(it.type);
   return (
@@ -52,8 +74,8 @@ export function ThirdPartyFace({ view }: { view: Record<string, any> }) {
 }
 
 /** A tiny sample for the library tile. */
-export function ThirdPartyPreview() {
-  return <div className="tp-face empty" aria-hidden="true"><Cover /></div>;
+export function ThirdPartyPreview({ video = false }: { video?: boolean }) {
+  return <div className="tp-face empty" aria-hidden="true"><Cover video={video} /></div>;
 }
 
 const STATE_TEXT: Record<SubState, string> = {
@@ -102,11 +124,23 @@ export function ThirdPartyPanel({ node }: { node: NodeInst }) {
   const rid = node.id;
   useNodeVer(rid);
   const P = PROVIDER_BY_TYPE.get(node.type)!;
+  const video = P.medium === 'video';
   const view = (engine.nodes.get(rid)?.viewData ?? {}) as Record<string, any>;
-  const it = view.item as MusicItem | undefined;
+  const it = view.item as MusicItem | VideoItem | undefined;
   return (
     <div className="tp-panel">
-      {it && (
+      {it && it.kind === 'video' && (
+        <div className="tp-card">
+          <Cover src={it.thumbnail} video />
+          <div className="tp-card-text">
+            <b className="tp-card-title">{videoTitle(it)}</b>
+            <span>{[it.author, tr('Video')].filter(Boolean).join(' · ')}</span>
+            <span className="muted">{[it.year, it.duration ? fmtDuration(it.duration) : '', it.width && it.height ? `${it.width} × ${it.height}` : ''].filter(Boolean).join(' · ')}</span>
+            {it.url && <a className="tp-open" href={it.url} target="_blank" rel="noopener noreferrer">{tr('Open in {name}', { name: P.name })}</a>}
+          </div>
+        </div>
+      )}
+      {it && it.kind === 'music' && (
         <div className="tp-card">
           <Cover src={it.artwork} />
           <div className="tp-card-text">
@@ -121,9 +155,11 @@ export function ThirdPartyPanel({ node }: { node: NodeInst }) {
         <p className="callout warn"><Icon name="alert" size={14} />{tr(String(view.message ?? ''))} <button type="button" className="btn sm" onClick={() => retryMusic()}>{tr('Try again')}</button></p>
       )}
       {view.state === 'loading' && <p className="doc">{tr('Looking it up…')}</p>}
-      {!it && view.state === 'empty' && <p className="doc">{tr('Paste a song or album link, or type a title, in “Link or title” above.')}</p>}
-      {it?.catalogue && <p className="callout info"><Icon name="alert" size={14} />{tr('Found by title in a public music catalogue. {name} can’t play a typed title from here, so the Projector plays a 30-second sample. Paste a {name} link to play it in {name}’s own player.', { name: P.name })}</p>}
-      {P.id === 'applemusic' ? <AppleAccount /> : (
+      {!it && view.state === 'empty' && <p className="doc">{video ? tr('Paste a video link in “Link” above.') : tr('Paste a song or album link, or type a title, in “Link or title” above.')}</p>}
+      {it?.kind === 'music' && it.catalogue && <p className="callout info"><Icon name="alert" size={14} />{tr('Found by title in a public music catalogue. {name} can’t play a typed title from here, so the Projector plays a 30-second sample. Paste a {name} link to play it in {name}’s own player.', { name: P.name })}</p>}
+      {P.id === 'applemusic' ? <AppleAccount /> : video ? (
+        <p className="doc">{tr('Sign-in is handled inside {name}’s own player in the Projector, so nothing about your account is shared with this program.', { name: P.name })}</p>
+      ) : (
         <p className="doc">{tr('Sign-in and subscription are handled inside {name}’s own player in the Projector, so nothing about your account is shared with this program.', { name: P.name })}</p>
       )}
     </div>

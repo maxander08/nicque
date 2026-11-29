@@ -1,9 +1,10 @@
 // The Projector's view of a song or album from a third-party node: the cover, the details, and a player.
 //   · Apple Music, signed in with an active subscription → the whole song or album through MusicKit, with the app's own controls.
 //   · Apple Music otherwise (and typed titles for any service) → the 30-second sample, in the same media player the Projector uses for audio files.
-//   · Spotify and TIDAL links → the service's own embedded player, which handles sign-in and Premium itself.
+//   · Spotify, TIDAL, YouTube Music, Deezer and SoundCloud links (and Deezer titles, which Deezer finds itself) → the service's own embedded player,
+//     which handles sign-in and Premium itself.
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { PROVIDERS, getSub, musicVersion, subscribeMusic, type MusicItem } from '../core/thirdparty';
+import { PROVIDERS, embedSize, getSub, musicVersion, subscribeMusic, type MusicItem } from '../core/thirdparty';
 import { fmtDuration } from '../core/files';
 import { appleKit } from '../runtime/thirdparty';
 import { tr } from '../i18n';
@@ -88,7 +89,8 @@ export function MusicStage({ item }: { item: MusicItem }) {
   useEffect(() => { setIdx(0); setFullFailed(false); setSampleFailed(false); }, [item.id, item.provider]);
   const sub = getSub('applemusic');
   const full = item.provider === 'applemusic' && sub.state === 'active' && !fullFailed;
-  const embed = item.embedUrl && item.found === 'link';
+  const embed = !!item.embedUrl && !item.catalogue;
+  const size = embedSize(item.provider, item.type);
   const tracks = item.tracks;
   const cur = tracks[Math.min(idx, Math.max(0, tracks.length - 1))];
   const sample = cur?.previewUrl ?? (item.type === 'song' ? item.previewUrl : undefined);
@@ -124,7 +126,7 @@ export function MusicStage({ item }: { item: MusicItem }) {
         <div className="ms-player">
           {embed ? (
             <iframe className="ms-embed" title={`${P.name}: ${item.title}`} src={item.embedUrl} loading="lazy" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
-              sandbox="allow-same-origin allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox" style={{ height: item.type === 'album' ? (item.provider === 'spotify' ? 380 : 400) : item.provider === 'spotify' ? 152 : 120 }} />
+              sandbox="allow-same-origin allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox" style={size.ratio ? { aspectRatio: size.ratio, height: 'auto' } : { height: size.height }} referrerPolicy="strict-origin-when-cross-origin" />
           ) : full ? (
             <AppleFull item={item} index={idx} onIndex={setIdx} onFail={() => setFullFailed(true)} />
           ) : sample && !sampleFailed ? (

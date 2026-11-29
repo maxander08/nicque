@@ -21,8 +21,9 @@ import { Modal } from './Modal';
 import { FontStage } from './FontStage';
 import { MediaPlayer } from './MediaPlayer';
 import { MusicStage } from './MusicStage';
+import { VideoStage } from './VideoStage';
 import { ReaderStage, SheetStage, SlidesStage, StringsStage } from './FileStages';
-import type { MusicItem } from '../core/thirdparty';
+import type { MusicItem, VideoItem } from '../core/thirdparty';
 import { EntriesStage, HexStage, LISTABLE_ARCHIVES, useArchiveListing, useSheetRows, useSniffedText } from './FileViews';
 import { saveBlob } from './saveBlob';
 
@@ -230,6 +231,7 @@ function Stage({ v, running }: { v: View | undefined; running: boolean }) {
     case 'image': return <div className="pw-img"><ImageCanvas img={v.image} /></div>;
     case 'plot': return <div className="pw-plot"><EquationPlot plot={v.plot as Plot} detail /></div>;
     case 'music': return <MusicStage item={v.item as MusicItem} />;
+    case 'video': return <VideoStage item={v.item as VideoItem} />;
     case 'file': return <FileStage v={v} />;
   }
   return null;

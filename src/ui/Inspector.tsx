@@ -16,7 +16,7 @@ import { Icon } from './icons';
 import { FAMILY_VAR } from './NodeView';
 import { FileInspector } from './FilePanel';
 import { ThirdPartyPanel } from './ThirdParty';
-import { isThirdPartyType } from '../core/thirdparty';
+import { PROVIDER_BY_TYPE, isThirdPartyType } from '../core/thirdparty';
 import { Checkbox, Combo, FilePick, RadioGroup, Select, Slider, Stepper } from './controls';
 import { ExactValuePanel, FileConverterPanel, ProjectorPanel, UnitConverterPanel } from './ActorPanel';
 import { CalculusPanel } from './EnginePanel';
@@ -419,7 +419,7 @@ function NodePanel({ id }: { id: string }) {
       {node.type === 'actor-numfmt' && <Section title={tr("Result")}><ExactValuePanel node={node} field="text" hint={tr('The full result, every digit. The node face only shows as much as fits.')} /></Section>}
       {node.type === 'engine-calculus' && <Section title={tr("Analysis")}><CalculusPanel node={node} /></Section>}
       {node.type === 'decimal' && <Section title={tr("Exact value")}><ExactValuePanel node={node} field="chip" hint={tr('Every digit of the number, never rounded. Use a Number Formatter to round it.')} /></Section>}
-      {isThirdPartyType(node.type) && <Section title={tr("Music")}><ThirdPartyPanel node={node} /></Section>}
+      {isThirdPartyType(node.type) && <Section title={tr(PROVIDER_BY_TYPE.get(node.type)?.medium === 'video' ? "Video" : "Music")}><ThirdPartyPanel node={node} /></Section>}
       {FILE_KIND_BY_TYPE.has(node.type) && <Section title={tr("File")}><FileInspector node={node} kind={FILE_KIND_BY_TYPE.get(node.type)!} /></Section>}
       {defs.length > 0 && (
         <Section title={tr("Settings")}>

@@ -1,12 +1,15 @@
-/* Third-Party Nuclei: node faces (inside .node, so they follow the node's own look: the brand colour comes from --c), the inspector's
+/* Third-Party Nuclei (music and video): node faces (inside .node, so they follow the node's own look: the brand colour comes from --c), the inspector's
    Music panel and the Projector's music stage (GUI tokens --k-*). */
 
 /* ---- node: family backgrounds and the logo in the title row ---- */
 .f-applemusic { --f: #170509; } .f-spotify { --f: #03130a; } .f-tidal { --f: #000; }
+.f-youtubemusic { --f: #180004; } .f-deezer { --f: #0e0418; } .f-soundcloud { --f: #170700; }
+.f-youtube { --f: #180004; } .f-vimeo { --f: #021218; } .f-x { --f: #000; } .f-instagram { --f: #170610; } .f-tiktok { --f: #000; }
 .node-title .t.brand { display: flex; align-items: center; overflow: visible; min-width: 0; }
 .brand-logo { display: block; flex: none; max-width: 100%; overflow: visible; fill: currentColor; stroke: none; filter: none; }
-.node.f-tidal .brand-logo { color: #fff; }
-.node.f-applemusic .node-body, .node.f-spotify .node-body, .node.f-tidal .node-body { top: 34px; }
+.node.f-tidal .brand-logo, .node.f-x .brand-logo { color: #fff; }
+.node.f-applemusic .node-body, .node.f-spotify .node-body, .node.f-tidal .node-body, .node.f-youtubemusic .node-body, .node.f-deezer .node-body, .node.f-soundcloud .node-body,
+.node.f-youtube .node-body, .node.f-vimeo .node-body, .node.f-x .node-body, .node.f-instagram .node-body, .node.f-tiktok .node-body { top: 34px; }
 
 /* ---- node: face ---- */
 .tp-face { width: 100%; height: 100%; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-align: center; }
@@ -31,11 +34,15 @@
 @keyframes tpPulse { 50% { opacity: 0.45; } }
 @media (prefers-reduced-motion: reduce) { .tp-face.loading .tp-cover { animation: none; } }
 
+/* A video's picture is shown like a Video file's still: on black, whole, never cropped. */
+.tp-cover.vid.has-img { background: #000; }
+
 /* ---- Projector face: the same rows as every other file (see .pf in index.css); the cover is just a frame ---- */
 /* A song or album cover in the Projector is borderless: no ring, outline or shadow around it, and no backing colour behind a picture. */
 .pf .tp-cover.pf-frame { width: auto; background: transparent; box-shadow: none; outline: 0; }
 .pf .tp-cover.pf-frame::after { content: none; }
 .pf .tp-cover.pf-frame:not(.has-img) { background: rgb(255 255 255 / 0.05); }
+.pf .tp-cover.pf-frame.vid.has-img { background: #000; }
 
 /* ---- inspector panel ---- */
 .tp-panel { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
@@ -95,3 +102,26 @@
 @media (max-width: 480px) { .ms-art { flex-direction: column; align-items: flex-start; } .ms-art .tp-cover { width: 100%; max-width: 320px; } }
 /* The cover is positioned, so the Projector's expand button has to sit above it to stay clickable. */
 .proj-wrap .expand { z-index: 2; }
+
+/* ---- Projector: the video stage (the service's own player, beside or under its details) ---- */
+.vs { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 8px 4px; overflow: auto; align-content: start; }
+.vs-frame { position: relative; justify-self: center; width: 100%; min-width: 0; overflow: hidden; border-radius: 10px; background: #000; }
+.vs-frame.wide { aspect-ratio: 16 / 9; max-width: min(100%, calc((100vh - 230px) * 16 / 9)); }
+.vs-frame.tall { height: min(74vh, 720px); width: auto; aspect-ratio: 9 / 16; max-width: 100%; }
+.vs-frame.vs-instagram { aspect-ratio: 9 / 15; }
+.vs-frame.post { width: min(100%, 560px); height: min(74vh, 640px); }
+.vs-embed { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: transparent; color-scheme: normal; }
+.vs-info { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.vs-brand { display: flex; align-items: center; font-size: 14px; min-height: 20px; }
+.vs-title { margin: 0; font-size: clamp(18px, 2.6vw, 28px); line-height: 1.18; font-weight: 500; letter-spacing: -0.015em; color: var(--k-ink); overflow-wrap: anywhere; unicode-bidi: plaintext; }
+.vs-author { font-size: clamp(13px, 1.6vw, 16px); color: var(--k-ink-2); overflow-wrap: anywhere; unicode-bidi: plaintext; }
+@media (min-width: 900px) {
+  .vs.tall, .vs.post { grid-template-columns: auto minmax(0, 1fr); gap: 28px; align-items: start; }
+  .vs.tall .vs-frame, .vs.post .vs-frame { justify-self: start; }
+}
+@media (max-width: 760px) {
+  .vs { padding: 4px 0; gap: 12px; }
+  .vs-frame.wide { max-width: 100%; }
+  .vs-frame.tall { height: min(68vh, 600px); }
+  .vs-frame.post { width: 100%; height: min(68vh, 600px); }
+}

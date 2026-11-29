@@ -157,6 +157,14 @@ export type Family =
   | 'applemusic'
   | 'spotify'
   | 'tidal'
+  | 'youtubemusic'
+  | 'deezer'
+  | 'soundcloud'
+  | 'youtube'
+  | 'vimeo'
+  | 'x'
+  | 'instagram'
+  | 'tiktok'
   | 'info'
   | 'workspace';
 

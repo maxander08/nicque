@@ -12,8 +12,8 @@ import { Icon } from './icons';
 import { EquationPlot } from './EquationPlot';
 import { SeriesPlot } from './SeriesPlot';
 import { BRAND_NAME, BrandLogo } from './brandlogos';
-import { Cover, ThirdPartyFace, ThirdPartyPreview } from './ThirdParty';
-import { PROVIDER_BY_TYPE, type MusicItem } from '../core/thirdparty';
+import { Cover, ThirdPartyFace, ThirdPartyPreview, videoTitle } from './ThirdParty';
+import { PROVIDER_BY_TYPE, type MusicItem, type VideoItem } from '../core/thirdparty';
 import { EngineSteps } from './EngineSteps';
 import { GlobeView, MapView } from './PlaceViews';
 import { fmtCoords, placeLabel, type Place } from '../core/geo';
@@ -28,6 +28,7 @@ import { fmtClockDate, fmtClockTime, fmtCountdown } from '../i18n/format';
 export const FAMILY_VAR: Record<string, string> = {
   sensor: '#ff2a2a', sense: '#6fd3ee', knowledge: '#a259ff', attention: '#f7c52b', fear: '#3ddc97', memory: '#86f0cc', apparatus: '#2fd6c0',
   emotion: '#ff8a50', behavior: '#f4f4f4', projector: '#2fd9cf', node: '#ffc933', strmod: '#6ee05a', data: '#e84dff', timekeeping: '#ff7ac6', quantity: '#b6e34a', file: '#3aa0ff', actor: '#ff9f43', engine: '#e6c48a', info: '#7b8cff', workspace: '#c9a3ff', applemusic: '#ff4d5e', spotify: '#1ed760', tidal: '#ffffff',
+  youtubemusic: '#ff0033', deezer: '#a238ff', soundcloud: '#ff5500', youtube: '#ff0033', vimeo: '#1ab7ea', x: '#ffffff', instagram: '#e1306c', tiktok: '#ffffff',
 };
 
 const TK_STATE: Record<string, string> = { idle: 'Ready', running: 'Running', paused: 'Paused', done: 'Done', stopped: 'Stopped', limit: 'Limit reached', armed: 'Armed', ringing: 'Ringing', snoozed: 'Snoozed' };
@@ -130,6 +131,18 @@ function ProjectorFace({ view }: { view: Record<string, any> }) {
       <div className="pf">
         <div className="pf-slot"><Cover src={m.artwork} className="pf-frame sq" /></div>
         <span className="ff-name clamp1" title={by}>{m.title}</span>
+        <span className="ff-meta pf-brand" title={BRAND_NAME[m.provider]}><BrandLogo id={m.provider} /></span>
+      </div>
+    );
+  }
+  if (k === 'video') {
+    // A video from a third-party node sits in the same frame as a Video file's still: the picture alone, then its name and the service's logo.
+    const m = view.item as VideoItem;
+    const name = videoTitle(m);
+    return (
+      <div className="pf">
+        <div className="pf-slot"><Cover src={m.thumbnail} video className="pf-frame sq" /></div>
+        <span className="ff-name clamp1" title={[name, m.author].filter(Boolean).join(' · ')}>{name}</span>
         <span className="ff-meta pf-brand" title={BRAND_NAME[m.provider]}><BrandLogo id={m.provider} /></span>
       </div>
     );
@@ -310,7 +323,8 @@ function NodeViewImpl({ node, def, selected, conn, prefix, ro }: Props) {
       );
       break;
     }
-    case 'tp-applemusic': case 'tp-spotify': case 'tp-tidal': body = <ThirdPartyFace view={view} />; break;
+    case 'tp-applemusic': case 'tp-spotify': case 'tp-tidal': case 'tp-youtubemusic': case 'tp-deezer': case 'tp-soundcloud':
+    case 'tp-youtube': case 'tp-vimeo': case 'tp-x': case 'tp-instagram': case 'tp-tiktok': body = <ThirdPartyFace view={view} video={provider?.medium === 'video'} />; break;
     case 'projector':
       body = (
         <div className="proj-wrap">
@@ -513,7 +527,7 @@ export function PreviewNode({ def, scale = 0.78 }: { def: ModuleDef; scale?: num
   else if (def.type === 'timer') body = <div className="tk"><div className="tk-time">05:00.000</div><div className="tk-state">{tr("Running")}</div></div>;
   else if (def.type === 'alarm') body = <div className="tk"><div className="tk-time long">07:30:00.000</div><div className="tk-state">{tr("Armed")}</div></div>;
   else if (def.type === 'stopwatch') body = <div className="tk"><div className="tk-time">01:23.400</div><div className="tk-state">{tr("Running")}</div></div>;
-  else if (PROVIDER_BY_TYPE.has(def.type)) body = <ThirdPartyPreview />;
+  else if (PROVIDER_BY_TYPE.has(def.type)) body = <ThirdPartyPreview video={PROVIDER_BY_TYPE.get(def.type)!.medium === 'video'} />;
   else if (FILE_KIND_BY_TYPE.has(def.type)) body = <FilePreview kind={FILE_KIND_BY_TYPE.get(def.type)!} />;
   else if (def.family === 'quantity') body = <QuantityFace text={def.type === 'qty-time' ? localizeDuration(def.chip?.(defaultParams(def)) ?? '') : (def.chip?.(defaultParams(def)) ?? '')} sub="" />;
   else if (def.type === 'vital') body = <svg className="art" viewBox="0 0 100 40"><circle cx="50" cy="20" r="8" fill="currentColor" /></svg>;

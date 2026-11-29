@@ -10,7 +10,7 @@ import { cityLabels } from '../worldclock';
 import { getLang } from '../../i18n';
 import { getFileInfo, isFileDescriptor } from '../files';
 import { meterSeriesOf } from '../meterseries';
-import { isMusicItem } from '../thirdparty';
+import { isMusicItem, isVideoItem } from '../thirdparty';
 import { cmykToRgb, parseHex, rgbToCmyk, rgbToHex, rgbToHsv, type RGB } from '../colorspaces';
 import { nearestPantone, pantoneToRgb } from '../pantone';
 
@@ -37,6 +37,7 @@ export function projectView(v: unknown, format = 'auto'): Record<string, unknown
     return { kind: 'number', text: t, value: toNum(v) };
   }
   if (isMusicItem(v)) return { kind: 'music', item: v };
+  if (isVideoItem(v)) return { kind: 'video', item: v };
   if (isFileDescriptor(v)) {
     const info = getFileInfo(v.id);
     return { kind: 'file', file: v, present: !!info, image: info?.image, ...(info?.text !== undefined ? cut(info.text) : {}), textCut: info?.textCut, info };
