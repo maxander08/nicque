@@ -61,25 +61,28 @@
 .tp-status.warn i { border-style: dashed; border-color: var(--k-warn); }
 .tp-status.warn span { color: var(--k-warn); }
 
-/* ---- Projector: the music stage ---- */
-.ms { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(200px, 40%) minmax(0, 1fr); gap: 24px; padding: 8px 4px; overflow: auto; align-content: start; }
-.ms-art { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-.ms-art .tp-cover { width: 100%; height: auto; max-width: 420px; aspect-ratio: 1; border-radius: 4px; color: var(--k-ink-3); box-shadow: none; outline: 0; }
+/* ---- Projector: the music stage (the video stage shares every rule here) ----
+   The left column is only as wide as the picture in it, so nothing is left over between the picture and the details. */
+.ms { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(180px, min(40%, 400px)) minmax(0, 1fr); gap: 20px; padding: 4px 2px; overflow: auto; align-content: start; }
+.ms-art { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.ms-art .tp-cover { width: 100%; height: auto; max-width: 400px; aspect-ratio: 1; border-radius: 4px; color: var(--k-ink-3); box-shadow: none; outline: 0; }
 .ms-art .tp-cover svg { width: 64px; height: 64px; }
-.ms-brand { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--k-ink-3); font-size: 12px; }
-.ms-brand .brand-logo { font-size: 12px; }
-.ms-main { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
-.ms-kind { font-size: 10.5px; letter-spacing: var(--k-track); text-transform: uppercase; color: var(--k-ink-3); }
-.ms-title { margin: 0; font-size: clamp(22px, 3.4vw, 36px); line-height: 1.12; font-weight: 500; letter-spacing: -0.02em; color: var(--k-ink); overflow-wrap: anywhere; }
-.ms-artist { font-size: clamp(14px, 1.8vw, 18px); color: var(--k-ink-2); overflow-wrap: anywhere; }
-.ms-facts { display: flex; flex-wrap: wrap; gap: 6px 8px; margin: 0; padding: 0; list-style: none; }
+/* The logo sits flush with the picture's left edge, centred on its own line box, whatever the logo's shape. */
+.ms-brand { display: flex; align-items: center; justify-content: flex-start; gap: 8px; min-height: 18px; line-height: 0; font-size: 14px; color: var(--k-ink-3); }
+.ms-brand .brand-logo { font-size: 14px; }
+.ms-main { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.ms-kind { margin-bottom: 2px; font-size: 10.5px; line-height: 1.3; letter-spacing: var(--k-track); text-transform: uppercase; color: var(--k-ink-3); }
+.ms-title { margin: 0; font-size: clamp(20px, 3vw, 32px); line-height: 1.15; font-weight: 500; letter-spacing: -0.02em; color: var(--k-ink); overflow-wrap: anywhere; unicode-bidi: plaintext; }
+.ms-title.long { font-size: clamp(16px, 2vw, 22px); line-height: 1.3; letter-spacing: -0.01em; }
+.ms-artist { margin-top: 2px; font-size: clamp(13px, 1.6vw, 16px); line-height: 1.35; color: var(--k-ink-2); overflow-wrap: anywhere; unicode-bidi: plaintext; }
+.ms-facts { display: flex; flex-wrap: wrap; gap: 6px;  margin: 0; padding: 0; list-style: none; }
 .ms-facts li { padding: 3px 8px; border: 1px solid var(--k-rule-2); border-radius: var(--k-r); font-size: 11.5px; color: var(--k-ink-2); font-variant-numeric: tabular-nums; }
 .ms-facts li.e { color: var(--k-ink); border-color: var(--k-ink-3); }
-.ms-player { display: flex; flex-direction: column; gap: 8px; }
+.ms-player { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .ms-player .mp.audio { width: 100%; }
 .ms-embed { width: 100%; border: 0; border-radius: 12px; background: transparent; color-scheme: normal; }
-.ms-note { margin: 0; font-size: 12px; line-height: 1.5; color: var(--k-ink-3); }
-.ms-link { color: var(--k-accent); text-decoration: underline; text-underline-offset: 2px; }
+.ms-note { margin: 0; font-size: 12px; line-height: 1.45; color: var(--k-ink-3); overflow-wrap: anywhere; }
+.ms-link { align-self: flex-start; max-width: 100%; overflow-wrap: anywhere; color: var(--k-accent); text-decoration: underline; text-underline-offset: 2px; }
 .ms-tracks { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--k-rule); }
 .ms-tracks li { border-bottom: 1px solid var(--k-rule); }
 .ms-track { width: 100%; display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 40px; padding: 6px 8px; background: none; border: 0; color: var(--k-ink-2); text-align: left; cursor: pointer; font-size: 13px; }
@@ -94,34 +97,35 @@
 .ms-seek { flex: 1 1 auto; }
 
 @media (max-width: 760px) {
-  .ms { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .ms { grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 0; }
   .ms-art { flex-direction: row; align-items: flex-end; }
   .ms-art .tp-cover { width: min(46vw, 220px); }
   .ms-track { min-height: 48px; }
 }
-@media (max-width: 480px) { .ms-art { flex-direction: column; align-items: flex-start; } .ms-art .tp-cover { width: 100%; max-width: 320px; } }
+@media (max-width: 480px) { .ms-art { flex-direction: column; align-items: flex-start; } .ms-art .tp-cover { width: min(58vw, 240px); } }
 /* The cover is positioned, so the Projector's expand button has to sit above it to stay clickable. */
 .proj-wrap .expand { z-index: 2; }
 
-/* ---- Projector: the video stage (the service's own player, beside or under its details) ---- */
-.vs { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 8px 4px; overflow: auto; align-content: start; }
-.vs-frame { position: relative; justify-self: center; width: 100%; min-width: 0; overflow: hidden; border-radius: 10px; background: #000; }
-.vs-frame.wide { aspect-ratio: 16 / 9; max-width: min(100%, calc((100vh - 230px) * 16 / 9)); }
-.vs-frame.tall { height: min(74vh, 720px); width: auto; aspect-ratio: 9 / 16; max-width: 100%; }
-.vs-frame.vs-instagram { aspect-ratio: 9 / 15; }
-.vs-frame.post { width: min(100%, 560px); height: min(74vh, 640px); }
+/* ---- Projector: the video stage: the .ms layout above, with the service's own player under the details ---- */
+.ms.vd .ms-art .tp-cover { aspect-ratio: 16 / 9; }
+.ms.vd .ms-art .tp-cover svg { width: 40px; height: 40px; }
+.ms.vd.tall .ms-art .tp-cover { width: min(100%, 220px); aspect-ratio: 9 / 16; }
+/* No picture to show: one column, with the logo above the details. */
+.ms.vd.nocover { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.ms.vd.nocover .ms-art { flex-direction: row; align-items: center; }
+.vs-frame { position: relative; width: 100%; min-width: 0; overflow: hidden; border-radius: 10px; background: #000; }
+.vs-frame.wide { aspect-ratio: 16 / 9; max-width: min(100%, max(320px, calc((min(940px, 94vh) - 320px) * 16 / 9))); }
+.vs-frame.tall { align-self: flex-start; width: auto; height: clamp(440px, calc(min(940px, 94vh) - 330px), 720px); aspect-ratio: 9 / 16; min-width: min(250px, 100%); max-width: 100%; }
+.vs-frame.vs-instagram { aspect-ratio: auto; width: min(100%, 400px); height: clamp(440px, calc(min(940px, 94vh) - 330px), 680px); }
+.vs-frame.post { align-self: flex-start; width: min(100%, 550px); height: clamp(360px, calc(min(940px, 94vh) - 330px), 640px); }
+.vs-frame.vs-x { background: transparent; border-radius: 12px; }
+.vs-frame.vs-x .vs-embed { color-scheme: dark; }
 .vs-embed { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: transparent; color-scheme: normal; }
-.vs-info { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
-.vs-brand { display: flex; align-items: center; font-size: 14px; min-height: 20px; }
-.vs-title { margin: 0; font-size: clamp(18px, 2.6vw, 28px); line-height: 1.18; font-weight: 500; letter-spacing: -0.015em; color: var(--k-ink); overflow-wrap: anywhere; unicode-bidi: plaintext; }
-.vs-author { font-size: clamp(13px, 1.6vw, 16px); color: var(--k-ink-2); overflow-wrap: anywhere; unicode-bidi: plaintext; }
-@media (min-width: 900px) {
-  .vs.tall, .vs.post { grid-template-columns: auto minmax(0, 1fr); gap: 28px; align-items: start; }
-  .vs.tall .vs-frame, .vs.post .vs-frame { justify-self: start; }
-}
 @media (max-width: 760px) {
-  .vs { padding: 4px 0; gap: 12px; }
+  /* The player right below shows the picture, so the small screen keeps only the logo above the details. */
+  .ms.vd .ms-art .tp-cover { display: none; }
+  .ms.vd .ms-art { align-items: flex-start; }
   .vs-frame.wide { max-width: 100%; }
-  .vs-frame.tall { height: min(68vh, 600px); }
-  .vs-frame.post { width: 100%; height: min(68vh, 600px); }
+  .vs-frame.tall { height: min(68vh, 560px); }
+  .vs-frame.vs-instagram, .vs-frame.post { width: 100%; height: min(70vh, 600px); }
 }
