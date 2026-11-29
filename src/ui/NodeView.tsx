@@ -140,7 +140,7 @@ function ProjectorFace({ view }: { view: Record<string, any> }) {
     return (
       <div className="pf">
         <div className="pf-slot">
-          {view.image ? <span className="pf-frame sq thumb"><Thumb img={view.image} /></span>
+          {view.image ? <span className={`pf-frame sq thumb${f.type === 'video' || f.mime?.startsWith('video/') ? ' vid' : ''}`}><Thumb img={view.image} /></span>
             : view.text !== undefined ? <span className="pf-frame fill text"><span className="proj-text pre clamp3">{String(view.text).slice(0, 240) || tr('(empty)')}</span></span>
             : <span className="pf-frame fill"><span className="ff-badge">{f.ext ? '.' + f.ext.toUpperCase() : '—'}</span></span>}
         </div>

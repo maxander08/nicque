@@ -399,10 +399,12 @@ fieldset.driven { margin: 0; padding: 0; border: 0; min-width: 0; opacity: 0.5; 
 
 /* ───── Files: one node per kind of file. The face is a drop target (and a button) until it holds a file. ───── */
 .file-input { display: none; }
-.file-face { width: 100%; height: 100%; min-width: 0; padding: 6px 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-align: center; color: inherit; font: inherit; background: transparent; border: 1.5px dashed color-mix(in srgb, var(--c) 55%, transparent); border-radius: 8px; cursor: pointer; transition: background var(--dur-micro), border-color var(--dur-micro); }
+/* One weight and strength for the inner border of every file face: the File nodes (.file-face.full) and the Projector's picture frame (.pf-frame). */
+:root { --file-ring-w: 1.5px; --file-ring-mix: 35%; }
+.file-face { width: 100%; height: 100%; min-width: 0; padding: 6px 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-align: center; color: inherit; font: inherit; background: transparent; border: var(--file-ring-w) dashed color-mix(in srgb, var(--c) 55%, transparent); border-radius: 8px; cursor: pointer; transition: background var(--dur-micro), border-color var(--dur-micro); }
 .file-face:hover:not(:disabled), .file-face:focus-visible { border-color: var(--c); background: color-mix(in srgb, var(--c) 10%, transparent); outline: none; }
 .file-face:disabled { cursor: default; }
-.file-face.full { border-style: solid; border-color: color-mix(in srgb, var(--c) 35%, transparent); }
+.file-face.full { border-style: solid; border-color: color-mix(in srgb, var(--c) var(--file-ring-mix), transparent); }
 .file-face.missing { border-style: dotted; border-color: var(--warn); }
 .file-face.preview { cursor: default; pointer-events: none; }
 .node.drop-over { filter: brightness(1.3); outline: 2px solid var(--c); outline-offset: 3px; }
@@ -449,7 +451,9 @@ fieldset.driven { margin: 0; padding: 0; border: 0; min-width: 0; opacity: 0.5; 
 .pf-frame { position: relative; flex: none; min-width: 0; max-width: 100%; box-sizing: border-box; display: grid; place-items: center; overflow: hidden; border-radius: 4px; background: #000; }
 /* The frame's hairline is drawn inside the frame (an inset ring above its content) rather than as an outer box-shadow: .node-body clips
    at its edge, so an outer ring on a full-width frame lost its left and right sides. Song and album covers opt out below (thirdparty.css). */
-.pf-frame::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c, #2fd9cf) 42%, transparent); pointer-events: none; }
+.pf-frame::after { content: ''; position: absolute; inset: 0; box-sizing: border-box; border-radius: inherit; border: var(--file-ring-w) solid color-mix(in srgb, var(--c, #2fd9cf) var(--file-ring-mix), transparent); pointer-events: none; }
+/* A video's preview is shown without a frame: the picture alone. */
+.pf-frame.vid::after { content: none; }
 .pf-frame.sq { height: 100%; aspect-ratio: 1; }
 .pf-frame.fill { width: 100%; height: 100%; }
 .pf-frame.text { place-items: stretch; padding: 4px 6px; }
