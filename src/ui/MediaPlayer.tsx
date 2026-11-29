@@ -83,6 +83,9 @@ export function MediaPlayer({ kind, src, name, duration: known, onError }: Media
   const [fs, setFs] = useState(false);
   const [idle, setIdle] = useState(false);
   const idleTimer = useRef(0);
+  // The picture's own size (0 × 0 for a file whose video track this browser can't decode) and the room the window gives it.
+  const [pic, setPic] = useState<{ w: number; h: number } | null>(null);
+  const [room, setRoom] = useState<{ w: number; h: number } | null>(null);
 
   const total = dur || (known && Number.isFinite(known) ? known : 0);
   const canPip = video && typeof document !== 'undefined' && !!document.pictureInPictureEnabled;
@@ -92,7 +95,26 @@ export function MediaPlayer({ kind, src, name, duration: known, onError }: Media
     if (!m) return;
     setTime(m.currentTime);
     setDur(Number.isFinite(m.duration) && m.duration > 0 ? m.duration : 0);
+    const v = m as HTMLVideoElement;
+    if (v.tagName === 'VIDEO' && m.readyState >= 1) setPic((p) => (p && p.w === v.videoWidth && p.h === v.videoHeight ? p : { w: v.videoWidth, h: v.videoHeight }));
   }, []);
+
+  // A video is drawn at its own proportions: as large as the window allows without cropping or stretching, whether it is a wide film, a
+  // square clip or a tall phone recording. The player frame takes the picture's shape, so the controls sit on the picture itself.
+  useLayoutEffect(() => {
+    const host = root.current?.parentElement;
+    if (!video || !host) return;
+    const measure = () => {
+      const cs = getComputedStyle(host);
+      const w = host.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+      const h = host.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+      setRoom((r) => (r && Math.abs(r.w - w) < 1 && Math.abs(r.h - h) < 1 ? r : { w, h }));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(host);
+    return () => ro.disconnect();
+  }, [video]);
 
   // Start from the remembered volume and speed.
   useEffect(() => {
@@ -227,6 +249,8 @@ export function MediaPlayer({ kind, src, name, duration: known, onError }: Media
     onEnded: () => setPlaying(false),
     onTimeUpdate: sync,
     onLoadedMetadata: sync,
+    onLoadedData: sync,
+    onResize: sync,
     onDurationChange: sync,
     onSeeked: sync,
     onVolumeChange: () => {
@@ -238,15 +262,22 @@ export function MediaPlayer({ kind, src, name, duration: known, onError }: Media
     onError,
   };
 
-  const cls = ['mp', video ? 'video' : 'audio', playing ? 'playing' : '', idle ? 'idle' : '', menu ? 'open' : '', fs ? 'fs' : ''].filter(Boolean).join(' ');
+  const cls = ['mp', video ? 'video' : 'audio', video && pic && pic.h > pic.w ? 'tall' : '', playing ? 'playing' : '', idle ? 'idle' : '', menu ? 'open' : '', fs ? 'fs' : ''].filter(Boolean).join(' ');
+  const noPicture = video && !!pic && (!pic.w || !pic.h);
+  let frame: React.CSSProperties | undefined;
+  if (video && !fs && pic && pic.w > 0 && pic.h > 0 && room && room.w > 0 && room.h > 0) {
+    const k = Math.min(room.w / pic.w, room.h / pic.h);
+    frame = { width: Math.max(1, Math.floor(pic.w * k)), height: Math.max(1, Math.floor(pic.h * k)), flex: 'none', margin: 'auto' };
+  }
   const volName = muted || vol === 0 ? 'muted' : vol < 0.5 ? 'volLow' : 'volHigh';
 
   return (
-    <div ref={root} className={cls} role="group" aria-label={tr('Media player')} tabIndex={0} onKeyDown={onKeyDown} onPointerMove={wake} onPointerDown={wake}>
+    <div ref={root} className={cls} style={frame} role="group" aria-label={tr('Media player')} tabIndex={0} onKeyDown={onKeyDown} onPointerMove={wake} onPointerDown={wake}>
       {video ? (
         <div className="mp-screen" onClick={toggle} onDoubleClick={fullscreen}>
-          <video ref={media as RefObject<HTMLVideoElement>} className="mp-video" playsInline {...common} />
-          {!playing && <span className="mp-big" aria-hidden="true"><Icon name="play" size={26} /></span>}
+          <video ref={media as RefObject<HTMLVideoElement>} className="mp-video" playsInline disableRemotePlayback {...common} />
+          {noPicture && <p className="mp-note" role="status">{tr('This browser can’t show this video’s picture, because its video format isn’t supported here. The sound may still play. Download the file to watch it elsewhere.')}</p>}
+          {!playing && !noPicture && <span className="mp-big" aria-hidden="true"><Icon name="play" size={26} /></span>}
         </div>
       ) : (
         <audio ref={media as RefObject<HTMLAudioElement>} {...common} />

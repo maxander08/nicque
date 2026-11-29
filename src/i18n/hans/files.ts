@@ -213,6 +213,7 @@ export const files: Record<string, string> = {
   'This browser couldn’t draw this picture. The Hex and Details tabs still show what’s in it.': '此浏览器无法绘制这张图片。“十六进制”和“详情”标签页仍可查看其内容。',
   'This browser can’t play this audio format. Download the file to play it elsewhere, or use the Hex tab to look inside.': '此浏览器无法播放这种音频格式。可下载文件到别处播放，或用“十六进制”标签页查看内部。',
   'This browser can’t play this video format. Download the file to play it elsewhere, or use the Hex tab to look inside.': '此浏览器无法播放这种视频格式。可下载文件到别处播放，或用“十六进制”标签页查看内部。',
+  'This browser can’t show this video’s picture, because its video format isn’t supported here. The sound may still play. Download the file to watch it elsewhere.': '此浏览器无法显示这段视频的画面，因为这里不支持它的视频格式。声音仍可能正常播放。可下载文件到别处观看。',
   'Sample': '样张',
   'Sizes': '字号',
   'Characters': '字符',

@@ -20,12 +20,8 @@
 @keyframes tpPulse { 50% { opacity: 0.45; } }
 @media (prefers-reduced-motion: reduce) { .tp-face.loading .tp-cover { animation: none; } }
 
-/* ---- Projector face ---- */
-.pf.tp-pf { gap: 4px; padding: 2px 2px 5px; box-sizing: border-box; }
-.pf.tp-pf .tp-cover { width: auto; height: auto; flex: 1 1 0; min-height: 0; max-width: 100%; aspect-ratio: 1; }
-.pf.tp-pf .ff-name, .pf.tp-pf .ff-meta { flex: none; max-width: 100%; box-sizing: border-box; }
-/* The expand button sits in the node's lower corner: keep the artist line clear of it, on the same centre line as the title. */
-.pf.tp-pf .ff-meta { padding-inline: 26px; }
+/* ---- Projector face: the same rows as every other file (see .pf in index.css); the cover is just a frame ---- */
+.pf .tp-cover.pf-frame { width: auto; background: rgb(255 255 255 / 0.05); }
 
 /* ---- inspector panel ---- */
 .tp-panel { display: flex; flex-direction: column; gap: 12px; min-width: 0; }

@@ -11,7 +11,7 @@ import { useStore } from '../state/store';
 import { Icon } from './icons';
 import { EquationPlot } from './EquationPlot';
 import { SeriesPlot } from './SeriesPlot';
-import { BrandLogo } from './brandlogos';
+import { BRAND_NAME, BrandLogo } from './brandlogos';
 import { Cover, ThirdPartyFace, ThirdPartyPreview } from './ThirdParty';
 import { PROVIDER_BY_TYPE, type MusicItem } from '../core/thirdparty';
 import { EngineSteps } from './EngineSteps';
@@ -121,25 +121,31 @@ function ProjectorFace({ view }: { view: Record<string, any> }) {
   if (k === 'number') { const n = String(view.text).length; return <div className={`big n${n > 8 ? 3 : n > 5 ? 2 : 1}`} style={fs}>{view.text}</div>; }
   if (k === 'plot') return <EquationPlot plot={view.plot} />;
   if (k === 'text' || k === 'data') return <div className="proj-text pre clamp4" style={fs}>{String(view.text ?? '').slice(0, 360)}</div>;
+  // Every item the Projector shows by name (a song, an album, any file) is drawn on the same three rows: the picture frame, the name,
+  // and one detail line. The rows sit on the same lines whatever the content, so a song, a video and a program line up exactly.
   if (k === 'music') {
     const m = view.item as MusicItem;
+    const by = [m.title, m.artist].filter(Boolean).join(' · ');
     return (
-      <div className="pf tp-pf">
-        <Cover src={m.artwork} />
-        <span className="ff-name clamp1" title={m.title}>{m.title}</span>
-        <span className="ff-meta">{m.artist || m.provider}</span>
+      <div className="pf">
+        <div className="pf-slot"><Cover src={m.artwork} className="pf-frame sq" /></div>
+        <span className="ff-name clamp1" title={by}>{m.title}</span>
+        <span className="ff-meta pf-brand" title={BRAND_NAME[m.provider]}><BrandLogo id={m.provider} /></span>
       </div>
     );
   }
   if (k === 'file') {
     const f = view.file as FileDescriptor;
+    const meta = view.present ? [f.ext.toUpperCase(), fmtBytes(f.size)].filter(Boolean).join(' · ') : tr('Not in this browser');
     return (
       <div className="pf">
-        {view.image ? <span className="ff-thumb"><Thumb img={view.image} /></span>
-          : view.text !== undefined ? <div className="proj-text pre clamp3">{String(view.text).slice(0, 240) || tr('(empty)')}</div>
-          : <span className="ff-badge">{f.ext ? '.' + f.ext.toUpperCase() : '—'}</span>}
+        <div className="pf-slot">
+          {view.image ? <span className="pf-frame sq thumb"><Thumb img={view.image} /></span>
+            : view.text !== undefined ? <span className="pf-frame fill text"><span className="proj-text pre clamp3">{String(view.text).slice(0, 240) || tr('(empty)')}</span></span>
+            : <span className="pf-frame fill"><span className="ff-badge">{f.ext ? '.' + f.ext.toUpperCase() : '—'}</span></span>}
+        </div>
         <span className="ff-name clamp1" title={f.name}>{f.name}</span>
-        <span className="ff-meta">{view.present ? [f.ext.toUpperCase(), fmtBytes(f.size)].filter(Boolean).join(' · ') : tr('Not in this browser')}</span>
+        <span className="ff-meta" title={meta}>{meta}</span>
       </div>
     );
   }

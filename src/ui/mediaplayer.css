@@ -10,8 +10,11 @@
 .mp.video:focus-visible, .mp.audio:focus-visible { outline: 2px solid var(--k-accent); outline-offset: 2px; }
 
 /* video picture */
-.mp-screen { position: relative; flex: 1 1 auto; min-height: 0; display: grid; place-items: center; overflow: hidden; border-radius: var(--k-r); cursor: pointer; }
-.mp-video { width: 100%; height: 100%; object-fit: contain; background: #000; display: block; }
+.mp-screen { position: relative; flex: 1 1 auto; min-height: 160px; display: grid; place-items: center; overflow: hidden; border-radius: var(--k-r); cursor: pointer; }
+/* The picture fills the frame from its corners instead of asking for 100% of a height that isn't fixed: a tall phone recording used to
+   be laid out at its full natural height and cropped to the middle. */
+.mp-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; display: block; }
+.mp-note { position: relative; z-index: 1; max-width: min(420px, 86%); margin: 0 0 56px; padding: 12px 14px; font-size: 12px; line-height: 1.5; text-align: center; color: var(--k-ink-2); background: rgb(23 22 21 / 0.82); border: 1px solid var(--k-rule-2); border-radius: var(--k-r); pointer-events: none; }
 .mp-big { position: absolute; width: 64px; height: 64px; display: grid; place-items: center; background: rgb(23 22 21 / 0.82); border: 1px solid var(--k-rule-2); border-radius: var(--k-r); color: var(--k-ink); pointer-events: none; }
 
 /* control bar */
@@ -56,4 +59,20 @@
 @container (max-width: 480px) {
   .mp-volume { display: none; }
   .mp-bar { gap: 6px; }
+  .mp.video:not(.tall) .mp-big { width: 48px; height: 48px; margin-top: -44px; }
+}
+/* very narrow frames (a tall phone recording): the seek bar takes a row of its own above the buttons */
+@container (max-width: 320px) {
+  .mp-bar { height: auto; flex-wrap: wrap; row-gap: 0; padding: 4px 6px 6px; }
+  .mp.video .mp-bar { left: 8px; right: 8px; bottom: 8px; }
+  .mp-seek { order: -1; flex: 1 0 100%; }
+  .mp-time { flex: 1 1 auto; min-width: 0; text-align: left; font-size: 11px; }
+  .mp-play, .mp-btn { width: 30px; height: 30px; }
+  .mp-bar { gap: 4px; }
+  .mp-big { width: 44px; height: 44px; }
+  .mp.video:not(.tall) .mp-big { margin-top: -52px; }
+}
+@container (max-width: 270px) {
+  .mp-time { display: none; }
+  .mp-play { margin-right: auto; }
 }

@@ -1687,6 +1687,7 @@ export const zhHant: Record<string, string> = {
  "This browser couldn’t draw this picture. The Hex and Details tabs still show what’s in it.": "此瀏覽器無法繪製這張圖片。“十六進位制”和“詳情”標籤頁仍可檢視其內容。",
  "This browser can’t play this audio format. Download the file to play it elsewhere, or use the Hex tab to look inside.": "此瀏覽器無法播放這種音訊格式。可下載檔案到別處播放，或用“十六進位制”標籤頁檢視內部。",
  "This browser can’t play this video format. Download the file to play it elsewhere, or use the Hex tab to look inside.": "此瀏覽器無法播放這種影片格式。可下載檔案到別處播放，或用“十六進位制”標籤頁檢視內部。",
+ "This browser can’t show this video’s picture, because its video format isn’t supported here. The sound may still play. Download the file to watch it elsewhere.": "此瀏覽器無法顯示這段影片的畫面，因為這裡不支援它的影片格式。聲音仍可能正常播放。可下載檔案到別處觀看。",
  "Sample": "樣張",
  "Sizes": "字號",
  "Characters": "字元",

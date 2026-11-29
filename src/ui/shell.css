@@ -306,6 +306,13 @@
 .pw-card .file-facts { width: 100%; }
 .pw-empty { flex: 1 1 auto; display: grid; place-items: center; color: var(--dim); text-align: center; border: 1px dashed var(--hair2, #2a2a2a); border-radius: 12px; padding: 24px; }
 .pw-col .callout { margin: 0; flex: none; }
+/* narrow windows: the file's name and details each get a row, then the tabs and the Download button */
+@media (max-width: 560px) {
+  .pw-name { flex: 1 1 100%; max-width: 100%; }
+  .pw-meta { flex: 1 1 100%; }
+  .pw-spacer { display: none; }
+  .pw-tabs { margin-right: auto; }
+}
 .pval .view-btn { margin-left: 6px; vertical-align: middle; }
 
 /* ---- Projector: font preview and hex dump ---- */

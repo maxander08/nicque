@@ -443,8 +443,21 @@ fieldset.driven { margin: 0; padding: 0; border: 0; min-width: 0; opacity: 0.5; 
 /* ---------- Projector face ---------- */
 .proj-wrap { position: relative; width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; min-width: 0; }
 .proj-text.pre { white-space: pre-wrap; }
-.pf { width: 100%; height: 100%; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; text-align: center; }
-.pf .proj-text { font-size: 10.5px; line-height: 1.25; margin-top: 0; color: #2fd9cf; text-align: left; flex: 1 1 0; min-height: 0; overflow: hidden; }
+.pf { width: 100%; height: 100%; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding-bottom: 1px; box-sizing: border-box; text-align: center; }
+/* The same three rows for every song, album and file: a picture frame that takes whatever height is left, the name, one detail line. */
+.pf-slot { flex: 1 1 0; min-height: 0; width: 100%; display: flex; align-items: center; justify-content: center; }
+.pf-frame { position: relative; flex: none; min-width: 0; max-width: 100%; box-sizing: border-box; display: grid; place-items: center; overflow: hidden; border-radius: 4px; background: #000; box-shadow: 0 0 0 1px color-mix(in srgb, var(--c, #2fd9cf) 42%, transparent); }
+.pf-frame.sq { height: 100%; aspect-ratio: 1; }
+.pf-frame.fill { width: 100%; height: 100%; }
+.pf-frame.text { place-items: stretch; padding: 4px 6px; }
+.pf-frame .imgcv { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 0; object-fit: contain; }
+.pf-frame .ff-badge { font-size: 14px; }
+.pf .ff-name { flex: none; max-width: 100%; box-sizing: border-box; }
+/* The detail line has one fixed height, so it never moves. */
+.pf .ff-meta { flex: none; box-sizing: border-box; height: 13px; line-height: 13px; }
+.pf .ff-meta.pf-brand { display: flex; align-items: center; justify-content: center; font-size: 10px; color: var(--c, #2fd9cf); opacity: 0.9; }
+.pf .pf-brand .brand-logo { max-width: none; }
+.pf .proj-text { font-size: 10.5px; line-height: 1.25; margin-top: 0; color: #2fd9cf; text-align: left; min-width: 0; overflow: hidden; align-self: center; }
 .pf .ff-name { color: #d7fffb; }
 
 /* Map and Globe: the picture on the node (still) and in the full-size window (draggable). Black, white and thin lines, like every Behavior. */
