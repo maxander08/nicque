@@ -20,8 +20,9 @@ const Note = () => (
 /** A cover picture that falls back to a quiet placeholder when there is none (or it fails to load). */
 export function Cover({ src, className = '' }: { src?: string; className?: string }) {
   const [bad, setBad] = useState('');
+  const shown = !!src && bad !== src;
   return (
-    <span className={`tp-cover ${className}`}>
+    <span className={`tp-cover ${className}${shown ? ' has-img' : ''}`}>
       {src && bad !== src ? <img src={src} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" draggable={false} onError={() => setBad(src)} /> : <Note />}
     </span>
   );

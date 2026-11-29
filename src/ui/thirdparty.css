@@ -11,7 +11,9 @@
 /* ---- node: face ---- */
 .tp-face { width: 100%; height: 100%; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-align: center; }
 .tp-cover { flex: none; position: relative; width: 86px; height: 86px; max-width: 100%; display: grid; place-items: center; overflow: hidden; border-radius: 4px; background: rgb(255 255 255 / 0.05); color: currentColor; box-shadow: 0 0 0 1px color-mix(in srgb, currentColor 28%, transparent); }
-.tp-cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+/* Artwork is never cropped: the whole picture stays visible, centred, whatever its proportions (covers are normally square). */
+.tp-cover.has-img { background: transparent; }
+.tp-cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; object-position: center; display: block; }
 .tp-cover svg { opacity: 0.7; }
 .tp-face.loading .tp-cover { animation: tpPulse 1.4s ease-in-out infinite; }
 .tp-name { max-width: 100%; font-size: 11px; line-height: 1.2; font-weight: 500; color: #fff; letter-spacing: 0; text-transform: none; overflow-wrap: anywhere; }
@@ -21,7 +23,10 @@
 @media (prefers-reduced-motion: reduce) { .tp-face.loading .tp-cover { animation: none; } }
 
 /* ---- Projector face: the same rows as every other file (see .pf in index.css); the cover is just a frame ---- */
-.pf .tp-cover.pf-frame { width: auto; background: rgb(255 255 255 / 0.05); }
+/* A song or album cover in the Projector is borderless: no ring, outline or shadow around it, and no backing colour behind a picture. */
+.pf .tp-cover.pf-frame { width: auto; background: transparent; box-shadow: none; outline: 0; }
+.pf .tp-cover.pf-frame::after { content: none; }
+.pf .tp-cover.pf-frame:not(.has-img) { background: rgb(255 255 255 / 0.05); }
 
 /* ---- inspector panel ---- */
 .tp-panel { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
@@ -43,7 +48,7 @@
 /* ---- Projector: the music stage ---- */
 .ms { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(200px, 40%) minmax(0, 1fr); gap: 24px; padding: 8px 4px; overflow: auto; align-content: start; }
 .ms-art { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-.ms-art .tp-cover { width: 100%; height: auto; max-width: 420px; aspect-ratio: 1; border-radius: 4px; color: var(--k-ink-3); box-shadow: 0 0 0 1px var(--k-rule-2), var(--k-shadow-s); }
+.ms-art .tp-cover { width: 100%; height: auto; max-width: 420px; aspect-ratio: 1; border-radius: 4px; color: var(--k-ink-3); box-shadow: none; outline: 0; }
 .ms-art .tp-cover svg { width: 64px; height: 64px; }
 .ms-brand { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--k-ink-3); font-size: 12px; }
 .ms-brand .brand-logo { font-size: 12px; }

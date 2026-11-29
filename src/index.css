@@ -446,13 +446,18 @@ fieldset.driven { margin: 0; padding: 0; border: 0; min-width: 0; opacity: 0.5; 
 .pf { width: 100%; height: 100%; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding-bottom: 1px; box-sizing: border-box; text-align: center; }
 /* The same three rows for every song, album and file: a picture frame that takes whatever height is left, the name, one detail line. */
 .pf-slot { flex: 1 1 0; min-height: 0; width: 100%; display: flex; align-items: center; justify-content: center; }
-.pf-frame { position: relative; flex: none; min-width: 0; max-width: 100%; box-sizing: border-box; display: grid; place-items: center; overflow: hidden; border-radius: 4px; background: #000; box-shadow: 0 0 0 1px color-mix(in srgb, var(--c, #2fd9cf) 42%, transparent); }
+.pf-frame { position: relative; flex: none; min-width: 0; max-width: 100%; box-sizing: border-box; display: grid; place-items: center; overflow: hidden; border-radius: 4px; background: #000; }
+/* The frame's hairline is drawn inside the frame (an inset ring above its content) rather than as an outer box-shadow: .node-body clips
+   at its edge, so an outer ring on a full-width frame lost its left and right sides. Song and album covers opt out below (thirdparty.css). */
+.pf-frame::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c, #2fd9cf) 42%, transparent); pointer-events: none; }
 .pf-frame.sq { height: 100%; aspect-ratio: 1; }
 .pf-frame.fill { width: 100%; height: 100%; }
 .pf-frame.text { place-items: stretch; padding: 4px 6px; }
 .pf-frame .imgcv { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 0; object-fit: contain; }
 .pf-frame .ff-badge { font-size: 14px; }
-.pf .ff-name { flex: none; max-width: 100%; box-sizing: border-box; }
+/* One line, cut with an ellipsis where the room runs out. (A line clamp wrapped at the first hyphen, space or CJK character and then hid the
+   rest, so “logo-transparent.png” showed as “logo-…”.) unicode-bidi keeps Arabic and Hebrew names reading and ellipsising the right way. */
+.pf .ff-name { flex: none; display: block; max-width: 100%; box-sizing: border-box; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; unicode-bidi: plaintext; }
 /* The detail line has one fixed height, so it never moves. */
 .pf .ff-meta { flex: none; box-sizing: border-box; height: 13px; line-height: 13px; }
 .pf .ff-meta.pf-brand { display: flex; align-items: center; justify-content: center; font-size: 10px; color: var(--c, #2fd9cf); opacity: 0.9; }
