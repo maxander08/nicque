@@ -139,7 +139,7 @@ function DurationField({ id, p, base, value, onChange }: { id?: string; p: Numbe
   );
 }
 
-function ParamRow({ p, value, onChange, onAction, driven }: { p: ParamDef; value: unknown; onChange: (v: unknown) => void; onAction?: (c: string) => void; driven?: boolean }) {
+function ParamRow({ p, value, onChange, onAction, onDisconnect, driven }: { p: ParamDef; value: unknown; onChange: (v: unknown) => void; onAction?: (c: string) => void; onDisconnect?: () => void; driven?: boolean }) {
   const id = `f-${p.key}`;
   let control: ReactElement;
   switch (p.kind) {
@@ -166,7 +166,10 @@ function ParamRow({ p, value, onChange, onAction, driven }: { p: ParamDef; value
     <div className={`field ${p.kind === 'bool' ? 'inline' : ''}`}>
       <label htmlFor={id}>{p.kind === 'action' ? tr("Action") : p.label}</label>
       {driven ? <fieldset className="driven" disabled>{control}</fieldset> : control}
-      {driven && <p className="doc driven-note">{tr("This setting is driven by the “{label}” pin, so the connected signal is in control. Disconnect the pin to edit it here.", { label: p.label })}</p>}
+      {driven && <div className="doc driven-note">
+        <div>{tr("This setting is driven by the “{label}” pin, so the connected signal is in control. Disconnect the pin to edit it here.", { label: p.label })}</div>
+        {onDisconnect && <button type="button" className="btn sm" aria-label={`${tr('Disconnect')} ${p.label}`} onClick={onDisconnect}>{tr("Disconnect")}</button>}
+      </div>}
       <p className="doc">{p.doc}{meta && <span className="meta"> {meta}</span>}</p>
     </div>
   );
@@ -400,7 +403,8 @@ function NodePanel({ id }: { id: string }) {
   const cdef = node.type === 'compound' ? compounds[String(node.params.def)] : undefined;
   const missing = engine.missingInputs(id);
   const live = useStore.getState().run !== 'stopped';
-  const pinDriven = (key: string) => Object.values(graph.edges).some((e) => e.to === id && e.toPort === SETTING_PREFIX + key);
+  const settingEdges = Object.values(graph.edges).filter((e) => e.to === id && e.toPort.startsWith(SETTING_PREFIX));
+  const settingEdge = (key: string) => settingEdges.find((e) => e.toPort === SETTING_PREFIX + key);
   return (
     <>
       <header className="ihead">
@@ -434,9 +438,10 @@ function NodePanel({ id }: { id: string }) {
           {def.type === 'vision' && node.params.source === 'file' && <VisionFile node={node} />}
           {def.type === 'clock' && <ClockInfo city={String((rt?.driven ? rt.live.city : undefined) ?? node.params.city ?? '')} />}
           {defs.map((p) => {
-            const driven = p.kind !== 'action' && pinDriven(p.key);
+            const inputEdge = p.kind !== 'action' ? settingEdge(p.key) : undefined;
+            const driven = !!inputEdge;
             const v = (driven && rt?.driven ? rt.live[p.key] : undefined) ?? node.params[p.key] ?? (p as any).default;
-            return <ParamRow key={p.key} p={p} value={v} driven={driven} onChange={(val) => st.setNodeParams(id, { [p.key]: val }, p.key)} onAction={(c) => { engine.command(id, c); st.toast(tr("Done."), 'ok'); }} />;
+            return <ParamRow key={p.key} p={p} value={v} driven={driven} onDisconnect={inputEdge ? () => st.removeEdge(inputEdge.id) : undefined} onChange={(val) => st.setNodeParams(id, { [p.key]: val }, p.key)} onAction={(c) => { engine.command(id, c); st.toast(tr("Done."), 'ok'); }} />;
           })}
         </Section>
       )}
