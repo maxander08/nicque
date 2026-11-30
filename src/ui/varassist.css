@@ -6,6 +6,9 @@
 .va-hint { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; color: var(--k-ink-3, #999); }
 @media (pointer: coarse) { .va-list li { min-height: 40px; font-size: 14px; } }
 
-.va-box { position: fixed; z-index: 40; margin: 0; overflow: hidden; pointer-events: none; border-style: solid; border-color: transparent; background: none; color: transparent; }
-.va-inner { flex: none; color: transparent; min-width: 0; }
+.va-box { position: fixed; z-index: 40; margin: 0; display: flex; align-items: center; overflow: hidden; pointer-events: none; border-style: solid; border-color: transparent; background: none; color: transparent; }
+/* A single-line field: the copy is at least as wide as the field and takes its text-align, so left, centred and right-aligned fields all line up. */
+.va-inner { flex: none; box-sizing: content-box; width: max-content; min-width: 100%; color: transparent; text-align: inherit; white-space: pre; }
+.va-ta { display: block; }
+.va-ta .va-inner { display: block; width: 100%; min-width: 0; white-space: pre-wrap; overflow-wrap: inherit; }
 .va-hl { color: transparent; background: color-mix(in srgb, var(--k-accent, #ff6a3d) 30%, transparent); box-shadow: 0 0 0 1px color-mix(in srgb, var(--k-accent, #ff6a3d) 45%, transparent); border-radius: 3px; }

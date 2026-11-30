@@ -78,6 +78,9 @@
   .kc-box { width: 22px; height: 22px; margin-top: 0; }
   .kr-opt span { min-height: 40px; display: grid; place-items: center; font-size: 13px; }
   .kst button { width: 44px; min-height: 40px; }
+  /* The two 44 px stepper buttons would squeeze the value to a sliver in the fixed 98 px box: let the box grow so the value (and a variable name in it) stays readable. */
+  .num-field .num-box { width: auto; min-width: 98px; }
+  .num-field .num-box input { flex: 1 1 64px; width: 64px; min-width: 64px; }
   .kfile .btn { min-height: 44px; }
 }
 

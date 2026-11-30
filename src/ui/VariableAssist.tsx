@@ -6,7 +6,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useStore } from '../state/store';
-import { declaredVars, splitVars } from '../core/globals';
+import { splitVars } from '../core/globals';
 import { variableNames } from '../core/nest';
 import { shortText } from '../core/logic';
 import { tr } from '../i18n';
@@ -33,40 +33,93 @@ function setValue(el: Field, v: string) {
   el.dispatchEvent(new Event('input', { bubbles: true }));
 }
 
-const COPY = ['fontFamily', 'fontSize', 'fontWeight', 'fontStyle', 'letterSpacing', 'wordSpacing', 'lineHeight', 'textTransform', 'textIndent', 'textAlign', 'direction', 'tabSize',
-  'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft', 'borderTopWidth', 'borderRightWidth', 'borderBottomWidth', 'borderLeftWidth', 'boxSizing', 'borderRadius'] as const;
+/** Every property that changes where a glyph lands inside a field. The overlay copies each one, so its text sits exactly on the field's text. */
+const MIRROR = ['font-family', 'font-size', 'font-weight', 'font-style', 'font-stretch', 'font-kerning', 'font-optical-sizing', 'font-variant-ligatures', 'font-variant-numeric',
+  'font-variant-caps', 'font-feature-settings', 'font-variation-settings', 'letter-spacing', 'word-spacing', 'line-height', 'text-transform', 'text-indent', 'text-align',
+  'text-rendering', 'direction', 'tab-size', 'word-break', 'overflow-wrap', 'line-break', 'hyphens',
+  'padding-top', 'padding-right', 'padding-bottom', 'padding-left', 'border-top-width', 'border-right-width', 'border-bottom-width', 'border-left-width', 'box-sizing', 'border-radius'] as const;
 
-/** Tints the variable names inside the page's text fields, with a transparent copy of the field laid over it. */
-function useHighlights(active: boolean) {
+interface Overlay { box: HTMLDivElement; inner: HTMLDivElement; text: string; names: string; key: string }
+interface Edges { l: number; t: number; r: number; b: number }
+
+/** The part of a field that can really be seen: its box cut down by every scrolling or clipping ancestor and by the window. Null when none of it shows. */
+function visibleEdges(el: Field, r: DOMRect): Edges | null {
+  let l = Math.max(r.left, 0), t = Math.max(r.top, 0), rt = Math.min(r.right, document.documentElement.clientWidth), b = Math.min(r.bottom, document.documentElement.clientHeight);
+  for (let a = el.parentElement; a && a !== document.documentElement; a = a.parentElement) {
+    const s = getComputedStyle(a);
+    if (s.overflowX !== 'visible' || s.overflowY !== 'visible' || s.contain.includes('paint') || s.clipPath !== 'none') {
+      const q = a.getBoundingClientRect();
+      const sx = a.offsetWidth ? q.width / a.offsetWidth : 1, sy = a.offsetHeight ? q.height / a.offsetHeight : 1;
+      if (s.overflowX !== 'visible') { l = Math.max(l, q.left + a.clientLeft * sx); rt = Math.min(rt, q.left + (a.clientLeft + a.clientWidth) * sx); }
+      if (s.overflowY !== 'visible') { t = Math.max(t, q.top + a.clientTop * sy); b = Math.min(b, q.top + (a.clientTop + a.clientHeight) * sy); }
+    }
+    // A fixed element is not cut by what it sits inside, so nothing further up can clip the field.
+    if (s.position === 'fixed') break;
+  }
+  return rt - l > 0.5 && b - t > 0.5 ? { l, t, r: rt, b } : null;
+}
+
+/**
+ * Tints the variable names inside the page's text fields, with a transparent copy of the field laid over it.
+ * The names come from the program itself (not from the shared registry), so the tint can never disappear because something else rebuilt that registry.
+ * Only a name that is a defined variable is tinted, by the same rule the program uses to put its value in (splitVars).
+ */
+function useHighlights(names: ReadonlySet<string>) {
+  const live = useRef({ set: names, key: '' });
+  live.current = { set: names, key: [...names].join('\u0001') };
+  const active = names.size > 0;
+
   useEffect(() => {
     if (!active) return;
-    const overlays = new Map<Field, { box: HTMLDivElement; inner: HTMLDivElement; text: string; key: string }>();
+    const overlays = new Map<Field, Overlay>();
     const remove = (el: Field) => { overlays.get(el)?.box.remove(); overlays.delete(el); };
     const clear = () => { overlays.forEach((o) => o.box.remove()); overlays.clear(); };
+    const hide = (o: Overlay) => { o.box.style.display = 'none'; };
+    const pieces = (value: string) => splitVars(value, live.current.set);
 
     const sync = (el: Field) => {
       const o = overlays.get(el);
       if (!o) return;
       if (!el.isConnected) return remove(el);
       const r = el.getBoundingClientRect();
-      const top = r.width > 0 && r.height > 0 ? document.elementFromPoint(r.left + r.width / 2, r.top + Math.min(r.height / 2, 14)) : null;
+      const w = el.offsetWidth, h = el.offsetHeight;
+      if (!(r.width > 0 && r.height > 0 && w > 0 && h > 0)) return hide(o);
+      const vis = visibleEdges(el, r);
+      if (!vis) return hide(o);
       // Something covers the field (a dialog, a menu): leave the field alone.
-      if (top !== el) { o.box.style.display = 'none'; return; }
+      const y = vis.t + Math.min((vis.b - vis.t) / 2, 14), span = vis.r - vis.l, inset = Math.min(6, span / 2);
+      for (const x of [vis.l + inset, vis.l + span / 2, vis.r - inset]) if (document.elementFromPoint(x, y) !== el) return hide(o);
+
       const cs = getComputedStyle(el);
       const ta = el instanceof HTMLTextAreaElement;
+      const lang = el.closest('[lang]')?.getAttribute('lang') ?? '';
+      const key = MIRROR.map((k) => cs.getPropertyValue(k)).join('|') + `|${ta ? el.clientWidth : 0}|${lang}|${o.box.className}`;
       const st = o.box.style;
+      if (o.key !== key) {
+        o.key = key;
+        for (const k of MIRROR) st.setProperty(k, cs.getPropertyValue(k));
+        // A text box wraps at its own width, which a scroll bar takes a slice of: leave the same slice free.
+        if (ta) {
+          const bar = Math.max(0, el.offsetWidth - el.clientWidth - parseFloat(cs.borderLeftWidth) - parseFloat(cs.borderRightWidth));
+          if (bar > 0) st.setProperty(cs.direction === 'rtl' ? 'padding-left' : 'padding-right', `${(parseFloat(cs.direction === 'rtl' ? cs.paddingLeft : cs.paddingRight) || 0) + bar}px`);
+        } else st.setProperty('overflow-wrap', 'normal');
+        if (lang) o.box.setAttribute('lang', lang); else o.box.removeAttribute('lang');
+        o.text = '\u0000';
+      }
+      // The field may sit inside a zoomed or scaled area (the workspace): lay the copy out at the field's own size, then scale it to match.
+      const sx = r.width / w, sy = r.height / h;
       st.display = ta ? 'block' : 'flex';
-      st.left = `${r.left}px`; st.top = `${r.top}px`; st.width = `${r.width}px`; st.height = `${r.height}px`;
-      for (const k of COPY) (st as any)[k] = (cs as any)[k];
-      const key = COPY.map((k) => (cs as any)[k]).join('|') + cs.fontKerning;
+      st.left = `${r.left}px`; st.top = `${r.top}px`; st.width = `${w}px`; st.height = `${h}px`;
+      st.transformOrigin = '0 0';
+      st.transform = Math.abs(sx - 1) < 0.001 && Math.abs(sy - 1) < 0.001 ? '' : `scale(${sx}, ${sy})`;
+      const cl = (vis.l - r.left) / sx, ct = (vis.t - r.top) / sy, cr = (r.right - vis.r) / sx, cb = (r.bottom - vis.b) / sy;
+      st.clipPath = cl > 0.5 || ct > 0.5 || cr > 0.5 || cb > 0.5 ? `inset(${Math.max(0, ct)}px ${Math.max(0, cr)}px ${Math.max(0, cb)}px ${Math.max(0, cl)}px)` : '';
       o.inner.style.transform = `translate(${-el.scrollLeft}px, ${-el.scrollTop}px)`;
-      o.inner.style.whiteSpace = ta ? 'pre-wrap' : 'pre';
-      o.inner.style.overflowWrap = ta ? 'break-word' : 'normal';
-      o.inner.style.width = ta ? '100%' : 'auto';
-      if (o.text !== el.value || o.key !== key) {
-        o.text = el.value; o.key = key;
+
+      if (o.text !== el.value || o.names !== live.current.key) {
+        o.text = el.value; o.names = live.current.key;
         o.inner.textContent = '';
-        for (const piece of splitVars(el.value)) {
+        for (const piece of pieces(el.value)) {
           if (piece.variable) { const s = document.createElement('span'); s.className = 'va-hl'; s.textContent = piece.text; o.inner.appendChild(s); } else o.inner.appendChild(document.createTextNode(piece.text));
         }
         // A trailing newline in a textarea needs a character after it to take up its line.
@@ -75,26 +128,24 @@ function useHighlights(active: boolean) {
     };
 
     const refresh = (el: Field) => {
-      const has = declaredVars().size > 0 && splitVars(el.value).some((p) => p.variable);
-      if (!has) return remove(el);
+      if (!pieces(el.value).some((p) => p.variable)) return remove(el);
       if (!overlays.has(el)) {
         const box = document.createElement('div'), inner = document.createElement('div');
-        box.className = 'va-box'; box.setAttribute('aria-hidden', 'true');
-        box.style.alignItems = 'center';
+        box.className = el instanceof HTMLTextAreaElement ? 'va-box va-ta' : 'va-box'; box.setAttribute('aria-hidden', 'true');
         inner.className = 'va-inner';
         box.appendChild(inner);
         document.body.appendChild(box);
-        overlays.set(el, { box, inner, text: '\u0000', key: '' });
+        overlays.set(el, { box, inner, text: '\u0000', names: '', key: '' });
       }
       sync(el);
     };
 
-    let raf = 0, frame = 0;
+    let raf = 0, frame = 0, seenNames = live.current.key;
     const tick = () => {
       raf = requestAnimationFrame(tick);
       if (document.hidden) return;
-      if (declaredVars().size === 0) { if (overlays.size) clear(); return; }
-      if (frame++ % 6 === 0) {
+      if (frame++ % 6 === 0 || seenNames !== live.current.key) {
+        seenNames = live.current.key;
         const seen = new Set<Field>();
         document.querySelectorAll<HTMLElement>(FIELD).forEach((el) => { if (isField(el)) { seen.add(el); refresh(el); } });
         for (const el of [...overlays.keys()]) if (!seen.has(el)) remove(el);
@@ -129,7 +180,8 @@ export function VariableAssist() {
   openRef.current = open;
   const inserting = useRef(false);
 
-  useHighlights(entries.length > 0);
+  const names = useMemo<ReadonlySet<string>>(() => new Set(entries.map((e) => e.name)), [entries]);
+  useHighlights(names);
 
   useEffect(() => {
     const close = () => setOpen(null);
