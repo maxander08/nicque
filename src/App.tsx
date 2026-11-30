@@ -1,5 +1,5 @@
 import { tr } from './i18n';
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { bridge, useStore } from './state/store';
 import { autosave } from './state/storage';
 import { saveToBrowser } from './state/actions';
@@ -11,6 +11,8 @@ import { Inspector } from './ui/Inspector';
 import { Minimap, StatusBar, Toolbar } from './ui/Chrome';
 import { Dialogs, Toasts } from './ui/Dialogs';
 import { TitleTips } from './ui/TitleTips';
+import { VariableAssist } from './ui/VariableAssist';
+import { syncDeclared } from './core/globals';
 import { Gosling } from './gosling/Gosling';
 import { useGosling } from './gosling/store';
 
@@ -37,6 +39,8 @@ export default function App() {
   const project = useStore((s) => s.project);
   const ui = useStore((s) => s.ui);
   const settings = useStore((s) => s.settings);
+  // Variables are global: the names defined in the program are known before any setting below is drawn.
+  useMemo(() => syncDeclared(project.graph), [project.graph]);
 
   // motion preference
   useEffect(() => {
@@ -115,6 +119,7 @@ export default function App() {
       <Toasts />
       <Gosling />
       <TitleTips />
+      <VariableAssist />
     </div>
   );
 }

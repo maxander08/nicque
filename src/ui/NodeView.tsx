@@ -28,7 +28,7 @@ import { fmtClockDate, fmtClockTime, fmtCountdown } from '../i18n/format';
 
 export const FAMILY_VAR: Record<string, string> = {
   sensor: '#ff2a2a', sense: '#6fd3ee', knowledge: '#a259ff', attention: '#f7c52b', fear: '#3ddc97', memory: '#86f0cc', apparatus: '#2fd6c0',
-  emotion: '#ff8a50', behavior: '#f4f4f4', projector: '#2fd9cf', node: '#ffc933', strmod: '#6ee05a', data: '#e84dff', timekeeping: '#ff7ac6', quantity: '#b6e34a', file: '#3aa0ff', actor: '#ff9f43', engine: '#e6c48a', logic: '#ff6f91', info: '#7b8cff', workspace: '#c9a3ff', applemusic: '#ff4d5e', spotify: '#1ed760', tidal: '#ffffff',
+  emotion: '#ff8a50', behavior: '#f4f4f4', projector: '#2fd9cf', node: '#ffc933', strmod: '#6ee05a', data: '#e84dff', timekeeping: '#ff7ac6', quantity: '#b6e34a', file: '#3aa0ff', actor: '#ff9f43', engine: '#e6c48a', logic: '#ff6f91', gate: '#a5b4fc', info: '#7b8cff', workspace: '#c9a3ff', applemusic: '#ff4d5e', spotify: '#1ed760', tidal: '#ffffff',
   youtubemusic: '#ff0033', deezer: '#a238ff', soundcloud: '#ff5500', youtube: '#ff0033', vimeo: '#1ab7ea', x: '#ffffff', instagram: '#e1306c', tiktok: '#ffffff',
 };
 
@@ -500,9 +500,11 @@ const PREVIEW_ART: Record<string, string> = { sense: 'radial', knowledge: 'trian
 
 /** Static miniature of a module for the library and drag ghost. */
 export function PreviewNode({ def, scale = 0.78 }: { def: ModuleDef; scale?: number }) {
-  const size = SIZES[def.size];
+  // In the library the Equation is drawn as a chip, the same size as its neighbour the Event Sender: EQU  y=x. On the workspace it is unchanged.
+  const eqChip = def.type === 'equation';
+  const size = SIZES[eqChip ? 'chip' : def.size];
   const col = FAMILY_VAR[def.family];
-  const chip = def.size === 'chip';
+  const chip = def.size === 'chip' || eqChip;
   const art = PREVIEW_ART[def.type];
   let body: ReactElement | null = art ? <Art kind={art} level={0.5} extra={20} /> : null;
   if (def.type === 'touch') body = <div className="pad" />;
@@ -535,9 +537,9 @@ export function PreviewNode({ def, scale = 0.78 }: { def: ModuleDef; scale?: num
   else if (def.type === 'vital') body = <svg className="art" viewBox="0 0 100 40"><circle cx="50" cy="20" r="8" fill="currentColor" /></svg>;
   return (
     <div className="pv-wrap" style={{ width: size.w * scale, height: size.h * scale }}>
-      <div className={`node preview f-${def.family} ${chip ? 'chip' : ''} sz-${def.size}`} style={{ width: size.w, height: size.h, transform: `scale(${scale})`, ['--c' as string]: col } as React.CSSProperties}>
+      <div className={`node preview f-${def.family} ${chip ? 'chip' : ''} sz-${eqChip ? 'chip' : def.size}`} style={{ width: size.w, height: size.h, transform: `scale(${scale})`, ['--c' as string]: col } as React.CSSProperties}>
         {chip ? (
-          <div className="chip-row"><span className="chip-glyph">{def.glyph}</span></div>
+          <div className="chip-row"><span className="chip-glyph">{eqChip ? trFace('EQU') : def.glyph}</span>{eqChip && <span className="chip-val chip-val-near">y=x</span>}</div>
         ) : (
           <>
             <div className="node-title">{(def.type === 'vision' || def.type === 'hearing') && <span className="dot live" />}{PROVIDER_BY_TYPE.has(def.type) ? <span className="t brand"><BrandLogo id={PROVIDER_BY_TYPE.get(def.type)!.id} /></span> : <span className="t">{faceName(def) ?? def.name}</span>}</div>

@@ -29,3 +29,5 @@
   .lg-foot .eng-step { height: 22px; border-radius: 11px; } .lg-foot .eng-b { width: 22px; height: 20px; font-size: 14px; }
 }
 .pv-wrap .lg-foot { opacity: 0; }
+
+.lg-nest { display: inline-block; width: 5px; height: 5px; margin-right: 4px; border-left: 1.3px solid currentColor; border-bottom: 1.3px solid currentColor; opacity: 0.6; vertical-align: 1px; box-sizing: border-box; }

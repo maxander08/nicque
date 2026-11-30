@@ -149,6 +149,31 @@ export const nodes: ModuleDef[] = [
     doc: { summary: 'Negates a number, or flips a true/false value.', runtime: 'Boolean → NOT. Number → −x or 1 − x depending on mode.' },
   },
   {
+    ...chipBase, type: 'exp', name: 'Exponent', caption: 'Exponent', glyph: 'xʸ', chip: (p) => face(p.power),
+    inputs: [inp('a', 'A', 'num', 'Base: the number to raise.'), inp('b', 'B', 'num', 'Exponent; replaces the exponent setting when connected.', 'top', true)], outputs: [out('out', 'Power', 'num', 'a ^ (b or exponent).')],
+    params: [{ ...dnum('power', 'Exponent', 2, -1e6, 1e6, 0.1, 'Used when b isn’t connected.'), pinSide: 'left' }, { ...PREC, pin: false }],
+    run(c) {
+      calc(c, () => {
+        const a = sig$(c, 'a'), e = c.has('b') ? sig$(c, 'b') : c.dec('power');
+        out$(c, 'out', D.pow(a, e, c.num('precision')));
+      });
+    },
+    doc: { summary: 'Raises a number to a power.', runtime: 'out = a ^ b, or a ^ exponent when nothing is connected to b. Any numbers work: whole, negative or decimal bases and exponents. Whole-number exponents are exact, including negative ones (2 to the power −2 = 0.25), and so are exponents of 1, 0 and −1. A fractional exponent (9 ^ 0.5, 2 ^ 1.5) never ends and never repeats, so it is worked out to the Precision setting (50 significant digits by default). Anything to the power 0 is 1.', errors: ['Zero raised to a negative power gives an error and sends out nothing.', 'A negative base with a fractional exponent gives an error, since the answer isn’t a real number.'] },
+  },
+  {
+    ...chipBase, type: 'mod', name: 'Modulo', caption: 'Modulo', glyph: '%', chip: (p) => face(p.modulus),
+    inputs: [inp('a', 'A', 'num', 'Dividend: the value to take the remainder of.'), inp('b', 'B', 'num', 'Replaces the modulus when connected.', 'top', true)], outputs: [out('out', 'Remainder', 'num', 'a % (b or modulus).')],
+    params: [{ ...dnum('modulus', 'Modulus', 2, -1e6, 1e6, 0.1, 'Used when b isn’t connected.'), pinSide: 'left' }],
+    run(c) {
+      calc(c, () => {
+        const a = sig$(c, 'a'), m = c.has('b') ? sig$(c, 'b') : c.dec('modulus');
+        if (D.isZero(m)) return c.fail(`Division by zero: ${exactText(packDec(a))} % 0.`);
+        out$(c, 'out', D.mod(a, m));
+      });
+    },
+    doc: { summary: 'Takes the remainder of a division.', runtime: 'out = a % b, or a % modulus when nothing is connected to b. The remainder is exact and works for decimals too (5.5 % 2 = 1.5). It has the sign of b, like the mod function of the Math node: −1 % 3 = 2.', errors: ['A modulus of 0 gives an error and sends out nothing.'] },
+  },
+  {
     ...chipBase, type: 'math', name: 'Math', caption: 'Math', glyph: 'M', chip: (p) => String(p.fn),
     inputs: [inp('a', 'A', 'num', 'Operand.'), inp('b', 'B', 'num', 'Second operand for min, max, pow, mod.', 'top', true)], outputs: [out('out', 'Result', 'num', 'Function result.')],
     params: [sel('fn', 'Function', 'abs', ['abs', 'sqrt', 'square', 'sin', 'cos', 'tanh', 'exp', 'log', 'floor', 'round', 'ceil', 'min', 'max', 'pow', 'mod'].map((x) => [x, x] as [string, string]), 'The function applied to a (and b).'), { ...PREC, pinSide: 'left' }],
@@ -485,7 +510,7 @@ export const nodes: ModuleDef[] = [
     inputs: [inp('x', 'X', 'num', 'Evaluate the first equation at this x for the y(x) output. Optional: the “Evaluate at x” setting is used when it isn’t connected.', 'top', true)],
     outputs: [out('eq', 'Equation', 'data', 'The equation stored as data (expressions, plot range, time). Route it to a Meter to see its graph.'), out('text', 'Equation text', 'text', 'The equation as text: the expressions as typed, one per line.'), out('y', 'y(x)', 'num', 'Value of the first equation at x.', 'right')],
     params: [
-      txt('expr', 'Equation', 'sin(x)', `Any expression in x (and t, the simulation time in seconds). Put one equation on each line, or split them with “;”, to graph several curves. A leading “y =” is fine. Functions: ${FUNCTION_NAMES.join(', ')}. Constants: pi, e, tau, phi. Operators: + − * / ^ %, and you can leave out the multiplication sign in things like 2x or 3sin(x).`, { multiline: true, maxLength: 600, placeholder: 'y = sin(x)' }),
+      { ...(txt('expr', 'Equation', 'sin(x)', `Any expression in x (and t, the simulation time in seconds). Put one equation on each line, or split them with “;”, to graph several curves. A leading “y =” is fine. Functions: ${FUNCTION_NAMES.join(', ')}. Constants: pi, e, tau, phi. Operators: + − * / ^ %, and you can leave out the multiplication sign in things like 2x or 3sin(x).`, { multiline: true, maxLength: 600, placeholder: 'y = sin(x)' })), noVars: ['x', 't'] },
       num('xMin', 'x min', -10, -1e6, 1e6, 0.1, 'The left edge of the graph.'),
       num('xMax', 'x max', 10, -1e6, 1e6, 0.1, 'The right edge of the graph. It has to be greater than x min.'),
       bol('yAuto', 'Auto y range', true, 'Fits the vertical range to the curves (ignoring asymptotes). Off uses y min and y max instead.'),

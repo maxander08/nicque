@@ -158,10 +158,11 @@ describe('quantities: the section', () => {
 });
 
 describe('quantities: running', () => {
-  it('sends out <amount><unit>, the amount, the unit and the SI value', () => {
+  it('sends out <amount><unit>, the amount, the selected prefix, the unit and the SI value', () => {
     const e = run([['q', 'qty-length', { amount: 2.5, prefix: 'k', unit: 'm' }]]);
     expect(e.out('q', 'quantity')).toBe('2.5km');
     expect(e.out('q', 'amount')).toBe(2.5);
+    expect(e.out('q', 'prefix')).toBe('k');
     expect(e.out('q', 'unit')).toBe('km');
     expect(e.out('q', 'base')).toBe(2500);
   });
@@ -203,9 +204,13 @@ describe('quantities: running', () => {
     expect(e.out('q', 'amount')).toBe(2.5);
   });
 
-  it('auto picks the prefix', () => {
-    expect(run([['q', 'qty-time', { amount: 0.0000025, prefix: 'auto', unit: 's' }]]).out('q', 'quantity')).toBe('2.5μs');
-    expect(run([['q', 'qty-length', { amount: 1500, prefix: 'auto', unit: 'm' }]]).out('q', 'quantity')).toBe('1.5km');
+  it('auto picks and emits the prefix', () => {
+    const time = run([['q', 'qty-time', { amount: 0.0000025, prefix: 'auto', unit: 's' }]]);
+    expect(time.out('q', 'quantity')).toBe('2.5μs');
+    expect(time.out('q', 'prefix')).toBe('μ');
+    const length = run([['q', 'qty-length', { amount: 1500, prefix: 'auto', unit: 'm' }]]);
+    expect(length.out('q', 'quantity')).toBe('1.5km');
+    expect(length.out('q', 'prefix')).toBe('k');
     expect(run([['q', 'qty-mass', { amount: 0.5, prefix: 'auto', unit: 'g' }]]).out('q', 'quantity')).toBe('500mg');
   });
 
@@ -247,7 +252,7 @@ describe('quantities: Time is a duration you can say', () => {
 
   it('has Hours, Minutes, Seconds and Milliseconds output pins that split the time', () => {
     const d = getDef('qty-time', undefined, {})!;
-    expect(d.outputs.map((p) => p.id)).toEqual(['quantity', 'amount', 'unit', 'base', 'hour', 'minute', 'second', 'millisecond']);
+    expect(d.outputs.map((p) => p.id)).toEqual(['quantity', 'amount', 'prefix', 'unit', 'base', 'hour', 'minute', 'second', 'millisecond']);
     expect(d.outputs.filter((p) => ['hour', 'minute', 'second', 'millisecond'].includes(p.id)).map((p) => p.label)).toEqual(['Hours', 'Minutes', 'Seconds', 'Milliseconds']);
     const e = t({ span: 2 * 3600 + 40 * 60 + 5.25 });
     expect([e.out('t', 'hour'), e.out('t', 'minute'), e.out('t', 'second'), e.out('t', 'millisecond')]).toEqual([2, 40, 5, 250]);

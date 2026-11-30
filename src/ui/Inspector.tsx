@@ -3,6 +3,7 @@ import type { CompoundDef, Edge, ModuleDef, NodeInst, ParamDef } from '../core/t
 import { SETTING_PREFIX, getDef, nodeTitle, paramDefsOf, portList } from '../core/registry';
 import { packageById } from '../core/packages';
 import { checkConnection } from '../core/graph';
+import { keepOf, mentionsVar } from '../core/globals';
 import { describe, fmtNum } from '../core/util';
 import { fromNumber, packDec, toPlain, type Dec } from '../core/decimal';
 import { add, cmp, fromInt, mul, toDec } from '../core/decmath';
@@ -37,6 +38,8 @@ function NumberField({ id, p, value, onChange }: { id?: string; p: Extract<Param
   const commit = (t: string) => {
     setText(t);
     if (t.trim() === '') return;
+    // A variable (or an expression of variables) is kept as typed and filled in while the program runs.
+    if (mentionsVar(t, keepOf(p))) { onChange(t); return; }
     if (p.exact) { const d = toDec(t); if (d) onChange(pack(clampDec(d))); return; }
     const n = Number(t);
     if (Number.isFinite(n)) onChange(Math.min(p.max, Math.max(p.min, n)));
@@ -76,6 +79,7 @@ function DurationField({ id, p, base, value, onChange }: { id?: string; p: Numbe
   const lang = useStore((s) => s.settings.language);
   const prevLang = useRef(lang);
   const num = Number.isFinite(Number(value)) ? Number(value) : p.default;
+  const varText = typeof value === 'string' && mentionsVar(value, keepOf(p)) ? value : null;
   const show = (v: number) => formatBase(v, base);
   const [text, setText] = useState(() => show(num));
   const [error, setError] = useState('');
@@ -84,6 +88,7 @@ function DurationField({ id, p, base, value, onChange }: { id?: string; p: Numbe
   useEffect(() => {
     const langChanged = prevLang.current !== lang;
     prevLang.current = lang;
+    if (varText !== null) { setText(varText); setError(''); setNote(''); return; }
     setText((cur) => {
       const r = parseDuration(cur, base);
       if (!langChanged && r.ok && Math.abs(toBaseUnit(r.seconds, base) - num) < 1e-9) return cur;
@@ -95,11 +100,12 @@ function DurationField({ id, p, base, value, onChange }: { id?: string; p: Numbe
       if (langChanged) { setError(''); setNote(''); }
       return show(num);
     });
-  }, [num, base, lang]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [num, base, lang, varText]); // eslint-disable-line react-hooks/exhaustive-deps
   const clamp = (v: number) => Math.min(p.max, Math.max(p.min, v));
   const commit = (t: string) => {
     setText(t);
     if (t.trim() === '') { setError(tr('Type a time, for example 2 h 40 min.')); setNote(''); return; }
+    if (mentionsVar(t, keepOf(p))) { setError(''); setNote(''); onChange(t as unknown as number); return; }
     const r = parseDuration(t, base);
     if (!r.ok) { setError(tr(r.error)); setNote(''); return; }
     const raw = toBaseUnit(r.seconds, base);
@@ -119,12 +125,12 @@ function DurationField({ id, p, base, value, onChange }: { id?: string; p: Numbe
       <div className={`num-box ${error ? 'bad' : ''}`}>
         <input id={id} type="text" value={text} spellCheck={false} autoComplete="off" aria-invalid={!!error} aria-label={tr('{label} value', { label: p.label })}
           placeholder={tr('2 h 40 min, 90 s, 1:30:00')}
-          onChange={(e) => commit(e.target.value)} onBlur={() => { setText(show(num)); setError(''); setNote(''); }}
+          onChange={(e) => commit(e.target.value)} onBlur={() => { setText(varText ?? show(num)); setError(''); setNote(''); }}
           onKeyDown={(e) => { if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); step((e.key === 'ArrowUp' ? 1 : -1) * p.step * (e.shiftKey ? 10 : 1)); } if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} />
       </div>
       {error
         ? <p className="dur-msg bad" role="alert">{error}</p>
-        : <p className="dur-msg">{note || <>= <b>{formatDuration(seconds)}</b> · {fmtNum(num)} {unitWord(base)}</>}</p>}
+        : <p className="dur-msg">{varText !== null ? tr('Uses a variable: its value is used while the program runs.') : note || <>= <b>{formatDuration(seconds)}</b> · {fmtNum(num)} {unitWord(base)}</>}</p>}
       <div className="dur-chips" role="group" aria-label={tr('Adjust {label}', { label: p.label })}>
         {nudges.map((by) => <button key={by} type="button" className="btn sm" disabled={num >= p.max} onMouseDown={(e) => e.preventDefault()} onClick={() => step(by)}>+{formatBase(by, base)}</button>)}
         <button type="button" className="btn sm" disabled={num <= p.min} onMouseDown={(e) => e.preventDefault()} onClick={() => setExact(p.min)} title={tr('Set to zero (or the smallest allowed time)')}>{tr('Clear')}</button>
@@ -147,11 +153,11 @@ function ParamRow({ p, value, onChange, onAction, driven }: { p: ParamDef; value
       <button id={id} role="switch" aria-checked={!!value} className={`toggle ${value ? 'on' : ''}`} onClick={() => onChange(!value)}><i /><span className="sr">{p.label}</span></button>
     ); break;
     case 'text': control = p.multiline ? (
-      <textarea id={id} rows={3} value={String(value ?? '')} maxLength={p.maxLength} placeholder={p.placeholder} spellCheck={false} onChange={(e) => onChange(e.target.value)} />
+      <textarea id={id} rows={3} value={String(value ?? '')} maxLength={p.maxLength} placeholder={p.placeholder} spellCheck={false} data-var-skip={p.noSuggest ? '' : undefined} onChange={(e) => onChange(e.target.value)} />
     ) : (
       p.suggest
         ? <Combo id={id} value={String(value ?? '')} maxLength={p.maxLength} placeholder={p.placeholder} suggest={p.suggest} onChange={onChange} />
-        : <input id={id} type="text" value={String(value ?? '')} maxLength={p.maxLength} placeholder={p.placeholder} spellCheck={false} autoComplete="off" onChange={(e) => onChange(e.target.value)} />
+        : <input id={id} type="text" value={String(value ?? '')} maxLength={p.maxLength} placeholder={p.placeholder} spellCheck={false} autoComplete="off" data-var-skip={p.noSuggest ? '' : undefined} onChange={(e) => onChange(e.target.value)} />
     ); break;
     case 'action': control = <button className="btn" onClick={() => onAction?.(p.command)}>{p.label}</button>; break;
   }

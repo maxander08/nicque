@@ -34,4 +34,4 @@ export function routeKind(r: Route): string {
   }
 }
 
-export const CAT_LABEL: Record<string, string> = { Sensor: 'Sensors', Nucleus: 'Nuclei', 'Third-Party Nucleus': 'Third-party nuclei', Behavior: 'Behaviors', Node: 'Utility nodes', 'String Modifiers': 'String modifiers', 'Base Data': 'Base data', Logic: 'Logic', Timekeeping: 'Timekeeping', Quantities: 'Quantities', Files: 'Files', Actors: 'Actors', Engines: 'Engines', Info: 'Info', 'Workspace Settings': 'Workspace settings' };
+export const CAT_LABEL: Record<string, string> = { Sensor: 'Sensors', Nucleus: 'Nuclei', 'Third-Party Nucleus': 'Third-party nuclei', Behavior: 'Behaviors', Node: 'Utility nodes', 'String Modifiers': 'String modifiers', 'Base Data': 'Base data', Logic: 'Logic', 'Logic Gates': 'Logic gates', Timekeeping: 'Timekeeping', Quantities: 'Quantities', Files: 'Files', Actors: 'Actors', Engines: 'Engines', Info: 'Info', 'Workspace Settings': 'Workspace settings' };

@@ -1,17 +1,17 @@
 // The faces of the Logic modules (Variables, If / Else, While, For) and the + / − buttons that add and remove their rows.
 import type { ModuleDef, NodeInst } from '../core/types';
-import { branchCount, condCount, varCount, variableName } from '../core/modules/logic';
+import { branchCount, branchName, condCount, varCount, variableName } from '../core/modules/logic';
+import { branchItems, loopItems, varItems } from '../core/nest';
+import { exprFace } from '../core/condexpr';
 import { coerceVar, relationText, shortText, UNARY } from '../core/logic';
 import { useStore } from '../state/store';
 import { Stepper } from './EngineSteps';
 import { tr } from '../i18n';
 import './logic.css';
 
-interface Row { name?: string; text?: string; kind?: string; test?: string; left?: string; op?: string; right?: string; hit?: boolean }
+interface Row { name?: string; text?: string; kind?: string; test?: string; left?: string; op?: string; right?: string; hit?: boolean; depth?: number }
 
 const STATE_LABEL: Record<string, string> = { idle: 'Ready', running: 'Running', done: 'Done', stopped: 'Stopped', limit: 'Limit reached', error: 'Can’t run' };
-const own = (p: Record<string, unknown>, k: string, d: string) => (typeof p[k] === 'string' && (p[k] as string).trim() ? (p[k] as string).trim() : d);
-const branchName = (p: Record<string, unknown>, k: number) => own(p, `bl${k}`, k === 1 ? tr('If') : p.mode === 'all' ? tr('If {n}', { n: k }) : tr('Else if {n}', { n: k }));
 
 /** Render relation labels at the current language, without translating user-supplied values. */
 function testLine(r: Row): string {
@@ -21,48 +21,64 @@ function testLine(r: Row): string {
   return UNARY.has(r.op) ? `${left} ${op}` : `${left} ${op} ${r.right?.trim() || '…'}`;
 }
 
+/** The test a row holds before the module has run, worked out from its settings: an expression as typed, or left, relation and right. */
+function settingTest(p: Record<string, unknown>, pre: string, sfx: string): Row {
+  const op = String(p[`${pre}o${sfx}`] ?? 'expr');
+  if (op === 'expr') return { test: exprFace(String(p[`${pre}e${sfx}`] ?? '')) || '…', hit: false };
+  return { left: String(p[`${pre}a${sfx}`] ?? '') || '…', op, right: String(p[`${pre}b${sfx}`] ?? '') || '…', hit: false };
+}
+
 /** The rows a module shows before it has run, worked out from its settings. */
-function settingRows(def: ModuleDef, p: Record<string, unknown>, n: number): Row[] {
+function settingRows(def: ModuleDef, p: Record<string, unknown>): Row[] {
   const rows: Row[] = [];
-  for (let k = 1; k <= Math.min(n, 8); k++) {
-    if (def.type === 'logic-variables') {
-      const raw = p[`vv${k}`] ?? '0';
-      const value = coerceVar(raw, String(p[`vt${k}`] ?? 'auto')) ?? raw;
-      rows.push({ name: variableName(p, k), text: shortText(value, 12), kind: typeof value === 'boolean' ? 'bool' : typeof value === 'string' ? 'text' : 'num' });
-    } else if (def.type === 'logic-if') {
-      rows.push({ name: branchName(p, k), left: String(p[`ba${k}`] ?? '') || '…', op: String(p[`bo${k}`] ?? 'gt'), right: String(p[`bb${k}`] ?? '') || '…', hit: false });
-    } else rows.push({ left: String(p[`ca${k}`] ?? '') || '…', op: String(p[`co${k}`] ?? 'gt'), right: String(p[`cb${k}`] ?? '') || '…', hit: false });
-  }
+  if (def.type === 'logic-variables') {
+    for (const it of varItems(p).slice(0, 12)) {
+      const raw = p[`vv${it.path}`] ?? '0';
+      const value = coerceVar(raw, String(p[`vt${it.path}`] ?? 'auto')) ?? raw;
+      rows.push({ name: variableName(p, it.path), text: shortText(value, 12), kind: typeof value === 'boolean' ? 'bool' : typeof value === 'string' ? 'text' : 'num', depth: it.depth });
+    }
+  } else if (def.type === 'logic-if') {
+    for (const it of branchItems(p).slice(0, 12)) rows.push({ name: branchName(p, it.path), depth: it.depth, ...settingTest(p, 'b', it.path) });
+  } else for (let k = 1; k <= Math.min(condCount(p), 8); k++) rows.push(settingTest(p, 'c', String(k)));
   return rows;
 }
 
 function Rows({ def, node, view, h }: { def: ModuleDef; node: NodeInst; view: Record<string, any>; h: number }) {
   const p = node.params;
-  const total = def.type === 'logic-variables' ? varCount(p) : def.type === 'logic-if' ? branchCount(p) : condCount(p);
+  const total = def.type === 'logic-variables' ? varItems(p).length : branchItems(p).length;
   const hasElse = def.type === 'logic-if' && p.else !== false;
-  const rows: Row[] = Array.isArray(view.rows) && view.rows.length ? view.rows : settingRows(def, p, total);
+  const rows: Row[] = Array.isArray(view.rows) && view.rows.length ? view.rows : settingRows(def, p);
   const all = total + (hasElse ? 1 : 0);
   const cap = Math.max(1, Math.floor((h - 66) / 16));
   const room = all > cap ? cap - 1 : cap;
   const shown = rows.slice(0, hasElse && all <= cap ? total : room);
   const elseRow = hasElse && all <= cap;
   const hidden = all - shown.length - (elseRow ? 1 : 0);
+  const variables = def.type === 'logic-variables' ? varItems(p) : [];
+  const branches = def.type === 'logic-if' ? branchItems(p) : [];
+  const indent = (r: Row) => (r.depth ? { paddingLeft: Math.min(r.depth, 4) * 8 } : undefined);
   return (
     <div className="lg-main lg-rows">
-      {shown.map((r, i) => def.type === 'logic-variables' ? (
-        <div className="lg-row" key={i}>
-          <span className="lg-k" title={variableName(p, i + 1)}>{variableName(p, i + 1)}</span>
-          <span className={`lg-v ${r.kind ?? ''}`} title={r.kind === 'bool' && (r.text === 'true' || r.text === 'false') ? tr(r.text) : r.text}>
-            {r.kind === 'bool' && (r.text === 'true' || r.text === 'false') ? tr(r.text) : r.text}
-          </span>
-        </div>
-      ) : (
-        <div className={`lg-row ${r.hit ? 'hit' : ''}`} key={i}>
-          <i className="lg-dot" aria-hidden="true" />
-          {r.name !== undefined && (() => { const name = def.type === 'logic-if' ? branchName(p, i + 1) : r.name!; return <span className="lg-k" title={name}>{name}</span>; })()}
-          <span className="lg-v" title={testLine(r)}>{testLine(r)}</span>
-        </div>
-      ))}
+      {shown.map((r, i) => {
+        // Runtime view rows can outlive a language change. Rebuild interface labels from the current settings so translated defaults
+        // and branch names do not stay in the language that was active on the last engine tick.
+        const name = def.type === 'logic-variables' ? variableName(p, variables[i]?.path ?? String(i + 1))
+          : def.type === 'logic-if' ? branchName(p, branches[i]?.path ?? String(i + 1)) : r.name;
+        return def.type === 'logic-variables' ? (
+          <div className="lg-row" key={i} style={indent(r)}>
+            <span className="lg-k" title={name}>{r.depth ? <i className="lg-nest" aria-hidden="true" /> : null}{name}</span>
+            <span className={`lg-v ${r.kind ?? ''}`} title={r.kind === 'bool' && (r.text === 'true' || r.text === 'false') ? tr(r.text) : r.text}>
+              {r.kind === 'bool' && (r.text === 'true' || r.text === 'false') ? tr(r.text) : r.text}
+            </span>
+          </div>
+        ) : (
+          <div className={`lg-row ${r.hit ? 'hit' : ''}`} key={i} style={indent(r)}>
+            <i className="lg-dot" aria-hidden="true" />
+            {name !== undefined && <span className="lg-k" title={name}>{name}</span>}
+            <span className="lg-v" title={testLine(r)}>{testLine(r)}</span>
+          </div>
+        );
+      })}
       {elseRow && <div className={`lg-row ${view.none ? 'hit' : ''}`}><i className="lg-dot" aria-hidden="true" /><span className="lg-k">{tr('Else')}</span></div>}
       {hidden > 0 && <div className="lg-more">{tr('+{n} more', { n: hidden })}</div>}
     </div>
@@ -78,9 +94,10 @@ function LoopFace({ def, view, params }: { def: ModuleDef; view: Record<string, 
   const size = [...big].length > 12 ? 'n3' : [...big].length > 8 ? 'n2' : '';
   const rows: Row[] = Array.isArray(view.rows) ? view.rows : [];
   const extra = Math.max(0, (Number(view.count) || rows.length) - 1);
-  const sub = isFor
+  const inside = view.nested !== undefined ? Number(view.nested) : loopItems(params).length;
+  const sub = (isFor
     ? `${view.from ?? String(params.from ?? 1)} → ${view.to ?? String(params.to ?? 10)}`
-    : rows.length ? `${shortText(testLine(rows[0]), 20)}${extra ? ` +${extra}` : ''}` : '';
+    : rows.length ? `${shortText(testLine(rows[0]), 20)}${extra ? ` +${extra}` : ''}` : '') + (inside ? ` ↳${inside}` : '');
   return (
     <div className={`lg-main lg-loop ${state}`}>
       <div className="lg-state">{tr(STATE_LABEL[state] ?? 'Ready')}</div>

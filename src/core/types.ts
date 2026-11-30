@@ -34,6 +34,13 @@ interface ParamBase {
   pinSide?: Side;
   /** The type of the setting pin when it differs from the one the kind gives it (a text setting whose pin takes an Equation). */
   pinType?: PortType;
+  /**
+   * Global variables: a number or text setting may use the name of any defined variable, and it is filled in while the program runs.
+   * true keeps a setting out of that (a variable's own name, a condition that reads variables itself); a list keeps only those names (an Equation's x and t).
+   */
+  noVars?: boolean | string[];
+  /** A setting that names or defines a variable: the inspector doesn't offer the variables for it. */
+  noSuggest?: boolean;
 }
 export type ParamDef =
   | (ParamBase & { kind: 'number'; min: number; max: number; step: number; default: number; unit?: string; /** A duration: shown and typed as “2 h 40 min”, held as a plain number in this unit (seconds or milliseconds). */ time?: 's' | 'ms'; /** The setting may hold any number of digits (kept as text when a double cannot hold them). Read it with ctx.dec(). */ exact?: boolean })
@@ -157,6 +164,7 @@ export type Family =
   | 'actor'
   | 'engine'
   | 'logic'
+  | 'gate'
   | 'applemusic'
   | 'spotify'
   | 'tidal'
@@ -171,7 +179,7 @@ export type Family =
   | 'info'
   | 'workspace';
 
-export type Category = 'Sensor' | 'Nucleus' | 'Third-Party Nucleus' | 'Behavior' | 'Node' | 'String Modifiers' | 'Base Data' | 'Logic' | 'Timekeeping' | 'Quantities' | 'Files' | 'Actors' | 'Engines' | 'Info' | 'Workspace Settings';
+export type Category = 'Sensor' | 'Nucleus' | 'Third-Party Nucleus' | 'Behavior' | 'Node' | 'String Modifiers' | 'Base Data' | 'Logic' | 'Logic Gates' | 'Timekeeping' | 'Quantities' | 'Files' | 'Actors' | 'Engines' | 'Info' | 'Workspace Settings';
 
 /** A pair of + / − buttons on a module that holds a list of things (variables, branches, conditions…). The count has no upper limit. */
 export interface ListStepper {
@@ -217,6 +225,12 @@ export interface Ctx {
   emitLater(port: string, value: unknown, ms: number, strength?: number): void;
   wake(ms: number): void;
   rand(): number;
+  /** Publish this module's variables (name → value) so every module in the program can read them. */
+  setVars(entries: [string, unknown][]): void;
+  /** The value of a variable defined anywhere in the program. */
+  getVar(name: string): { found: boolean; value: unknown };
+  /** Run this module again after the next tick in which any variable changed (for modules that read variables). */
+  watchVars(): void;
   view(v: Record<string, unknown>): void;
   warn(msg: string): void;
   fail(msg: string): void;

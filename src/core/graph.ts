@@ -3,6 +3,7 @@ import type { CompoundDef, CompoundPort, Diagnostic, Edge, FlatEdge, FlatGraph, 
 import { GRID } from './types';
 import { SETTING_PREFIX, compoundModuleDef, defaultParams, getDef, isSettingPort, nodeSize, portList, resolveParams } from './registry';
 import { compatibility } from './util';
+import { syncDeclared } from './globals';
 import type { ModuleDef } from './types';
 
 export const emptyGraph = (): Graph => ({ nodes: {}, edges: {} });
@@ -20,6 +21,7 @@ export function addNode(g: Graph, type: string, x: number, y: number, params: Pa
   if (!def) throw new Error(`Unknown module type “${type}”`);
   const nid = id ?? nextId(g.nodes, type.replace(/[^a-z0-9]/gi, '') + '-');
   const migrated = def.migrate ? def.migrate(params) : params;
+  syncDeclared(g);
   const p = resolveParams(def, { ...defaultParams(def, migrated), ...migrated });
   const node: NodeInst = { id: nid, type, x: snap(x), y: snap(y), params: p };
   return { graph: { ...g, nodes: { ...g.nodes, [nid]: node } }, id: nid };
@@ -46,7 +48,9 @@ export function setParams(g: Graph, id: string, patch: Params, compounds?: Compo
   const def = getDef(n.type, compounds, n.params);
   if (!def) return g;
   const merged = { ...n.params, ...patch };
+  syncDeclared(g);
   const next = { ...g, nodes: { ...g.nodes, [id]: { ...n, params: resolveParams(def, merged) } } };
+  syncDeclared(next);
   // Some settings (a package choice) change which setting pins exist: connections to pins that vanished are dropped.
   return def.dynamicParams ? pruneSettingEdges(next, compounds) : next;
 }
@@ -283,6 +287,7 @@ export function flatten(g: Graph, compounds: Record<string, CompoundDef> = {}): 
 export function sanitizeGraph(raw: Graph, compounds: Record<string, CompoundDef>): { graph: Graph; problems: string[] } {
   const problems: string[] = [];
   const g: Graph = { nodes: {}, edges: {} };
+  syncDeclared({ nodes: raw.nodes ?? {} });
   for (const n of Object.values(raw.nodes ?? {})) {
     if (!n || typeof n.id !== 'string' || !/^[\w.-]{1,60}$/.test(n.id)) { problems.push('Skipped a module with an invalid id.'); continue; }
     const def = getDef(n.type, compounds, n.params ?? {});

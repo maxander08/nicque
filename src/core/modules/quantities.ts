@@ -45,6 +45,7 @@ function make(spec: QuantitySpec): ModuleDef {
     outputs: [
       out('quantity', 'Quantity', 'text', `The ${spec.name.toLowerCase()} as text, <amount><unit>, for example 2.5${symbolOf(prefix0) || ''}${unit0}.`),
       out('amount', 'Amount', 'num', 'The amount alone, in the prefix and unit shown on the module.'),
+      out('prefix', 'Prefix', 'text', 'The SI prefix of the amount, as its symbol (k, m, μ …). It is empty when there is no prefix, and it is the prefix that “auto” picked when Prefix is set to auto.'),
       out('unit', 'Unit', 'text', `The unit with its prefix, as written in the quantity: ${symbolOf(prefix0)}${unit0}.`),
       out('base', 'SI value', 'num', `The same ${spec.name.toLowerCase()} in ${grp.baseName} (${grp.base}), the coherent SI unit. Handy for comparing or calculating with quantities written in different units.`, 'right'),
     ],
@@ -86,6 +87,7 @@ function make(spec: QuantitySpec): ModuleDef {
       const si = tidy(base);
       c.emit('quantity', text);
       c.emit('amount', amount);
+      c.emit('prefix', prefix);
       c.emit('unit', symbol);
       c.emit('base', si);
       c.view({ text, symbol, sub: symbol === grp.base ? UNIT_BY_SYM.get(unit)!.name : `= ${fmtAmount(si)} ${grp.base}`, amount: fmtAmount(amount) });
@@ -131,6 +133,7 @@ function makeTime(spec: QuantitySpec): ModuleDef {
     outputs: [
       out('quantity', 'Quantity', 'text', 'The time as readable text you can feed to any time setting or Time module: 2h 40min (or 9600s when a single unit is chosen).'),
       out('amount', 'Amount', 'num', 'The whole time as one number in the unit chosen under Show as. With “h · min · s” it’s the total in seconds.'),
+      out('prefix', 'Prefix', 'text', 'The SI prefix of the amount, as its symbol (k, m, μ …). It is empty when there is no prefix, and it is the prefix that “auto” picked when Prefix is set to auto.'),
       out('unit', 'Unit', 'text', 'The unit of Amount, with its prefix: s with “h · min · s”.'),
       out('base', 'SI value', 'num', `The same time in ${grp.baseName} (${grp.base}), the coherent SI unit. Handy for comparing or calculating with quantities written in different units.`, 'right'),
       ...timeParts('time'),
@@ -191,6 +194,7 @@ function makeTime(spec: QuantitySpec): ModuleDef {
         };
       c.emit('quantity', text);
       c.emit('amount', amount);
+      c.emit('prefix', prefix);
       c.emit('unit', symbol);
       c.emit('base', si);
       c.emit('hour', parts.hour);

@@ -10,7 +10,8 @@
 //    the back edge is blocked and an error is reported.
 //  * Required inputs without a signal keep a module idle. Optional inputs never block.
 import type { Ctx, Diagnostic, FlatEdge, FlatGraph, ModuleDef, Params, PortDef, Signal } from './types';
-import { getDef, isSettingPort, resolveParams } from './registry';
+import { getDef, isSettingPort, paramDefsOf, resolveParams } from './registry';
+import { declaredVars, fillSettings, setDeclaredVars, variableNamesOf } from './globals';
 import { coerceTo, compatibility, hashStr, mulberry32 } from './util';
 import { fromNumber, isDec, parseDec, sameValue, type Dec } from './decimal';
 
@@ -51,6 +52,8 @@ export interface NodeRT {
   injected?: Record<string, unknown>;
   command?: string;
   wakeTok: number;
+  /** The variable version this module last ran with (see Engine.watchers). */
+  varSeen: number;
   ctx: NodeCtx;
 }
 
@@ -109,6 +112,9 @@ class NodeCtx implements Ctx {
     this.e.schedule({ at: this.e.time + Math.max(ms, 0.001), seq: 0, kind: 'wake', node: this.n.id, tok });
   }
   rand() { return this.n.rng(); }
+  setVars(entries: [string, unknown][]) { this.e.setVars(this.n.id, entries); }
+  getVar(name: string) { return this.e.getVar(name); }
+  watchVars() { this.e.watchers.add(this.n.id); this.n.varSeen = this.e.varVersion; }
   view(v: Record<string, unknown>) { this.n.viewData = v; this.n.ver++; }
   warn(msg: string) { if (this.n.status.level !== 'error') this.n.status = { level: 'warn', message: msg }; }
   fail(msg: string) {
@@ -176,6 +182,13 @@ export class Engine {
   private halted = false;
   private edgeKeys = new Set<string>();
   activity: Activity = { nodes: new Set(), edges: new Set() };
+  /** Global variables: what each Variables module holds, by module. A variable is readable by name from every module in the program. */
+  private varsByNode = new Map<string, Map<string, unknown>>();
+  /** Counts every change of any variable. */
+  varVersion = 0;
+  private varNotified = 0;
+  /** Modules that read variables (conditions, settings that use a variable's name): they run again once variables have changed. */
+  watchers = new Set<string>();
   maxTimers = 20000;
   maxDeliveries = 200000;
   /** Called (outside the tick's hot path) when a setting pin changes a sensor's `source`, so drivers can follow. */
@@ -189,6 +202,7 @@ export class Engine {
 
   /** Load (or hot-swap) a flattened graph. State is preserved for modules whose id and type are unchanged. */
   load(flat: FlatGraph) {
+    setDeclaredVars(variableNamesOf(flat));
     const old = this.nodes;
     const next = new Map<string, NodeRT>();
     for (const n of Object.values(flat.nodes)) {
@@ -210,6 +224,8 @@ export class Engine {
       } else next.set(n.id, this.makeNode(n.id, n.type, def, params, !!n.disabled));
     }
     this.nodes = next;
+    for (const id of [...this.varsByNode.keys()]) if (!next.has(id)) { this.varsByNode.delete(id); this.varVersion++; }
+    for (const id of [...this.watchers]) if (!next.has(id)) this.watchers.delete(id);
     this.edges = flat.edges.map((e) => ({ ...e, deferred: false, blocked: false }));
     this.outEdges = new Map();
     this.structural = [...flat.diagnostics];
@@ -247,7 +263,7 @@ export class Engine {
   private makeNode(id: string, type: string, def: ModuleDef, params: Params, disabled: boolean): NodeRT {
     const n: NodeRT = {
       id, type, def, params, live: params, driven: false, seedKey: params.seed, state: {}, inputs: {}, outputs: {}, changed: new Set(), dirty: false, reason: 'init', rank: 0, lastEval: 0, lastFire: -1e9, lastRecv: -1e9,
-      evals: 0, started: false, disabled, status: { level: 'ok', message: '' }, viewData: {}, ver: 0, rng: mulberry32(1), wakeTok: 0, ctx: undefined as unknown as NodeCtx,
+      evals: 0, started: false, disabled, status: { level: 'ok', message: '' }, viewData: {}, ver: 0, rng: mulberry32(1), wakeTok: 0, varSeen: 0, ctx: undefined as unknown as NodeCtx,
     };
     n.rng = mulberry32(typeof params.seed === 'number' ? (params.seed as number) >>> 0 : hashStr(id));
     n.ctx = new NodeCtx(this, n);
@@ -325,6 +341,8 @@ export class Engine {
     this.heap = new Heap();
     this.halted = false;
     this.runtimeFlags = [];
+    this.varsByNode.clear();
+    this.varVersion++;
     for (const n of this.nodes.values()) {
       n.state = {}; n.inputs = {}; n.outputs = {}; n.changed.clear(); n.dirty = false; n.started = false; n.evals = 0;
       n.lastEval = 0; n.lastFire = -1e9; n.lastRecv = -1e9; n.status = { level: 'ok', message: '' }; n.viewData = {}; n.ver++; n.wakeTok++;
@@ -363,6 +381,13 @@ export class Engine {
     this.evalsThisTick = 0;
     this.deliveriesThisTick = 0;
     if (this.halted) return;
+    if (this.varNotified !== this.varVersion) {
+      this.varNotified = this.varVersion;
+      for (const id of this.watchers) {
+        const w = this.nodes.get(id);
+        if (w && w.started && w.varSeen !== this.varVersion) this.markDirty(w, 'init');
+      }
+    }
     const pend = this.pending;
     this.pending = [];
     for (const p of pend) this.deliver(p.edge, p.sig, p.event);
@@ -473,12 +498,56 @@ export class Engine {
       if (sig && sig.v !== undefined) (raw ??= { ...n.params })[p.param!] = sig.v;
     }
     n.driven = !!raw;
+    // Global variables: a setting that uses a variable's name takes the variable's value, and follows it when it changes.
+    if (declaredVars().size > 0 && n.type !== 'logic-variables') {
+      const patch = fillSettings(n.def, paramDefsOf(n.def, n.params), raw ?? n.params, (name) => this.getVar(name));
+      if (patch) raw = { ...(raw ?? n.params), ...patch };
+      if (patch || this.usesVariables(n)) { this.watchers.add(n.id); n.varSeen = this.varVersion; }
+    }
     n.live = raw ? resolveParams(n.def, raw) : n.params;
     if (n.driven && typeof n.live.seed === 'number' && n.live.seed !== n.seedKey) {
       n.seedKey = n.live.seed;
       n.rng = mulberry32((n.live.seed as number) >>> 0);
     }
     if (notify && n.live.source !== before) this.onSourceChange?.();
+  }
+
+  /** Does any setting of the module use the name of a defined variable (even one that has no value yet)? */
+  private usesVariables(n: NodeRT): boolean {
+    for (const p of paramDefsOf(n.def, n.params)) {
+      const v = n.params[p.key];
+      if (typeof v === 'string' && (p.kind === 'number' || p.kind === 'text') && !p.noVars && !p.hidden && declaredVars().size > 0) {
+        for (const name of declaredVars()) if (v.includes(name)) return true;
+      }
+    }
+    return false;
+  }
+
+  /** The variables of one Variables module: they replace what it published before. */
+  setVars(nodeId: string, entries: [string, unknown][]) {
+    let m = this.varsByNode.get(nodeId);
+    let changed = false;
+    if (!m) { m = new Map(); this.varsByNode.set(nodeId, m); changed = true; }
+    if (m.size !== entries.length) changed = true;
+    const keep = new Set<string>();
+    for (const [name, value] of entries) {
+      keep.add(name);
+      if (!m.has(name) || !sameValue(m.get(name), value)) { m.set(name, value); changed = true; }
+    }
+    for (const name of [...m.keys()]) if (!keep.has(name)) { m.delete(name); changed = true; }
+    if (changed) this.varVersion++;
+  }
+
+  getVar(name: string): { found: boolean; value: unknown } {
+    for (const m of this.varsByNode.values()) if (m.has(name)) return { found: true, value: m.get(name) };
+    return { found: false, value: undefined };
+  }
+
+  /** Every variable and its value now, for the suggestions in the inspector. */
+  variables(): [string, unknown][] {
+    const out = new Map<string, unknown>();
+    for (const m of this.varsByNode.values()) for (const [k, v] of m) if (!out.has(k)) out.set(k, v);
+    return [...out];
   }
 
   clearOutputs(n: NodeRT) {
