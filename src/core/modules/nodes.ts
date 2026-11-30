@@ -136,7 +136,7 @@ export const nodes: ModuleDef[] = [
     doc: { summary: 'Divides a signal.', runtime: 'out = a ÷ b, or a ÷ divisor if nothing is connected to b. The answer is always exact. If it ends (1 ÷ 8 = 0.125), you get every digit. If it never ends, it repeats, and it’s kept as the repeating number it is: 1 ÷ 3 is 0.33333..., with an ellipsis after the repeating digits, and 1 ÷ 3 × 3 is exactly 1.', errors: ['A divisor of 0 gives an error and sends out nothing.'] },
   },
   {
-    ...chipBase, type: 'invert', name: 'Inverter', caption: 'Inverter', glyph: '−', chip: (p) => String(p.mode),
+    ...chipBase, type: 'invert', operands: ['in'], name: 'Inverter', caption: 'Inverter', glyph: '−', chip: (p) => String(p.mode),
     inputs: [IN_ANY('Number or boolean.')], outputs: [OUT_ANY],
     params: [sel('mode', 'Mode', 'negate', [['negate', 'Negate (−x)'], ['complement', 'Complement (1 − x)']], 'Numbers get negated, while true/false values are always flipped.')],
     run(c) {
@@ -257,7 +257,7 @@ export const nodes: ModuleDef[] = [
     doc: { summary: 'Compares a value with a threshold, with optional hysteresis.', runtime: 'above: true when x ≥ threshold, stays true until x < threshold − hysteresis. below mirrors it. Also reports x − threshold.', examples: ['threshold 0.5, hysteresis 0.1: 0.55 → true, 0.45 → true, 0.39 → false.'] },
   },
   {
-    ...chipBase, type: 'compare', name: 'Compare', caption: 'Comparator', glyph: '=', chip: (p) => String(p.op),
+    ...chipBase, type: 'compare', operands: ['a', 'b'], name: 'Compare', caption: 'Comparator', glyph: '=', chip: (p) => String(p.op),
     inputs: [inp('a', 'A', 'any', 'Left operand.'), inp('b', 'B', 'any', 'Right operand; uses the fallback when not connected.', 'top', true)], outputs: [out('out', 'Result', 'bool', 'True when the relation holds.')],
     params: [sel('op', 'Relation', '>', ['==', '!=', '>', '<', '>=', '<='].map((x) => [x, x] as [string, string]), 'How a and b are compared.'), txt('fallback', 'Fallback b', '0', 'The right-hand value when b isn’t connected.'), { ...dnum('tolerance', 'Tolerance', 0, 0, 1e6, 0.001, 'How close two numbers can be and still count as equal.'), pinSide: 'left' }],
     run(c) {

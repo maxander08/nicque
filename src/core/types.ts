@@ -179,7 +179,7 @@ export type Family =
   | 'info'
   | 'workspace';
 
-export type Category = 'Sensor' | 'Nucleus' | 'Third-Party Nucleus' | 'Behavior' | 'Node' | 'String Modifiers' | 'Base Data' | 'Logic' | 'Logic Gates' | 'Timekeeping' | 'Quantities' | 'Files' | 'Actors' | 'Engines' | 'Info' | 'Workspace Settings';
+export type Category = 'Sensor' | 'Nucleus' | 'Third-Party Nucleus' | 'Behavior' | 'Node' | 'String Modifiers' | 'Base Data' | 'Control Flow' | 'Logic Gates' | 'Timekeeping' | 'Quantities' | 'Files' | 'Actors' | 'Engines' | 'Info' | 'Workspace Settings';
 
 /** A pair of + / − buttons on a module that holds a list of things (variables, branches, conditions…). The count has no upper limit. */
 export interface ListStepper {
@@ -259,6 +259,8 @@ export interface ModuleDef {
   migrate?: (raw: Params) => Params;
   /** Module holds state or time: feedback loops through it are legal. */
   delaying?: boolean;
+  /** Inputs of type “any” that stand for one value each (an inverter's number, a comparator's operands): a list arriving there is worked through item by item, like on a number, true/false or text input. */
+  operands?: string[];
   /** Evaluate once on start even without input (sources/constants). */
   source?: boolean;
   run: (c: Ctx) => void;

@@ -101,6 +101,8 @@ function lookup(l: Lang, en: string, vars?: Record<string, string | number>): st
       const m = t.re.exec(en);
       if (m) return fill(DICTS[l][t.en], Object.fromEntries(t.names.map((n, i) => [n, m[i + 1]])));
     }
+    const item = /^([\s\S]+) \(item ([\d.]+)\)$/.exec(en);
+    if (item) return lookup(l, item[1]) + fill(DICTS[l]['(item {n})'] ?? ' (item {n})', { n: item[2] });
   }
   return fill(en, vars);
 }

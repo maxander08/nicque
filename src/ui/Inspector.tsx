@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactElement } from 'react';
 import type { CompoundDef, Edge, ModuleDef, NodeInst, ParamDef } from '../core/types';
-import { SETTING_PREFIX, getDef, nodeTitle, paramDefsOf, portList } from '../core/registry';
+import { SETTING_PREFIX, getDef, isThirdParty, nodeTitle, paramDefsOf, portList } from '../core/registry';
 import { packageById } from '../core/packages';
 import { checkConnection } from '../core/graph';
 import { keepOf, mentionsVar } from '../core/globals';
@@ -387,6 +387,7 @@ function NodePanel({ id }: { id: string }) {
   const node = useStore((s) => s.project.graph.nodes[id]);
   const compounds = useStore((s) => s.project.compounds);
   const graph = useStore((s) => s.project.graph);
+  const parked = useStore((s) => s.settings.thirdParty === false && !!s.project.graph.nodes[id] && isThirdParty(s.project.graph.nodes[id].type));
   useNodeVer(id);
   useDiagVersion();
   const st = useStore.getState();
@@ -415,6 +416,7 @@ function NodePanel({ id }: { id: string }) {
       {diag.length > 0 && <div className="callouts">{diag.map((d, i) => <p key={i} className={`callout ${d.level}`}><Icon name="alert" size={14} />{tr(d.message)}</p>)}</div>}
       {live && missing.length > 0 && !node.disabled && <p className="callout info"><Icon name="alert" size={14} />{tr(missing.length > 1 ? "Waiting for required inputs: {list}. The module stays idle until they get a signal." : "Waiting for a required input: {list}. The module stays idle until it gets a signal.", { list: missing.join(', ') })}</p>}
       {node.disabled && <p className="callout info"><Icon name="alert" size={14} />{tr("Disabled: this module doesn’t run and sends nothing.")}</p>}
+      {parked && !node.disabled && <p className="callout info"><Icon name="alert" size={14} />{tr("Third-party nuclei are turned off in Settings, so this module doesn’t run and sends nothing.")}</p>}
       <SensorStatus node={node} def={def} />
       <OutputStatus def={def} />
       {rt && rt.evals > 0 && <p className="runline">{tr("Evaluated")} {rt.evals}×{rt.lastFire >= 0 ? tr(" · last output at ") + fmtNum(rt.lastFire / 1000, 2) + ' s simulated' : tr(" · no output signal")}</p>}

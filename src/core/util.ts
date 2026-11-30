@@ -118,7 +118,7 @@ export function compatibility(from: PortType, to: PortType): { ok: boolean; coer
   if (from === to) return { ok: true, coerce: false };
   if (from === 'any' || to === 'any') return { ok: true, coerce: false };
   const pair = `${from}>${to}`;
-  const coerce = ['num>bool', 'bool>num', 'num>text', 'bool>text', 'data>text', 'text>data', 'num>data', 'bool>data', 'image>data'];
+  const coerce = ['num>bool', 'bool>num', 'data>num', 'data>bool', 'data>image', 'num>text', 'bool>text', 'data>text', 'text>data', 'num>data', 'bool>data', 'image>data'];
   if (coerce.includes(pair)) return { ok: true, coerce: true };
   return { ok: false, coerce: false, reason: `${from} signals can’t drive a ${to} input` };
 }

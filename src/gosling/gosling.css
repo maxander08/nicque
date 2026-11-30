@@ -3,7 +3,7 @@
 .g-tb { gap: 7px; }
 .g-tb.on { background: #0a1514; }
 .g-tb-short { display: none; font-weight: 600; }
-@media (max-width: 760px) { .g-tb-text { display: none; } .g-tb-short { display: inline; } }
+@media (max-width: 1180px) { .g-tb-text { display: none; } .g-tb-short { display: inline; } }
 
 .g-panel {
   position: fixed; right: 14px; bottom: 40px; z-index: 90;

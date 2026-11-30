@@ -1,4 +1,4 @@
-// Nesting for the Logic section. A Variables module can hold variables inside variables, an If / Else can hold an If / Else
+// Nesting for the Control Flow section. A Variables module can hold variables inside variables, an If / Else can hold an If / Else
 // in any of its branches, and a While or For can hold loops that run inside every round of the loop around them, to any depth.
 // Every nested item is named by a path of positions: "2" is the second item, "2_1" the first item inside it, "2_1_3" the third one inside that.
 // The settings and pins of an item carry its path, so the structure is held in plain settings and needs no other storage.

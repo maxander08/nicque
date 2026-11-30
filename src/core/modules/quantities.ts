@@ -35,7 +35,7 @@ function make(spec: QuantitySpec): ModuleDef {
   const several = spec.units.length > 1;
 
   return {
-    type: `qty-${spec.id}`, name: spec.name, caption: spec.name, category: 'Quantities', family: 'quantity', size: 'small',
+    type: `qty-${spec.id}`, operands: ['in'], name: spec.name, caption: spec.name, category: 'Quantities', family: 'quantity', size: 'small',
     glyph: symbolOf(prefix0) + unit0, source: true,
     keywords: `quantity unit si prefix amount measure ${spec.words} ${spec.units.join(' ')}`,
     chip: (p) => fmtQuantity(Number(p.amount), symbolOf(String(p.prefix)), String(p.unit)),
@@ -123,7 +123,7 @@ function makeTime(spec: QuantitySpec): ModuleDef {
   const read = (seconds: number, mode: string, prefix: string) => (mode === HMS ? tidy(seconds) : tidy(fromBase(seconds, prefix, mode)));
 
   return {
-    type: 'qty-time', name: 'Time', caption: 'Time', category: 'Quantities', family: 'quantity', size: 'small',
+    type: 'qty-time', operands: ['in'], name: 'Time', caption: 'Time', category: 'Quantities', family: 'quantity', size: 'small',
     glyph: 'h:m', source: true,
     keywords: `quantity unit si prefix amount measure ${spec.words} hours minutes seconds milliseconds hrs min sec hms duration span ${spec.units.join(' ')}`,
     chip: (p) => (String(p.unit) === HMS ? formatDuration(Number(p.span), { compact: true }) : fmtQuantity(tidy(fromBase(Number(p.span), symbolOf(String(p.prefix)), String(p.unit))), symbolOf(String(p.prefix)), String(p.unit))),

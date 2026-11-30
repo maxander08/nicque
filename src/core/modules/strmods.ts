@@ -423,7 +423,7 @@ export const strmods: ModuleDef[] = [
 
   /* ───── ord / chr ───── */
   {
-    ...chip, type: 'str-ord', name: 'String Ordinal', caption: 'String Ordinal', glyph: 'a↔1', chip: (p) => `${p.mode}`,
+    ...chip, type: 'str-ord', operands: ['in'], name: 'String Ordinal', caption: 'String Ordinal', glyph: 'a↔1', chip: (p) => `${p.mode}`,
     keywords: 'ord chr unicode code point character number ascii convert codepoint',
     inputs: [inp('in', 'Input', 'any', 'A single character (ord), or a code point number (chr).')],
     outputs: [out('out', 'Result', 'any', 'The code point of the character (ord), or the character of the code point (chr).')],

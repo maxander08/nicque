@@ -124,7 +124,7 @@ function unitConverterParams(p: Params): ParamDef[] {
 }
 
 const unitConverter: ModuleDef = {
-  type: 'actor-unitconv', name: 'Unit Converter', caption: 'Unit Converter', category: 'Actors', family: 'actor', glyph: 'UNIT', size: 'square', source: true,
+  type: 'actor-unitconv', operands: ['in'], name: 'Unit Converter', caption: 'Unit Converter', category: 'Actors', family: 'actor', glyph: 'UNIT', size: 'square', source: true,
   keywords: 'convert converter unit units measurement quantity metric imperial length mass temperature celsius fahrenheit kelvin feet inches miles kilometres pounds kilograms gallons litres speed mph pressure psi energy area',
   inputs: [inp('in', 'Quantity', 'any', 'A quantity to convert: text with a unit, like 5280ft, or a plain number (an amount in the “From” unit). It replaces Amount while it’s connected, and a unit written in the text replaces the “From” unit and prefix.', 'top', true)],
   outputs: [
@@ -201,7 +201,7 @@ const NF_ROUNDING: [string, string][] = [
 ];
 
 const numberFormatter: ModuleDef = {
-  type: 'actor-numfmt', name: 'Number Formatter', caption: 'Number Formatter', category: 'Actors', family: 'actor', glyph: 'FMT', size: 'square', source: true,
+  type: 'actor-numfmt', operands: ['in'], name: 'Number Formatter', caption: 'Number Formatter', category: 'Actors', family: 'actor', glyph: 'FMT', size: 'square', source: true,
   keywords: 'number format formatter round rounding decimal places digits significant figures scientific engineering notation exponent mantissa precision truncate ceiling floor banker',
   inputs: [inp('in', 'Number', 'any', 'The number to format. Text keeps every digit it has (for example the Text output of a Decimal), so the rounding is done once, on the full value. A plain number is read by its shortest exact text. It replaces Value while it’s connected.', 'top', true)],
   outputs: [
@@ -263,7 +263,7 @@ function digitsOf(v: unknown): string | undefined {
 }
 
 const baseConverter: ModuleDef = {
-  type: 'actor-baseconv', name: 'Base Converter', caption: 'Base Converter', category: 'Actors', family: 'actor', glyph: 'BASE', size: 'square', source: true,
+  type: 'actor-baseconv', operands: ['in'], name: 'Base Converter', caption: 'Base Converter', category: 'Actors', family: 'actor', glyph: 'BASE', size: 'square', source: true,
   keywords: 'base converter radix binary octal decimal hexadecimal hex number system numeral positional unary tally base36 base40 convert digits symbols',
   inputs: [inp('in', 'Number', 'any', 'The number to convert, written in the From base. A number is read by the digits it’s written with (101 is the digits 1, 0, 1). Text keeps every digit. Replaces Value while it’s connected.', 'top', true)],
   outputs: [

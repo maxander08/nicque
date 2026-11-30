@@ -2,7 +2,7 @@ import { memo, useEffect, useRef, type ReactElement } from 'react';
 import type { ModuleDef, NodeInst } from '../core/types';
 import { SIZES } from '../core/types';
 import { localizeDuration } from '../core/duration';
-import { SETTING_PREFIX, defaultParams, faceName, faceTitle, nodeSize, portSide } from '../core/registry';
+import { SETTING_PREFIX, defaultParams, faceName, faceTitle, isThirdParty, nodeSize, portSide } from '../core/registry';
 import { clamp, fmtNum, isImage, toText, unitFraction } from '../core/util';
 import { engine, useNodeVer } from '../runtime/session';
 import { getSensorState, subscribeSensors, sensorVersion } from '../runtime/sensors';
@@ -205,6 +205,7 @@ interface Props {
 function NodeViewImpl({ node, def, selected, conn, prefix, ro }: Props) {
   useStore((s) => s.settings.language); // memoised view: re-render when the language changes
   const pinLabels = useStore((s) => s.settings.pinLabels !== false); // names of the setting pins, shown while the module is highlighted
+  const parked = useStore((s) => s.settings.thirdParty === false && isThirdParty(node.type));
   const rid = prefix + node.id;
   const ver = useNodeVer(rid);
   const rt = engine.nodes.get(rid);
@@ -446,7 +447,7 @@ function NodeViewImpl({ node, def, selected, conn, prefix, ro }: Props) {
   const chipText = (def.family === 'data' && typeof view.chip === 'string' ? view.chip : def.chip?.(params)) ?? '';
 
   const style = { transform: `translate(${node.x}px, ${node.y}px)`, width: size.w, height: size.h, ['--c' as string]: col } as React.CSSProperties;
-  const classes = ['node', `f-${def.family}`, chip ? 'chip' : '', `sz-${def.size}`, selected ? 'sel' : '', drop.over ? 'drop-over' : '', level === 'error' ? 'err' : level === 'warn' ? 'warn' : '', node.disabled ? 'off' : ''].filter(Boolean).join(' ');
+  const classes = ['node', `f-${def.family}`, chip ? 'chip' : '', `sz-${def.size}`, selected ? 'sel' : '', drop.over ? 'drop-over' : '', level === 'error' ? 'err' : level === 'warn' ? 'warn' : '', node.disabled || parked ? 'off' : ''].filter(Boolean).join(' ');
 
   const portEls = (dir: 'in' | 'out') => {
     const list = dir === 'in' ? def.inputs : def.outputs;
@@ -499,10 +500,12 @@ export { toText };
 const PREVIEW_ART: Record<string, string> = { sense: 'radial', knowledge: 'triangle', imagination: 'lens', attention: 'frame', fear: 'cross', memory: 'dots', emotion: 'quad', reward: 'circle', decision: 'fork', state: 'cycle', compound: 'grid', audio: 'audio', haptic: 'haptic', light: 'light', notify: 'notify' };
 
 /** Static miniature of a module for the library and drag ghost. */
-export function PreviewNode({ def, scale = 0.78 }: { def: ModuleDef; scale?: number }) {
-  // In the library the Equation is drawn as a chip, the same size as its neighbour the Event Sender: EQU  y=x. On the workspace it is unchanged.
+export const previewSize = (def: ModuleDef) => SIZES[def.type === 'equation' ? 'chip' : def.size];
+
+export function PreviewNode({ def, scale = 0.78, fillH }: { def: ModuleDef; scale?: number; fillH?: number }) {
   const eqChip = def.type === 'equation';
-  const size = SIZES[eqChip ? 'chip' : def.size];
+  const base = previewSize(def);
+  const size = { w: base.w, h: Math.max(base.h, fillH ?? 0) };
   const col = FAMILY_VAR[def.family];
   const chip = def.size === 'chip' || eqChip;
   const art = PREVIEW_ART[def.type];

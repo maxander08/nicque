@@ -1001,12 +1001,12 @@ GUIDE['engine-calculus'] = {
   },
 };
 
-/* ───── Logic ───── */
+/* ───── Control Flow ───── */
 
 GUIDE['logic-variables'] = {
   when: 'Your program has to remember something: a score, a name, a total, a flag. One module holds as many variables as you need.',
   steps: [
-    'Add **Variables** from the **Logic** section. Type a name and a starting value for the first variable in the inspector.',
+    'Add **Variables** from the **Control Flow** section. Type a name and a starting value for the first variable in the inspector.',
     'Wire anything into the **Set** pin of a variable to store what arrives. Read the variable from its own output pin, which carries its name.',
     'Hover over or select the module and press **+** on its **x** button to add another variable with pins of its own. **−** removes the last one.',
     'To count, wire the variable’s output through an [[n:add]] and back into its own **Set** pin. The loop is allowed because a variable holds state.',
@@ -1029,7 +1029,7 @@ GUIDE['logic-variables'] = {
 GUIDE['logic-if'] = {
   when: 'The program has to choose: do one thing if a test holds, something else if another does, and a default otherwise.',
   steps: [
-    'Add **If / Else** from the **Logic** section. Each branch compares a left value with a right value.',
+    'Add **If / Else** from the **Control Flow** section. Each branch compares a left value with a right value.',
     'Wire the value to test into the **left** pin of a branch, and type the number or text to compare with in the inspector (or wire that into the **right** pin).',
     'Pick the relation, such as **>** or **contains**. Wire the branch’s output to whatever should happen when it holds.',
     'Press **+** on the **?** button to add an *else if* branch. **−** removes the last one. The **Else** output gets the value when no branch holds.',
@@ -1054,7 +1054,7 @@ GUIDE['logic-if'] = {
 GUIDE['logic-while'] = {
   when: 'Something has to happen again and again for as long as a condition holds, or until it does.',
   steps: [
-    'Add **While** from the **Logic** section. Set a condition: a left value, a relation and a right value.',
+    'Add **While** from the **Control Flow** section. Set a condition: a left value, a relation and a right value.',
     'Wire the thing you are watching (for example a variable’s output) into the condition’s **left** pin.',
     'Connect **Each loop** to what should happen on every time round, and **Done** to what should happen at the end.',
     'Press **+** on the **?** button to add more conditions, and choose whether **All**, **at least one** or **none** of them must be true.',
@@ -1082,7 +1082,7 @@ GUIDE['logic-while'] = {
 GUIDE['logic-for'] = {
   when: 'You want to do something a known number of times, or once for each value in a range.',
   steps: [
-    'Add **For** from the **Logic** section and set **Count from**, **Count to** and **Step**.',
+    'Add **For** from the **Control Flow** section and set **Count from**, **Count to** and **Step**.',
     'Connect **Each loop** to whatever should happen for each value. It sends the start value, then one step further, and so on.',
     'Connect **Done** to what should happen once the count has finished.',
   ],

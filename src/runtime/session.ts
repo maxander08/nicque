@@ -2,6 +2,7 @@
 import { useSyncExternalStore } from 'react';
 import { Engine } from '../core/engine';
 import { flatten } from '../core/graph';
+import { isThirdParty } from '../core/registry';
 import type { Diagnostic } from '../core/types';
 import { useStore } from '../state/store';
 import { audio, notificationState, processOutputs, silenceAll, vibrationSupported } from './outputs';
@@ -121,7 +122,11 @@ engine.onSourceChange = () => queueMicrotask(() => syncSensors(engine, useStore.
 
 export function syncGraph() {
   const { project } = useStore.getState();
-  engine.load(flatten(project.graph, project.compounds));
+  const flat = flatten(project.graph, project.compounds);
+  if (!useStore.getState().settings.thirdParty) {
+    for (const [id, n] of Object.entries(flat.nodes)) if (!n.disabled && isThirdParty(n.type)) flat.nodes[id] = { ...n, disabled: true };
+  }
+  engine.load(flat);
   const run = useStore.getState().run;
   syncSensors(engine, run === 'running');
   recomputeDiag(true);
@@ -175,11 +180,19 @@ let prevRun = useStore.getState().run;
 let prevGraph = useStore.getState().project.graph;
 let prevComp = useStore.getState().project.compounds;
 let prevTick = useStore.getState().settings.tickMs;
+let prevThirdParty = useStore.getState().settings.thirdParty;
 let queued = false;
 useStore.subscribe((s) => {
   if (s.project.graph !== prevGraph || s.project.compounds !== prevComp) {
     prevGraph = s.project.graph;
     prevComp = s.project.compounds;
+    if (!queued) {
+      queued = true;
+      queueMicrotask(() => { queued = false; syncGraph(); });
+    }
+  }
+  if (s.settings.thirdParty !== prevThirdParty) {
+    prevThirdParty = s.settings.thirdParty;
     if (!queued) {
       queued = true;
       queueMicrotask(() => { queued = false; syncGraph(); });

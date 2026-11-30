@@ -7,7 +7,7 @@ import { TEMPLATES, builtinCompounds } from '../core/library';
 import { bridge, useStore } from '../state/store';
 import { openTemplate } from '../state/actions';
 import { Icon } from './icons';
-import { PreviewNode } from './NodeView';
+import { PreviewNode, previewSize } from './NodeView';
 import { tr } from '../i18n';
 
 type Payload = { kind: 'module'; def: ModuleDef; params?: Record<string, unknown> } | { kind: 'compound'; cdef: CompoundDef; def: ModuleDef };
@@ -62,15 +62,20 @@ function useAddDrag() {
   return { down, key, ghostEl };
 }
 
-function Item({ def, payload, onPeek, d, label }: { def: ModuleDef; payload: Payload; onPeek: (p: ModuleDef | null) => void; d: ReturnType<typeof useAddDrag>; label?: string }) {
+function Item({ def, payload, onPeek, d, label, fillH }: { def: ModuleDef; payload: Payload; onPeek: (p: ModuleDef | null) => void; d: ReturnType<typeof useAddDrag>; label?: string; fillH?: number }) {
   return (
     <button className="lib-item" aria-label={tr('Add {name} module. Drag onto the workspace or press Enter.', { name: label ?? def.name })} onPointerDown={(e) => d.down(e, payload)} onKeyDown={(e) => d.key(e, payload)}
       onMouseEnter={() => onPeek(def)} onFocus={() => onPeek(def)} onMouseLeave={() => onPeek(null)} onBlur={() => onPeek(null)}>
-      <PreviewNode def={def} />
+      <PreviewNode def={def} fillH={fillH} />
       <span className="cap">{label ?? def.caption}</span>
     </button>
   );
 }
+
+const rowHeight = (list: ModuleDef[], i: number): number | undefined => {
+  const solid = (m: ModuleDef | undefined) => (m && m.size !== 'chip' && m.type !== 'equation' ? previewSize(m).h : 0);
+  return solid(list[i]) ? Math.max(solid(list[i]), solid(list[i ^ 1])) : undefined;
+};
 
 export function Library() {
   const tab = useStore((s) => s.ui.libTab);
@@ -89,10 +94,11 @@ export function Library() {
 
   const lang = useStore((s) => s.settings.language);
   const mods = useMemo(() => localizedModules(), [lang]);
+  const thirdParty = useStore((s) => s.settings.thirdParty !== false);
   const filtered = useMemo(() => {
     const t = q.trim().toLowerCase();
-    return mods.filter((m) => !t || `${m.name} ${m.caption} ${m.category} ${m.keywords ?? ''} ${m.doc.summary}`.toLowerCase().includes(t));
-  }, [q, mods]);
+    return mods.filter((m) => (thirdParty || m.category !== 'Third-Party Nucleus') && (!t || `${m.name} ${m.caption} ${m.category} ${m.keywords ?? ''} ${m.doc.summary}`.toLowerCase().includes(t)));
+  }, [q, mods, thirdParty]);
 
   const compounds = useMemo(() => {
     const map = new Map<string, { c: CompoundDef; src: string }>();
@@ -127,7 +133,7 @@ export function Library() {
               return (
                 <section key={cat}>
                   <h3 className="sec">{tr(cat)}</h3>
-                  <div className="lib-grid">{list.map((m) => <Item key={m.type} def={m} payload={{ kind: 'module', def: m }} onPeek={setPeek} d={d} />)}</div>
+                  <div className="lib-grid">{list.map((m, i) => <Item key={m.type} def={m} payload={{ kind: 'module', def: m }} onPeek={setPeek} d={d} fillH={rowHeight(list, i)} />)}</div>
                 </section>
               );
             })}

@@ -24,7 +24,7 @@ const TRUNCATE_NOTE = 'Decides how a number with a fraction becomes whole.';
 export const baseData: ModuleDef[] = [
   /* ───── Integer ───── */
   {
-    ...base, type: 'integer', name: 'Integer', caption: 'Integer', glyph: 'Int',
+    ...base, type: 'integer', operands: ['in'], name: 'Integer', caption: 'Integer', glyph: 'Int',
     keywords: 'int whole number counter hex binary octal signed big huge arbitrary unlimited',
     chip: (p) => { const d = toDec(p.value); return d ? fmtInt(wholeNumber(d, String(p.rounding)), String(p.base)) : '0'; },
     inputs: [IN('A number, text such as 42 or 0xFF, or true/false.')],
@@ -65,7 +65,7 @@ export const baseData: ModuleDef[] = [
 
   /* ───── Decimal ───── */
   {
-    ...base, type: 'decimal', name: 'Decimal', caption: 'Decimal', glyph: 'Dec',
+    ...base, type: 'decimal', operands: ['in'], name: 'Decimal', caption: 'Decimal', glyph: 'Dec',
     keywords: 'float double real fraction floating point number precision arbitrary exact digits pi',
     chip: (p) => { const r = parseDec(String(p.value)); return r.ok ? toPlain(r.dec) : String(p.value); },
     inputs: [IN('A number, text like 3.14159265358979323846 or 1.5e3, or true/false. Text keeps every digit.')],
@@ -134,7 +134,7 @@ export const baseData: ModuleDef[] = [
 
   /* ───── Character ───── */
   {
-    ...base, type: 'character', name: 'Character', caption: 'Character', glyph: 'Chr',
+    ...base, type: 'character', operands: ['in'], name: 'Character', caption: 'Character', glyph: 'Chr',
     keywords: 'char letter symbol glyph unicode code point ascii emoji',
     chip: (p) => {
       const ch = chars(String(p.value))[0];

@@ -1,4 +1,4 @@
-// Pure support for the Logic section (Variables, If / Else, While, For): reading operands, comparing them and counting rows.
+// Pure support for the Control Flow section (Variables, If / Else, While, For): reading operands, comparing them and counting rows.
 // No engine and no UI in here, so every rule is easy to test in Node.
 import { isDec, packDec, toPlain, type Dec } from './decimal';
 import * as D from './decmath';

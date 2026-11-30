@@ -13,6 +13,7 @@ import type { Ctx, Diagnostic, FlatEdge, FlatGraph, ModuleDef, Params, PortDef, 
 import { getDef, isSettingPort, paramDefsOf, resolveParams } from './registry';
 import { declaredVars, fillSettings, setDeclaredVars, variableNamesOf } from './globals';
 import { coerceTo, compatibility, hashStr, mulberry32 } from './util';
+import { MAX_DEPTH, MAX_LANES, deepSame, isList, isOperand, laneCount, liftable, liftsPort, treeValue, type LaneTree } from './lift';
 import { fromNumber, isDec, parseDec, sameValue, type Dec } from './decimal';
 
 export interface NodeStatus {
@@ -20,6 +21,13 @@ export interface NodeStatus {
   message: string;
 }
 type Reason = Ctx['reason'];
+
+interface LaneCapture {
+  out: Record<string, { v: unknown; s: number; ev: boolean }>;
+  view?: Record<string, unknown>;
+  warn?: string;
+  fail?: string;
+}
 
 export interface NodeRT {
   id: string;
@@ -48,6 +56,8 @@ export interface NodeRT {
   status: NodeStatus;
   viewData: Record<string, unknown>;
   ver: number;
+  lanes: Map<string, Record<string, any>>;
+  capture?: LaneCapture;
   rng: () => number;
   injected?: Record<string, unknown>;
   command?: string;
@@ -103,8 +113,14 @@ class NodeCtx implements Ctx {
   }
   str(key: string) { return String(this.n.live[key] ?? ''); }
   bool(key: string) { return !!this.n.live[key]; }
-  emit(port: string, value: unknown, strength?: number, event = false) { this.e.emitFrom(this.n, port, value, strength ?? this.strength, event); }
+  emit(port: string, value: unknown, strength?: number, event = false) {
+    const cap = this.n.capture;
+    if (!cap) { this.e.emitFrom(this.n, port, value, strength ?? this.strength, event); return; }
+    if (value === undefined) delete cap.out[port];
+    else cap.out[port] = { v: value, s: strength ?? this.strength, ev: event };
+  }
   emitLater(port: string, value: unknown, ms: number, strength?: number) {
+    if (this.n.capture) { this.n.capture.fail ??= 'This module sends signals later, so it takes one value at a time, not a list.'; return; }
     this.e.schedule({ at: this.e.time + ms, seq: 0, kind: 'emit', node: this.n.id, port, sig: { v: value, s: strength ?? this.strength, t: this.e.time + ms } });
   }
   wake(ms: number) {
@@ -115,9 +131,17 @@ class NodeCtx implements Ctx {
   setVars(entries: [string, unknown][]) { this.e.setVars(this.n.id, entries); }
   getVar(name: string) { return this.e.getVar(name); }
   watchVars() { this.e.watchers.add(this.n.id); this.n.varSeen = this.e.varVersion; }
-  view(v: Record<string, unknown>) { this.n.viewData = v; this.n.ver++; }
-  warn(msg: string) { if (this.n.status.level !== 'error') this.n.status = { level: 'warn', message: msg }; }
+  view(v: Record<string, unknown>) {
+    if (this.n.capture) { this.n.capture.view = v; return; }
+    this.n.viewData = v;
+    this.n.ver++;
+  }
+  warn(msg: string) {
+    if (this.n.capture) { this.n.capture.warn ??= msg; return; }
+    if (this.n.status.level !== 'error') this.n.status = { level: 'warn', message: msg };
+  }
   fail(msg: string) {
+    if (this.n.capture) { this.n.capture.fail ??= msg; this.n.capture.out = {}; return; }
     this.n.status = { level: 'error', message: msg };
     this.e.clearOutputs(this.n);
   }
@@ -263,7 +287,7 @@ export class Engine {
   private makeNode(id: string, type: string, def: ModuleDef, params: Params, disabled: boolean): NodeRT {
     const n: NodeRT = {
       id, type, def, params, live: params, driven: false, seedKey: params.seed, state: {}, inputs: {}, outputs: {}, changed: new Set(), dirty: false, reason: 'init', rank: 0, lastEval: 0, lastFire: -1e9, lastRecv: -1e9,
-      evals: 0, started: false, disabled, status: { level: 'ok', message: '' }, viewData: {}, ver: 0, rng: mulberry32(1), wakeTok: 0, varSeen: 0, ctx: undefined as unknown as NodeCtx,
+      evals: 0, started: false, disabled, status: { level: 'ok', message: '' }, viewData: {}, ver: 0, lanes: new Map(), rng: mulberry32(1), wakeTok: 0, varSeen: 0, ctx: undefined as unknown as NodeCtx,
     };
     n.rng = mulberry32(typeof params.seed === 'number' ? (params.seed as number) >>> 0 : hashStr(id));
     n.ctx = new NodeCtx(this, n);
@@ -344,7 +368,7 @@ export class Engine {
     this.varsByNode.clear();
     this.varVersion++;
     for (const n of this.nodes.values()) {
-      n.state = {}; n.inputs = {}; n.outputs = {}; n.changed.clear(); n.dirty = false; n.started = false; n.evals = 0;
+      n.state = {}; n.lanes.clear(); n.inputs = {}; n.outputs = {}; n.changed.clear(); n.dirty = false; n.started = false; n.evals = 0;
       n.lastEval = 0; n.lastFire = -1e9; n.lastRecv = -1e9; n.status = { level: 'ok', message: '' }; n.viewData = {}; n.ver++; n.wakeTok++;
       n.injected = undefined; n.command = undefined;
       n.rng = mulberry32(typeof n.params.seed === 'number' ? (n.params.seed as number) >>> 0 : hashStr(n.id));
@@ -475,7 +499,8 @@ export class Engine {
       n.ctx.dt = n.evals === 0 ? 0 : this.time - n.lastEval;
       n.status = { level: 'ok', message: '' };
       try {
-        n.def.run(n.ctx);
+        if (this.hasLists(n)) this.runLanes(n);
+        else n.def.run(n.ctx);
       } catch (err) {
         n.status = { level: 'error', message: err instanceof Error ? err.message : String(err) };
         this.clearOutputs(n);
@@ -489,13 +514,114 @@ export class Engine {
     this.activity.nodes.add(n.id);
   }
 
+  private hasLists(n: NodeRT): boolean {
+    for (const p of n.def.inputs) {
+      const sig = n.inputs[p.id];
+      if (sig && liftsPort(n.def, p, sig.v)) return true;
+    }
+    return false;
+  }
+
+  private runLanes(n: NodeRT) {
+    const def = n.def;
+    const realInputs = n.inputs, realState = n.state, realLive = n.live, realDriven = n.driven;
+    const visited = new Set<string>();
+    const problems: string[] = [];
+    let notes = '';
+    let budget = MAX_LANES, overflow = false, ran = 0, total = 0, shown = false;
+
+    const leaf = (inputs: Record<string, Signal | undefined>, path: string): LaneTree => {
+      if (budget-- <= 0) { overflow = true; return { kind: 'leaf', out: {} }; }
+      total++;
+      const lane: Record<string, Signal | undefined> = {};
+      let bad = '';
+      for (const p of def.inputs) {
+        const sig = inputs[p.id];
+        if (!sig || sig.v === undefined || sig.v === null) { lane[p.id] = undefined; continue; }
+        if (!isOperand(def, p)) { lane[p.id] = sig; continue; }
+        const c = coerceTo(sig.v, p.type);
+        if (c === undefined) { bad ||= `Input “${p.label}” received a value that can’t be converted to ${p.type}.`; lane[p.id] = undefined; continue; }
+        lane[p.id] = { v: c, s: sig.s, t: sig.t };
+      }
+      const state = n.lanes.get(path) ?? {};
+      n.lanes.set(path, state);
+      visited.add(path);
+      n.inputs = lane;
+      n.state = state;
+      this.applyLive(n, false);
+      const cap: LaneCapture = { out: {} };
+      n.capture = cap;
+      try {
+        if (this.canRun(n)) def.run(n.ctx);
+        else if (bad) cap.fail = bad;
+        else return { kind: 'leaf', out: {} };
+      } catch (err) {
+        cap.fail = err instanceof Error ? err.message : String(err);
+        cap.out = {};
+      } finally {
+        n.capture = undefined;
+      }
+      const at = path.replace(/^r\.?/, '').split('.').filter(Boolean).map((k) => Number(k) + 1).join('.');
+      const label = at ? ` (item ${at})` : '';
+      if (cap.fail) { problems.push(`${cap.fail}${label}`); return { kind: 'leaf', out: {} }; }
+      if (bad) problems.push(`${bad}${label}`);
+      else if (cap.warn) problems.push(`${cap.warn}${label}`);
+      ran++;
+      if (!shown && cap.view) { shown = true; n.viewData = cap.view; n.ver++; }
+      return { kind: 'leaf', out: cap.out };
+    };
+
+    const go = (inputs: Record<string, Signal | undefined>, path: string, depth: number): LaneTree => {
+      const lists = def.inputs.filter((p) => { const sig = inputs[p.id]; return sig !== undefined && liftsPort(def, p, sig.v); });
+      if (lists.length === 0 || depth >= MAX_DEPTH) return leaf(inputs, path);
+      const lens = lists.map((p) => (inputs[p.id]!.v as unknown[]).length);
+      const { n: count, mismatch } = laneCount(lens);
+      if (mismatch && !notes) notes = `The lists differ in length (${[...new Set(lens)].join(', ')}): the first ${count} items of each are used.`;
+      const kids: LaneTree[] = [];
+      for (let i = 0; i < count; i++) {
+        const sub = { ...inputs };
+        for (const p of lists) {
+          const sig = inputs[p.id]!, arr = sig.v as unknown[];
+          sub[p.id] = { v: arr.length === 1 ? arr[0] : arr[i], s: sig.s, t: sig.t };
+        }
+        kids.push(go(sub, `${path}.${i}`, depth + 1));
+      }
+      return { kind: 'branch', kids };
+    };
+
+    let tree: LaneTree;
+    try {
+      tree = go(realInputs, 'r', 0);
+    } finally {
+      n.inputs = realInputs; n.state = realState; n.live = realLive; n.driven = realDriven;
+    }
+    for (const k of [...n.lanes.keys()]) if (!visited.has(k)) n.lanes.delete(k);
+
+    if (overflow) notes ||= `A list holds at most ${MAX_LANES.toLocaleString('en')} items here: the rest were left out.`;
+    if (problems.length > 0 && ran === 0) {
+      n.status = { level: 'error', message: problems[0] };
+      this.clearOutputs(n);
+      return;
+    }
+    for (const p of def.outputs) {
+      const tv = treeValue(tree, p.id);
+      if (!tv) continue;
+      const prev = n.outputs[p.id];
+      if (prev && deepSame(prev.v, tv.v) && prev.s === tv.s && !tv.ev) continue;
+      this.emitFrom(n, p.id, tv.v, tv.s, tv.ev);
+    }
+    if (problems.length > 0) n.status = { level: 'warn', message: problems[0] };
+    else if (notes) n.status = { level: 'warn', message: notes };
+    else if (def.outputs.length === 0 && total > 1) n.status = { level: 'warn', message: `Only the first of ${total} list items is shown.` };
+  }
+
   /** Work out the settings in effect: inspector values overridden by any setting pin that carries a signal. */
   private applyLive(n: NodeRT, notify: boolean) {
     const before = n.live.source;
     let raw: Params | undefined;
     for (const p of n.def.paramPins ?? []) {
       const sig = n.inputs[p.id];
-      if (sig && sig.v !== undefined) (raw ??= { ...n.params })[p.param!] = sig.v;
+      if (sig && sig.v !== undefined && !liftsPort(n.def, p, sig.v)) (raw ??= { ...n.params })[p.param!] = sig.v;
     }
     n.driven = !!raw;
     // Global variables: a setting that uses a variable's name takes the variable's value, and follows it when it changes.
@@ -588,10 +714,13 @@ export class Engine {
     }
     const pi = dst.def.inputs.find((p) => p.id === e.toPort) as PortDef;
     let v = sig.v;
-    if (v !== undefined) {
+    if (v !== undefined && !liftsPort(dst.def, pi, v)) {
       const c = coerceTo(v, pi.type);
-      if (c === undefined) { dst.status = { level: 'warn', message: `Input “${pi.label}” received a value that can’t be converted to ${pi.type}.` }; v = undefined; }
-      else v = c;
+      if (c === undefined) {
+        const message = isList(v) && !liftable(dst.def) ? `This module works on one value at a time, so a list can’t drive “${pi.label}”.` : `Input “${pi.label}” received a value that can’t be converted to ${pi.type}.`;
+        dst.status = { level: 'warn', message };
+        v = undefined;
+      } else v = c;
     }
     const s = sig.s * e.weight;
     const prev = dst.inputs[e.toPort];

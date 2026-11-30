@@ -51,7 +51,8 @@ export const MODULES: ModuleDef[] = [...sensors, ...nuclei, ...thirdParty, ...be
 const BY_TYPE = new Map(MODULES.map((m) => [m.type, m]));
 /** Library view: the modules with their text in the current language. */
 export const localizedModules = (): ModuleDef[] => MODULES.map(localizeDef);
-export const CATEGORIES = ['Sensor', 'Nucleus', 'Third-Party Nucleus', 'Behavior', 'Node', 'String Modifiers', 'Base Data', 'Logic', 'Logic Gates', 'Timekeeping', 'Quantities', 'Files', 'Actors', 'Engines', 'Info', 'Workspace Settings'] as const;
+export const isThirdParty = (type: string): boolean => BY_TYPE.get(type)?.category === 'Third-Party Nucleus';
+export const CATEGORIES = ['Sensor', 'Nucleus', 'Third-Party Nucleus', 'Behavior', 'Node', 'String Modifiers', 'Base Data', 'Control Flow', 'Logic Gates', 'Timekeeping', 'Quantities', 'Files', 'Actors', 'Engines', 'Info', 'Workspace Settings'] as const;
 
 // ---- setting pins -------------------------------------------------------------------------------------------
 // Every setting of a module (number, choice, text, switch) also exists as an optional input pin. While a signal

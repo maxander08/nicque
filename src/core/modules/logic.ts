@@ -13,7 +13,7 @@ import {
 
 export { branchCount, condCount, defaultVarName, varCount };
 
-// The Logic section: Variables, If / Else, While and For.
+// The Control Flow section: Variables, If / Else, While and For.
 //
 // Like the Calculus Engine, every list in here is open-ended. A Variables module holds as many variables as you like, an If / Else as many
 // branches, a While as many conditions. The number of each is itself a setting, changed with the + and − buttons on the module (or in the
@@ -24,7 +24,7 @@ export { branchCount, condCount, defaultVarName, varCount };
 // that run inside each of its rounds. A nested item is named by its position ("2_1" is the first item inside the second), and its settings and
 // pins carry that name (see ../nest.ts). A condition is an expression (x == 5 && y == 10) that can read any variable defined anywhere.
 
-const lg = { category: 'Logic' as const, family: 'logic' as const };
+const lg = { category: 'Control Flow' as const, family: 'logic' as const };
 
 const sideOf = (i: number): 'bottom' | 'right' => (i === 0 ? 'bottom' : 'right');
 const text = (p: Params, key: string, def: string) => { const v = p[key]; return typeof v === 'string' ? v : def; };
