@@ -101,7 +101,7 @@ export const moduleByType = (type: string) => MODULES.find((m) => m.type === typ
 // ---- categories ------------------------------------------------------------------------------------------------
 
 const CATEGORY_WORDS: Record<string, string> = {
-  sensor: 'Sensor', nucleus: 'Nucleus', nuclei: 'Nucleus', behavior: 'Behavior', behaviour: 'Behavior', 'base data': 'Base Data', 'data type': 'Base Data',
+  sensor: 'Sensor', nucleus: 'Nucleus', nuclei: 'Nucleus', behavior: 'Behavior', behaviour: 'Behavior', 'base data': 'Base Data', 'data type': 'Base Data', logic: 'Logic',
   timekeeping: 'Timekeeping', 'time keeping': 'Timekeeping', quantity: 'Quantities', quantities: 'Quantities', file: 'Files', actor: 'Actors', engine: 'Engines',
   'info module': 'Info', 'workspace setting': 'Workspace Settings', 'math node': 'Node', 'string modifier': 'String Modifiers', 'string method': 'String Modifiers', 'string node': 'String Modifiers', 'plumbing node': 'Node',
 };

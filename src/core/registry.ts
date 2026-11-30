@@ -11,6 +11,7 @@ import { quantities } from './modules/quantities';
 import { files } from './modules/files';
 import { actors } from './modules/actors';
 import { engines } from './modules/engines';
+import { logic } from './modules/logic';
 import { workspace } from './modules/workspace';
 import { thirdParty } from './modules/thirdparty';
 import { getLang, tr } from '../i18n';
@@ -44,11 +45,11 @@ const compoundShell: ModuleDef = {
   doc: { summary: 'A reusable subsystem: a group of modules wrapped with defined inputs, outputs and exposed settings.', runtime: 'At run time the compound is expanded into its inner modules. Open it to inspect the inner graph.' },
 };
 
-export const MODULES: ModuleDef[] = [...sensors, ...nuclei, ...thirdParty, ...behaviors, ...places, ...nodes, ...strmods, ...baseData, ...timekeeping, ...quantities, ...files, ...actors, ...engines, ...info, ...workspace];
+export const MODULES: ModuleDef[] = [...sensors, ...nuclei, ...thirdParty, ...behaviors, ...places, ...nodes, ...strmods, ...baseData, ...logic, ...timekeeping, ...quantities, ...files, ...actors, ...engines, ...info, ...workspace];
 const BY_TYPE = new Map(MODULES.map((m) => [m.type, m]));
 /** Library view: the modules with their text in the current language. */
 export const localizedModules = (): ModuleDef[] => MODULES.map(localizeDef);
-export const CATEGORIES = ['Sensor', 'Nucleus', 'Third-Party Nucleus', 'Behavior', 'Node', 'String Modifiers', 'Base Data', 'Timekeeping', 'Quantities', 'Files', 'Actors', 'Engines', 'Info', 'Workspace Settings'] as const;
+export const CATEGORIES = ['Sensor', 'Nucleus', 'Third-Party Nucleus', 'Behavior', 'Node', 'String Modifiers', 'Base Data', 'Logic', 'Timekeeping', 'Quantities', 'Files', 'Actors', 'Engines', 'Info', 'Workspace Settings'] as const;
 
 // ---- setting pins -------------------------------------------------------------------------------------------
 // Every setting of a module (number, choice, text, switch) also exists as an optional input pin. While a signal
@@ -87,7 +88,7 @@ function settingPin(p: ParamDef): PortDef | null {
 function placeSettingPins(def: ModuleDef, params: ParamDef[]): ModuleDef {
   const withPin = params.filter((q) => settingPin(q));
   const pins = withPin.map((q) => settingPin(q)!);
-  if (!pins.length) return def;
+  if (!pins.length && !def.dynamicPorts) return def;
   const base = SIZES[def.size];
   const chip = def.size === 'chip';
   const cin: Record<Side, number> = { top: 0, bottom: 0, left: 0, right: 0 };
@@ -165,8 +166,26 @@ export function getDef(type: string, compounds?: Record<string, CompoundDef>, pa
   }
   const base = BY_TYPE.get(type);
   if (!base) return undefined;
-  const def = localizeDef(base);
+  const def = withDynamicPorts(localizeDef(base), params ?? {});
   return withSettingPins(def, paramDefsOf(def, params ?? {}));
+}
+
+const portCache = new WeakMap<ModuleDef, Map<string, ModuleDef>>();
+/** Modules whose pins depend on their settings (one pin per variable, per branch…): add those pins to the fixed ones. */
+function withDynamicPorts(def: ModuleDef, params: Params): ModuleDef {
+  if (!def.dynamicPorts) return def;
+  const extra = def.dynamicPorts(params);
+  const key = JSON.stringify([extra.inputs?.map((p) => [p.id, p.label, p.side]), extra.outputs?.map((p) => [p.id, p.label, p.side])]);
+  let m = portCache.get(def);
+  if (!m) portCache.set(def, (m = new Map()));
+  let d = m.get(key);
+  if (!d) {
+    d = { ...def, inputs: [...def.inputs, ...(extra.inputs ?? [])], outputs: [...def.outputs, ...(extra.outputs ?? [])] };
+    // A module with many changing variants must not grow the cache without end.
+    if (m.size > 200) m.clear();
+    m.set(key, d);
+  }
+  return d;
 }
 
 export function paramDefsOf(def: ModuleDef, params: Params): ParamDef[] {

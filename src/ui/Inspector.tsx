@@ -155,7 +155,7 @@ function ParamRow({ p, value, onChange, onAction, driven }: { p: ParamDef; value
     ); break;
     case 'action': control = <button className="btn" onClick={() => onAction?.(p.command)}>{p.label}</button>; break;
   }
-  const meta = p.kind === 'number' && p.time ? tr('Range {min} to {max} · default {def}', { min: formatBase(p.min, p.time), max: formatBase(p.max, p.time), def: formatBase(p.default, p.time) }) : p.kind === 'number' ? tr('Range {min} to {max} · default {def}{unit}', { min: fmtNum(p.min), max: fmtNum(p.max), def: fmtNum(p.default), unit: p.unit ? ' ' + p.unit : '' }) : p.kind === 'select' ? tr('Default: {value}', { value: String(p.options.find((o) => o.value === p.default)?.label) }) : p.kind === 'bool' ? tr('Default: {value}', { value: p.default ? tr('on') : tr('off') }) : undefined;
+  const meta = p.hideRange ? undefined : p.kind === 'number' && p.time ? tr('Range {min} to {max} · default {def}', { min: formatBase(p.min, p.time), max: formatBase(p.max, p.time), def: formatBase(p.default, p.time) }) : p.kind === 'number' ? tr('Range {min} to {max} · default {def}{unit}', { min: fmtNum(p.min), max: fmtNum(p.max), def: fmtNum(p.default), unit: p.unit ? ' ' + p.unit : '' }) : p.kind === 'select' ? tr('Default: {value}', { value: String(p.options.find((o) => o.value === p.default)?.label) }) : p.kind === 'bool' ? tr('Default: {value}', { value: p.default ? tr('on') : tr('off') }) : undefined;
   return (
     <div className={`field ${p.kind === 'bool' ? 'inline' : ''}`}>
       <label htmlFor={id}>{p.kind === 'action' ? tr("Action") : p.label}</label>

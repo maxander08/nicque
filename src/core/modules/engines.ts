@@ -10,15 +10,12 @@ import { bol, inp, num, out, sel, txt } from './kit';
 // each expression, and each parameter's name and value, is a setting like any other and so has its own setting pin. The number of
 // expressions and of parameters are themselves settings, changed with the + and − buttons on the module (or in the inspector).
 
-/** The most expressions, and the most parameters, one Calculus Engine holds. */
-export const CALC_MAX_ITEMS = 99;
-
 const clampCount = (v: unknown, lo: number, hi: number, def: number) => {
   const n = Math.round(Number(v));
   return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : def;
 };
-export const calcExprCount = (p: Params) => clampCount(p.fn, 1, CALC_MAX_ITEMS, 1);
-export const calcParamCount = (p: Params) => clampCount(p.pn, 0, CALC_MAX_ITEMS, 0);
+export const calcExprCount = (p: Params) => clampCount(p.fn, 1, Infinity, 1);
+export const calcParamCount = (p: Params) => clampCount(p.pn, 0, Infinity, 0);
 export const calcMode = (p: Params): CalcMode => (CALC_MODES.includes(p.mode as CalcMode) ? (p.mode as CalcMode) : 'derivative');
 
 const POOL = 'abcdfghkmpqrsuvwyz'.split('');
@@ -41,13 +38,13 @@ function calculusParams(p: Params, all = false): ParamDef[] {
   const list: ParamDef[] = [
     sel('mode', 'Analysis', 'derivative', [['derivative', 'Derivative'], ['integral', 'Integral'], ['limit', 'Function limit'], ['series', 'Series'], ['curve', 'Curve analysis']],
       'What to work out: a derivative, an integral, a limit, a series (a sum, a Taylor series or a Fourier series) or a full curve analysis. Each choice has its own settings, and the settings of the others are kept, just hidden.'),
-    { ...num('fn', 'Expressions', 1, 1, CALC_MAX_ITEMS, 1, 'How many expressions the module holds, from 1 to 99. Each one gets its own pin (ƒ₁, ƒ₂ …). Use the + and − buttons on the module or type a number here. Removing an expression removes its pin and its text.'), pin: false },
+    { ...num('fn', 'Expressions', 1, 1, Infinity, 1, 'How many expressions the module holds: any number, 1 or more. Each one gets its own pin (ƒ₁, ƒ₂ …). Use the + and − buttons on the module or type a number here. Removing an expression removes its pin and its text.'), pin: false, hideRange: true },
   ];
   for (let k = 1; k <= nf; k++) {
     // The pin of each expression takes an Equation (data), not text.
     list.push({ ...txt(`f${k}`, `ƒ${SUB(k)}(x)`, k === 1 ? 'x^3 - 3x' : '', `Expression ƒ${SUB(k)}. ${FN_DOC}`, { maxLength: 400, placeholder: 'y = sin(x)' }), pinType: 'data' });
   }
-  list.push({ ...num('pn', 'Parameters', 0, 0, CALC_MAX_ITEMS, 1, 'How many named parameters the module holds, from 0 to 99. A parameter is a number with a name (a, b, c …) that every expression can use and that a signal can change while the program runs. Use the “p” buttons on the module or type a number here. Removing a parameter removes its pins.'), pin: false });
+  list.push({ ...num('pn', 'Parameters', 0, 0, Infinity, 1, 'How many named parameters the module holds: any number, 0 or more. A parameter is a number with a name (a, b, c …) that every expression can use and that a signal can change while the program runs. Use the “p” buttons on the module or type a number here. Removing a parameter removes its pins.'), pin: false, hideRange: true });
   for (let k = 1; k <= np; k++) {
     list.push(txt(`pn${k}`, `Name of parameter ${k}`, defaultParamName(k), `The name of parameter ${k}: letters, digits and _, starting with a letter. Use it in your expressions, like a*x^2. Names such as x, t, pi or sin are already taken.`, { maxLength: 20 }));
     list.push(num(`pv${k}`, `Value of parameter ${k}`, 1, -1e9, 1e9, 0.1, `The number that parameter ${k} stands for in every expression.`));
@@ -61,7 +58,7 @@ function calculusParams(p: Params, all = false): ParamDef[] {
     num('yMin', 'y min', -10, -1e6, 1e6, 0.1, 'The bottom edge of the graph when Auto y range is off.'),
     num('yMax', 'y max', 10, -1e6, 1e6, 0.1, 'The top edge of the graph when Auto y range is off.'),
     num('samples', 'Samples', 200, 20, 2000, 10, 'How many points to work out for each curve. More points make smoother curves.'),
-    num('target', 'Output expression', 1, 1, CALC_MAX_ITEMS, 1, 'Which expression’s result goes to the Value output (1 is ƒ₁). The Values output lists the results of all of them.'),
+    { ...num('target', 'Output expression', 1, 1, Infinity, 1, 'Which expression’s result goes to the Value output (1 is ƒ₁). The Values output lists the results of all of them.'), hideRange: true },
     when(m('derivative') || (m('series') && kind !== 'sum') || m('curve'), num('at', 'Point x', 0, -1e6, 1e6, 0.1, 'The x where the result is worked out: the value of the derivative, of the curve, or of the Taylor or Fourier series.')),
     // derivative
     when(m('derivative'), num('order', 'Order', 1, 1, 10, 1, 'Which derivative you want: 1 is the first, 2 the second, and so on up to the tenth.')),

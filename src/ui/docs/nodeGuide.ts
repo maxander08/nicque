@@ -1001,6 +1001,106 @@ GUIDE['engine-calculus'] = {
   },
 };
 
+/* ───── Logic ───── */
+
+GUIDE['logic-variables'] = {
+  when: 'Your program has to remember something: a score, a name, a total, a flag. One module holds as many variables as you need.',
+  steps: [
+    'Add **Variables** from the **Logic** section. Type a name and a starting value for the first variable in the inspector.',
+    'Wire anything into the **Set** pin of a variable to store what arrives. Read the variable from its own output pin, which carries its name.',
+    'Hover over or select the module and press **+** on its **x** button to add another variable with pins of its own. **−** removes the last one.',
+    'To count, wire the variable’s output through an [[n:add]] and back into its own **Set** pin. The loop is allowed because a variable holds state.',
+  ],
+  tips: [
+    'Every variable keeps its value until something sets it again. That is the whole difference between a variable and a plain wire.',
+    'Pick a type if you want the variable to turn everything into a number, text or true / false. Automatic keeps whatever arrives.',
+    'The **Reset** pin puts every variable back to its starting value. The **All variables** output lists them all.',
+  ],
+  pitfalls: [
+    'Changing a starting value sets the variable to it straight away, because that is the value it should have had.',
+    'Removing a variable with **−** removes its pins, its settings and any wire connected to those pins.',
+  ],
+  up: ['constant', 'counter', 'add', 'logic-for'],
+  down: ['add', 'compare', 'projector', 'logic-if', 'logic-while'],
+  alias: 'variable var let set get store assign value memory remember state name hold',
+  settings: { vc: 'How many variables there are. The + and − buttons on the module change it too.' },
+};
+
+GUIDE['logic-if'] = {
+  when: 'The program has to choose: do one thing if a test holds, something else if another does, and a default otherwise.',
+  steps: [
+    'Add **If / Else** from the **Logic** section. Each branch compares a left value with a right value.',
+    'Wire the value to test into the **left** pin of a branch, and type the number or text to compare with in the inspector (or wire that into the **right** pin).',
+    'Pick the relation, such as **>** or **contains**. Wire the branch’s output to whatever should happen when it holds.',
+    'Press **+** on the **?** button to add an *else if* branch. **−** removes the last one. The **Else** output gets the value when no branch holds.',
+  ],
+  tips: [
+    'The branches are tried in order and the first one that holds wins. Switch **When several are true** to *Every one* to make them independent.',
+    'Give a branch a name and its pins and its row on the module carry that name.',
+    'Connect a value to the **Value** pin to choose what the winning branch sends. Without one, it sends its left value.',
+    'Branch number says which branch won: 1 for the first, 0 for Else.',
+  ],
+  pitfalls: [
+    'The branches that don’t win send nothing, which is different from the older Branch module, which keeps the last value.',
+    'Numbers are compared as numbers, so 10 is greater than 9. The *contains*, *starts with* and *ends with* tests always read both values as text.',
+  ],
+  up: ['logic-variables', 'compare', 'wave', 'counter'],
+  down: ['text', 'projector', 'logic-variables', 'relay'],
+  alias: 'if else elseif conditional switch case choose decision test when then otherwise compare branch',
+  settings: { bn: 'How many branches there are. The + and − buttons on the module change it too.', else: 'Turn it off if you only care about the branches.' },
+  options: { mode: { first: 'Like if … else if … else: the first branch whose test holds gets the value.', all: 'Every branch whose test holds gets the value, like a row of separate ifs.' } },
+};
+
+GUIDE['logic-while'] = {
+  when: 'Something has to happen again and again for as long as a condition holds, or until it does.',
+  steps: [
+    'Add **While** from the **Logic** section. Set a condition: a left value, a relation and a right value.',
+    'Wire the thing you are watching (for example a variable’s output) into the condition’s **left** pin.',
+    'Connect **Each loop** to what should happen on every time round, and **Done** to what should happen at the end.',
+    'Press **+** on the **?** button to add more conditions, and choose whether **All**, **at least one** or **none** of them must be true.',
+  ],
+  tips: [
+    'Each time round the conditions are checked again with the values they have at that moment, so the loop body can change the answer.',
+    'Pick **Repeat until true** to stop when the condition holds instead of when it fails. **Always go round once** makes it a do … while.',
+    'A **Stop** signal ends the loop at once, like *break*. A **Start** signal begins it again.',
+    'Set **Time per loop** to slow it down. The loop goes round in simulation time, so it never freezes the program.',
+  ],
+  pitfalls: [
+    'A loop whose condition never stops holding never ends by itself. Press Stop, or set **Most loops** as a safety stop.',
+    'The loop body’s change has to travel back to the condition through its wires. If the ring is long, give each loop more **Time per loop**.',
+  ],
+  up: ['logic-variables', 'counter', 'compare'],
+  down: ['logic-variables', 'add', 'text', 'meter'],
+  alias: 'while until loop repeat iterate do cycle again break condition keep going',
+  settings: { cn: 'How many conditions there are. The + and − buttons on the module change it too.', limit: 'Leave it at 0 for no limit at all.' },
+  options: {
+    kind: { while: 'Keeps going round as long as the conditions hold.', until: 'Keeps going round until the conditions hold.' },
+    join: { all: 'Every condition has to hold.', any: 'One condition is enough.', none: 'No condition may hold.' },
+  },
+};
+
+GUIDE['logic-for'] = {
+  when: 'You want to do something a known number of times, or once for each value in a range.',
+  steps: [
+    'Add **For** from the **Logic** section and set **Count from**, **Count to** and **Step**.',
+    'Connect **Each loop** to whatever should happen for each value. It sends the start value, then one step further, and so on.',
+    'Connect **Done** to what should happen once the count has finished.',
+  ],
+  tips: [
+    'If Count to is below Count from the loop counts down, and Step stays a plain positive size.',
+    'The numbers are exact decimals, so 0 to 1 in steps of 0.1 gives 0.1, 0.2, 0.3 and so on without drifting.',
+    'Wire the count into a [[n:logic-variables]] to remember it, or into an [[n:add]] to calculate with it.',
+  ],
+  pitfalls: [
+    'A Step of 0 is an error, because the count would never move.',
+    'It goes round once per **Time per loop** (one tick when that is 0), so a long count takes a long time, but it never blocks the program.',
+  ],
+  up: ['constant', 'logic-variables', 'pulse'],
+  down: ['logic-variables', 'add', 'text', 'meter'],
+  alias: 'for loop repeat count range iterate times each step from to increment foreach',
+  settings: { step: 'A size, not a direction. 1 counts by ones, 0.5 by halves.' },
+};
+
 /* ───── Files: one guide per kind of file ───── */
 const FILE_GUIDE: Record<string, Partial<NodeGuide> & { when: string }> = {
   'file-document': {

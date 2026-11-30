@@ -51,14 +51,19 @@ export function setParams(g: Graph, id: string, patch: Params, compounds?: Compo
   return def.dynamicParams ? pruneSettingEdges(next, compounds) : next;
 }
 
-/** Drop connections that end on a setting pin the module no longer has. Returns the same graph when nothing changed. */
+/** Drop connections that end on a pin the module no longer has: a setting pin, or (for modules with one pin per variable, branch…) any pin. Returns the same graph when nothing changed. */
 export function pruneSettingEdges(g: Graph, compounds?: Compounds): Graph {
   let edges: Record<string, Edge> | undefined;
   for (const e of Object.values(g.edges)) {
-    if (!isSettingPort(e.toPort)) continue;
     const n = g.nodes[e.to];
     const d = n && getDef(n.type, compounds, n.params);
-    if (d && !d.inputs.some((p) => p.id === e.toPort)) { edges ??= { ...g.edges }; delete edges[e.id]; }
+    let gone = !!d && (isSettingPort(e.toPort) || !!d.dynamicPorts) && !d.inputs.some((p) => p.id === e.toPort);
+    if (!gone) {
+      const f = g.nodes[e.from];
+      const fd = f && getDef(f.type, compounds, f.params);
+      gone = !!fd && !!fd.dynamicPorts && !fd.outputs.some((p) => p.id === e.fromPort);
+    }
+    if (gone) { edges ??= { ...g.edges }; delete edges[e.id]; }
   }
   return edges ? { ...g, edges } : g;
 }

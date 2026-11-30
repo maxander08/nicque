@@ -26,6 +26,8 @@ interface ParamBase {
   label: string;
   doc: string;
   hidden?: boolean;
+  /** Leave the “Range … to …” line out of the inspector (a count that has no upper limit). */
+  hideRange?: boolean;
   /** Set to false for parameters that must not get a setting pin (e.g. ones that change the pin set itself). */
   pin?: false;
   /** Forces the setting pin onto this edge instead of the automatic placement (top first for chips, left first otherwise). */
@@ -154,6 +156,7 @@ export type Family =
   | 'file'
   | 'actor'
   | 'engine'
+  | 'logic'
   | 'applemusic'
   | 'spotify'
   | 'tidal'
@@ -168,7 +171,19 @@ export type Family =
   | 'info'
   | 'workspace';
 
-export type Category = 'Sensor' | 'Nucleus' | 'Third-Party Nucleus' | 'Behavior' | 'Node' | 'String Modifiers' | 'Base Data' | 'Timekeeping' | 'Quantities' | 'Files' | 'Actors' | 'Engines' | 'Info' | 'Workspace Settings';
+export type Category = 'Sensor' | 'Nucleus' | 'Third-Party Nucleus' | 'Behavior' | 'Node' | 'String Modifiers' | 'Base Data' | 'Logic' | 'Timekeeping' | 'Quantities' | 'Files' | 'Actors' | 'Engines' | 'Info' | 'Workspace Settings';
+
+/** A pair of + / − buttons on a module that holds a list of things (variables, branches, conditions…). The count has no upper limit. */
+export interface ListStepper {
+  /** The count setting this button changes. */
+  key: string;
+  /** The letter on the button group. */
+  glyph: string;
+  label: string;
+  less: string;
+  more: string;
+  min: number;
+}
 
 export interface ModuleDoc {
   summary: string;
@@ -222,6 +237,10 @@ export interface ModuleDef {
   outputs: PortDef[];
   params: ParamDef[];
   dynamicParams?: (p: Params) => ParamDef[];
+  /** Pins that depend on the settings (one per variable, one per branch…). They follow the fixed `inputs` and `outputs`. */
+  dynamicPorts?: (p: Params) => { inputs?: PortDef[]; outputs?: PortDef[] };
+  /** “+ / −” buttons drawn on the module's face: each one changes a count setting, and with it the pins. */
+  steppers?: ListStepper[];
   /** Rewrites settings saved by an older version of the module into the current ones, before they are validated. */
   migrate?: (raw: Params) => Params;
   /** Module holds state or time: feedback loops through it are legal. */

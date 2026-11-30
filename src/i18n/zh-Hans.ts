@@ -16,8 +16,9 @@ import { newModules } from './hans/newmodules';
 import { geo } from './hans/geo';
 import { color } from './hans/color';
 import { engines } from './hans/engines';
+import { logic } from './hans/logic';
 import { limitless } from './hans/limitless';
 import { strmods } from './hans/strmods';
 import { thirdparty } from './hans/thirdparty';
 
-export const zhHans: Record<string, string> = { ...thirdparty, ...strmods, ...limitless, ...engines, ...color, ...geo, ...newModules, ...actors, ...time, ...pinnames, ...numfmt, ...exact, ...files, ...nodes, ...content, ...docs, ...extra, ...ui, ...faces, ...docsUi };
+export const zhHans: Record<string, string> = { ...thirdparty, ...strmods, ...limitless, ...engines, ...logic, ...color, ...geo, ...newModules, ...actors, ...time, ...pinnames, ...numfmt, ...exact, ...files, ...nodes, ...content, ...docs, ...extra, ...ui, ...faces, ...docsUi };

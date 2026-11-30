@@ -15,6 +15,7 @@ import { BRAND_NAME, BrandLogo } from './brandlogos';
 import { Cover, ThirdPartyFace, ThirdPartyPreview, videoTitle } from './ThirdParty';
 import { PROVIDER_BY_TYPE, type MusicItem, type VideoItem } from '../core/thirdparty';
 import { EngineSteps } from './EngineSteps';
+import { LogicFace, LogicPreview } from './LogicFace';
 import { GlobeView, MapView } from './PlaceViews';
 import { fmtCoords, placeLabel, type Place } from '../core/geo';
 import { FileFace, FilePreview, Thumb, useFileDrop } from './FilePanel';
@@ -27,7 +28,7 @@ import { fmtClockDate, fmtClockTime, fmtCountdown } from '../i18n/format';
 
 export const FAMILY_VAR: Record<string, string> = {
   sensor: '#ff2a2a', sense: '#6fd3ee', knowledge: '#a259ff', attention: '#f7c52b', fear: '#3ddc97', memory: '#86f0cc', apparatus: '#2fd6c0',
-  emotion: '#ff8a50', behavior: '#f4f4f4', projector: '#2fd9cf', node: '#ffc933', strmod: '#6ee05a', data: '#e84dff', timekeeping: '#ff7ac6', quantity: '#b6e34a', file: '#3aa0ff', actor: '#ff9f43', engine: '#e6c48a', info: '#7b8cff', workspace: '#c9a3ff', applemusic: '#ff4d5e', spotify: '#1ed760', tidal: '#ffffff',
+  emotion: '#ff8a50', behavior: '#f4f4f4', projector: '#2fd9cf', node: '#ffc933', strmod: '#6ee05a', data: '#e84dff', timekeeping: '#ff7ac6', quantity: '#b6e34a', file: '#3aa0ff', actor: '#ff9f43', engine: '#e6c48a', logic: '#ff6f91', info: '#7b8cff', workspace: '#c9a3ff', applemusic: '#ff4d5e', spotify: '#1ed760', tidal: '#ffffff',
   youtubemusic: '#ff0033', deezer: '#a238ff', soundcloud: '#ff5500', youtube: '#ff0033', vimeo: '#1ab7ea', x: '#ffffff', instagram: '#e1306c', tiktok: '#ffffff',
 };
 
@@ -431,7 +432,7 @@ function NodeViewImpl({ node, def, selected, conn, prefix, ro }: Props) {
     case 'actor-baseconv': body = (
       <QuantityFace text={String(view.text ?? params.value)} sub={tr('Base {a} → {b}', { a: Number(view.from ?? params.from), b: Number(view.to ?? params.to) })} dim={view.text === undefined} hideSub={!more} plain />
     ); break;
-    default: body = fileKind ? <FileFace node={node} kind={fileKind} ro={ro} more={more} /> : def.family === 'quantity' ? <QuantityFace text={def.type === 'qty-time' ? localizeDuration(String(view.text ?? def.chip?.(params) ?? '')) : String(view.text ?? def.chip?.(params) ?? '')} sub={tr(String(view.sub ?? ''))} dim={view.text === undefined} /> : null;
+    default: body = def.family === 'logic' ? <LogicFace node={node} def={def} view={view} h={size.h} ro={ro} params={params} /> : fileKind ? <FileFace node={node} kind={fileKind} ro={ro} more={more} /> : def.family === 'quantity' ? <QuantityFace text={def.type === 'qty-time' ? localizeDuration(String(view.text ?? def.chip?.(params) ?? '')) : String(view.text ?? def.chip?.(params) ?? '')} sub={tr(String(view.sub ?? ''))} dim={view.text === undefined} /> : null;
   }
 
   // The Meter's latest value is drawn in the title row, level with its name (switch it off with the “Show number” setting).
@@ -530,6 +531,7 @@ export function PreviewNode({ def, scale = 0.78 }: { def: ModuleDef; scale?: num
   else if (PROVIDER_BY_TYPE.has(def.type)) body = <ThirdPartyPreview video={PROVIDER_BY_TYPE.get(def.type)!.medium === 'video'} />;
   else if (FILE_KIND_BY_TYPE.has(def.type)) body = <FilePreview kind={FILE_KIND_BY_TYPE.get(def.type)!} />;
   else if (def.family === 'quantity') body = <QuantityFace text={def.type === 'qty-time' ? localizeDuration(def.chip?.(defaultParams(def)) ?? '') : (def.chip?.(defaultParams(def)) ?? '')} sub="" />;
+  else if (def.family === 'logic') body = <LogicPreview type={def.type} />;
   else if (def.type === 'vital') body = <svg className="art" viewBox="0 0 100 40"><circle cx="50" cy="20" r="8" fill="currentColor" /></svg>;
   return (
     <div className="pv-wrap" style={{ width: size.w * scale, height: size.h * scale }}>
