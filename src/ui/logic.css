@@ -26,7 +26,9 @@
 .lg-foot .eng-step { align-self: flex-end; }
 .lg-foot .eng-g { width: auto; min-width: 12px; padding: 0 1px; }
 @media (pointer: coarse) {
-  .lg-foot .eng-step { height: 22px; border-radius: 11px; } .lg-foot .eng-b { width: 22px; height: 20px; font-size: 14px; }
+  /* Touch size: the pill's inside is 20px tall, so each button is a 20px circle that fits it exactly; an invisible ::after widens the tap area without changing how it looks. */
+  .lg-foot .eng-step { height: 22px; border-radius: 11px; } .lg-foot .eng-b { position: relative; width: 20px; height: 20px; border-radius: 50%; font-size: 14px; }
+  .lg-foot .eng-b::after { content: ''; position: absolute; inset: -8px -3px; }
 }
 .pv-wrap .lg-foot { opacity: 0; }
 
