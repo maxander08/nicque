@@ -34,8 +34,9 @@ describe('setting pins', () => {
         expect(pin!.param).toBe(p.key);
         expect(pin!.label).toBe(p.label);
       }
-      // original pins are untouched and keep their order
-      expect(d.inputs.slice(0, m.inputs.length)).toEqual(m.inputs);
+      // original pins are untouched and keep their order (except the ones this module's settings take away, like Math's B for abs)
+      const gone = m.dynamicPorts?.(defaultParams(m)).without ?? [];
+      expect(d.inputs.slice(0, m.inputs.length - m.inputs.filter((q) => gone.includes(q.id)).length)).toEqual(m.inputs.filter((q) => !gone.includes(q.id)));
     }
   });
 
@@ -217,12 +218,74 @@ describe('setting pins', () => {
       for (const lang of ['en', 'zh-Hans', 'zh-Hant'] as const) {
         setActiveLang(lang);
         expect(layout('compare')).toEqual(want(['a', 'b', 'op', 'fallback'], ['tolerance']));
-        expect(layout('math')).toEqual(want(['a', 'b', 'fn'], ['precision']));
+        expect(layout('math')).toEqual(want(['a', 'fn'], ['precision']));
+        for (const fn of ['min', 'max', 'pow', 'mod']) expect(layout('math', { fn })).toEqual(want(['a', 'b', 'fn'], ['precision']));
         expect(layout('color')).toEqual(want(['h', 's', 'v'], ['model']));
         expect(layout('color', { model: 'cmyk' })).toEqual(want(['c', 'm', 'y', 'k'], ['model']));
         const model = getDef('color')!.inputs.find((p) => p.param === 'model')!;
         expect(model.label).toBe(lang === 'en' ? 'Color model' : lang === 'zh-Hans' ? '颜色模型' : '顏色模型');
       }
     } finally { setActiveLang('en'); }
+  });
+});
+
+describe('Math node pins follow the function', () => {
+  const ONE = ['abs', 'sqrt', 'square', 'sin', 'cos', 'tanh', 'exp', 'log', 'floor', 'round', 'ceil'];
+  const TWO = ['min', 'max', 'pow', 'mod'];
+  const pins = (fn: string) => getDef('math', undefined, { fn })!.inputs.filter((p) => !p.param).map((p) => p.id);
+
+  it('a function of one operand has only A, a function of two has A and B', () => {
+    for (const fn of ONE) expect(pins(fn), fn).toEqual(['a']);
+    for (const fn of TWO) expect(pins(fn), fn).toEqual(['a', 'b']);
+  });
+
+  it('the pins keep their label, side, type and the node keeps its size', () => {
+    const two = getDef('math', undefined, { fn: 'pow' })!, one = getDef('math', undefined, { fn: 'abs' })!;
+    const b = two.inputs.find((p) => p.id === 'b')!;
+    expect([b.label, b.side, b.type, b.optional]).toEqual(['B', 'top', 'num', true]);
+    expect(one.inputs.find((p) => p.id === 'a')).toEqual(two.inputs.find((p) => p.id === 'a'));
+    expect(nodeSize(one)).toEqual(nodeSize(two));
+    expect(one.inputs.find((p) => p.param === 'precision')).toEqual(two.inputs.find((p) => p.param === 'precision'));
+  });
+
+  it('the module definition itself still documents both pins', () => {
+    expect(MODULES.find((m) => m.type === 'math')!.inputs.map((p) => p.id)).toEqual(['a', 'b']);
+  });
+
+  it('a one-operand function evaluates from A alone', () => {
+    const { e } = build({ nodes: [['c', 'constant', { value: '-4' }], ['m', 'math', { fn: 'abs' }]], wires: [['c', 'out', 'm', 'a']] });
+    e.runFor(200);
+    expect(e.out('m', 'out')).toBe(4);
+  });
+
+  it('a two-operand function uses B', () => {
+    const { e } = build({ nodes: [['c', 'constant', { value: '2' }], ['d', 'constant', { value: '10' }], ['m', 'math', { fn: 'pow' }]], wires: [['c', 'out', 'm', 'a'], ['d', 'out', 'm', 'b']] });
+    e.runFor(200);
+    expect(e.out('m', 'out')).toBe(1024);
+  });
+
+  it('switching the function adds and removes B, dropping a wire into a B that went away', () => {
+    let g = addNode(emptyGraph(), 'constant', 0, 0, { value: '3' }, undefined, 'x').graph;
+    g = addNode(g, 'constant', 0, 100, { value: '5' }, undefined, 'y').graph;
+    g = addNode(g, 'math', 300, 0, { fn: 'max' }, undefined, 'm').graph;
+    g = connect(g, 'x', 'out', 'm', 'a').graph;
+    g = connect(g, 'y', 'out', 'm', 'b').graph;
+    expect(Object.values(g.edges).map((e) => e.toPort).sort()).toEqual(['a', 'b']);
+    const abs = setParams(g, 'm', { fn: 'abs' });
+    expect(Object.values(abs.edges).map((e) => e.toPort)).toEqual(['a']);
+    // switching between two-operand functions keeps B wired
+    const min = setParams(g, 'm', { fn: 'min' });
+    expect(Object.values(min.edges).map((e) => e.toPort).sort()).toEqual(['a', 'b']);
+    // and B can't be wired while the function has one operand
+    expect(connect(abs, 'y', 'out', 'm', 'b').error).toBeDefined();
+  });
+
+  it('the setting pin of another node can still drive Math’s function', () => {
+    const { e } = build({
+      nodes: [['n', 'constant', { value: '-3' }], ['fn', 'constant', { kind: 'text', value: 'square' }], ['m', 'math', { fn: 'abs' }]],
+      wires: [['n', 'out', 'm', 'a'], ['fn', 'out', 'm', 'p:fn']],
+    });
+    e.runFor(200);
+    expect(e.out('m', 'out')).toBe(9);
   });
 });

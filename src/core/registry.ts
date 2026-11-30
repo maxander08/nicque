@@ -178,12 +178,13 @@ const portCache = new WeakMap<ModuleDef, Map<string, ModuleDef>>();
 function withDynamicPorts(def: ModuleDef, params: Params): ModuleDef {
   if (!def.dynamicPorts) return def;
   const extra = def.dynamicPorts(params);
-  const key = JSON.stringify([extra.inputs?.map((p) => [p.id, p.label, p.side]), extra.outputs?.map((p) => [p.id, p.label, p.side])]);
+  const key = JSON.stringify([extra.inputs?.map((p) => [p.id, p.label, p.side]), extra.outputs?.map((p) => [p.id, p.label, p.side]), extra.without]);
   let m = portCache.get(def);
   if (!m) portCache.set(def, (m = new Map()));
   let d = m.get(key);
   if (!d) {
-    d = { ...def, inputs: [...def.inputs, ...(extra.inputs ?? [])], outputs: [...def.outputs, ...(extra.outputs ?? [])] };
+    const kept = (list: PortDef[]) => (extra.without ? list.filter((p) => !extra.without!.includes(p.id)) : list);
+    d = { ...def, inputs: [...kept(def.inputs), ...(extra.inputs ?? [])], outputs: [...kept(def.outputs), ...(extra.outputs ?? [])] };
     // A module with many changing variants must not grow the cache without end.
     if (m.size > 200) m.clear();
     m.set(key, d);

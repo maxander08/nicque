@@ -41,6 +41,9 @@ function parseList(s: string): unknown[] {
 const OUT_ANY = out('out', 'Output', 'any', 'Result.');
 const IN_ANY = (doc = 'Incoming signal.') => inp('in', 'Input', 'any', doc);
 
+/** The Math functions that take two operands (A and B); every other one works on A alone. */
+const MATH_BINARY: ReadonlySet<string> = new Set(['min', 'max', 'pow', 'mod']);
+
 const chipBase = { category: 'Node' as const, family: 'node' as const, size: 'chip' as const };
 
 export const nodes: ModuleDef[] = [
@@ -176,10 +179,12 @@ export const nodes: ModuleDef[] = [
   {
     ...chipBase, type: 'math', name: 'Math', caption: 'Math', glyph: 'M', chip: (p) => String(p.fn),
     inputs: [inp('a', 'A', 'num', 'Operand.'), inp('b', 'B', 'num', 'Second operand for min, max, pow, mod.', 'top', true)], outputs: [out('out', 'Result', 'num', 'Function result.')],
+    // A function of one operand has no B pin: a node shows A alone, and B appears for the functions that take two (see MATH_BINARY).
+    dynamicPorts: (p) => (MATH_BINARY.has(String(p.fn)) ? {} : { without: ['b'] }),
     params: [sel('fn', 'Function', 'abs', ['abs', 'sqrt', 'square', 'sin', 'cos', 'tanh', 'exp', 'log', 'floor', 'round', 'ceil', 'min', 'max', 'pow', 'mod'].map((x) => [x, x] as [string, string]), 'The function applied to a (and b).'), { ...PREC, pinSide: 'left' }],
     run(c) {
       calc(c, () => {
-        const a = sig$(c, 'a'), b = c.has('b') ? sig$(c, 'b') : D.ZERO, P = c.num('precision'), fn = c.str('fn');
+        const fn = c.str('fn'), a = sig$(c, 'a'), b = MATH_BINARY.has(fn) && c.has('b') ? sig$(c, 'b') : D.ZERO, P = c.num('precision');
         let r: Dec;
         switch (fn) {
           case 'abs': r = D.abs(a); break;

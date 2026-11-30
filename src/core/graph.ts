@@ -51,8 +51,8 @@ export function setParams(g: Graph, id: string, patch: Params, compounds?: Compo
   syncDeclared(g);
   const next = { ...g, nodes: { ...g.nodes, [id]: { ...n, params: resolveParams(def, merged) } } };
   syncDeclared(next);
-  // Some settings (a package choice) change which setting pins exist: connections to pins that vanished are dropped.
-  return def.dynamicParams ? pruneSettingEdges(next, compounds) : next;
+  // Some settings (a package choice, the Math function) change which pins exist: connections to pins that vanished are dropped.
+  return def.dynamicParams || def.dynamicPorts ? pruneSettingEdges(next, compounds) : next;
 }
 
 /** Drop connections that end on a pin the module no longer has: a setting pin, or (for modules with one pin per variable, branch…) any pin. Returns the same graph when nothing changed. */
