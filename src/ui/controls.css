@@ -53,15 +53,26 @@
 .kr-opt input:focus-visible + span { outline: 2px solid var(--k-accent); outline-offset: -2px; }
 .kr-opt input:disabled + span { opacity: 0.4; }
 
-/* ---- stepper ---- */
-.kst { display: inline-flex; flex: none; background: var(--k-2); border: 1px solid var(--k-rule-2); border-radius: var(--k-r); overflow: hidden; }
-.kst button { width: 24px; height: 100%; min-height: 24px; display: grid; place-items: center; padding: 0; border: 0; background: none; color: var(--k-ink-2); cursor: pointer; touch-action: manipulation; }
+/* ---- stepper ----
+   A number setting is one full-width row, as wide as the pop-up buttons and text fields above and below it: the slider (when the
+   setting has a range) on its own line, then one field that holds   [ value  unit | − | + ]   with the two segments flush against
+   the field's right edge, as tall as the field and divided from it by a hairline. Nothing here is a fixed pixel width, so a long
+   unit, a variable name or a longer translation shrinks the value (which ellipsizes), never the buttons. */
+.kst { display: inline-flex; flex: none; align-self: stretch; background: var(--k-2); border: 1px solid var(--k-rule-2); border-radius: var(--k-r); overflow: hidden; }
+.kst button { width: 30px; height: 100%; min-height: 0; display: grid; place-items: center; padding: 0; border: 0; background: none; color: var(--k-ink-2); cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 .kst button + button { border-left: 1px solid var(--k-rule-2); }
 .kst button:hover:not(:disabled) { background: var(--k-3); color: var(--k-ink); }
 .kst button:active:not(:disabled) { background: var(--k-accent); color: var(--k-accent-ink); }
 .kst button:disabled { opacity: 0.35; cursor: not-allowed; }
 .kst button:focus-visible { outline: 2px solid var(--k-accent); outline-offset: -2px; }
-.num-box .kst { margin: 2px 2px 2px 0; align-self: stretch; height: auto; }
+.kst svg { display: block; flex: none; }
+
+.num-field:not(.dur-field) { flex-direction: column; align-items: stretch; gap: 2px; min-width: 0; }
+.num-field:not(.dur-field) > .ks { flex: none; width: 100%; padding: 0 4px; } /* the 8 px thumb ends flush with the field's edges */
+.num-field:not(.dur-field) .num-box { flex: none; width: 100%; min-width: 0; min-height: 30px; padding: 0; align-items: stretch; overflow: hidden; }
+.num-field:not(.dur-field) .num-box input { flex: 1 1 0%; width: auto; min-width: 0; min-height: 28px !important; padding: 0 8px !important; text-align: left; font-variant-numeric: tabular-nums; text-overflow: ellipsis; }
+.num-box .unit { flex: 0 0 auto; align-self: center; min-width: 0; max-width: 45%; padding-right: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.num-box .kst { margin: 0; border: 0; border-left: 1px solid var(--k-rule-2); border-radius: 0; background: none; }
 
 /* ---- file chooser ---- */
 .kfile { display: flex; align-items: center; gap: 10px; min-width: 0; }
@@ -77,10 +88,12 @@
   .kc { min-height: 44px; align-items: center; }
   .kc-box { width: 22px; height: 22px; margin-top: 0; }
   .kr-opt span { min-height: 40px; display: grid; place-items: center; font-size: 13px; }
-  .kst button { width: 44px; min-height: 40px; }
-  /* The two 44 px stepper buttons would squeeze the value to a sliver in the fixed 98 px box: let the box grow so the value (and a variable name in it) stays readable. */
-  .num-field .num-box { width: auto; min-width: 98px; }
-  .num-field .num-box input { flex: 1 1 64px; width: 64px; min-width: 64px; }
+  /* Same height as the 44 px pop-up buttons beside it; the segments are 44 px squares. */
+  .num-field:not(.dur-field) .num-box { min-height: 44px; }
+  .num-field:not(.dur-field) .num-box input { min-height: 42px !important; font-size: 14px; }
+  .num-field:not(.dur-field) > .ks { padding: 0 5px; }
+  .num-box .unit { font-size: 13px; }
+  .kst button { width: 44px; }
   .kfile .btn { min-height: 44px; }
 }
 
