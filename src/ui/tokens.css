@@ -1,0 +1,98 @@
+/* ==========================================================================
+   Design tokens — the single source of spacing, control size and type scale for the application shell.
+
+   BASE UNIT   S = 4px.  Every gap, padding, margin and control size in ui/system.css is a multiple of S.
+   Fonts       NOT defined here. Every font-family lives in ui/typography.css and is untouched.
+   Scope       Shell only (toolbar, panels, menus, dialogs, windows, viewers, toasts, Gosling, Docs).
+               Nodes, pins, the canvas and the map keep their own geometry and never read these tokens.
+
+   Spacing scale (S × n)
+     --s-1  4   inside tight clusters: icon-only buttons, tag padding, label → field
+     --s-2  8   between adjacent labelled controls, icon → label, toolbar band padding, list-row gaps
+     --s-3  12  control inner padding (x), panel gutter, space between related blocks
+     --s-4  16  window/panel section gap, field → field, group → group
+     --s-5  20  window gutter (desktop), section → section
+     --s-6  24  large gaps (label ↔ shortcut, grid column gap)
+     --s-8  32  document-level spacing
+     --s-10 40  / --s-12 48
+
+   Relationship rules
+     icon ↔ label            --gap-icon    (S2)
+     button ↔ button         --gap-ctl     (S2)   · icon-only clusters --gap-ctl-tight (S1)
+     group ↔ group           --gap-group   (S4)
+     label ↔ field           S1             · field ↔ field --gap-field (S4)
+     section ↔ section       --gap-sec     (S5)
+     band (toolbar) padding  --pad-bar-y   (S2)   → band height = control + 2·S2
+     window gutter           --pad-win     (S5; S4 at ≤ 520px)
+     panel gutter            --pad-panel   (S3)
+
+   Documented exceptions
+     · 1px hairlines and 1.5px focus/active rules are borders, not spacing.
+     · The Docs reading column keeps its own measure (max-width) and body line-height.
+   ========================================================================== */
+
+:root {
+  --s: 4px;
+  --s-1: calc(var(--s) * 1);
+  --s-2: calc(var(--s) * 2);
+  --s-3: calc(var(--s) * 3);
+  --s-4: calc(var(--s) * 4);
+  --s-5: calc(var(--s) * 5);
+  --s-6: calc(var(--s) * 6);
+  --s-8: calc(var(--s) * 8);
+  --s-10: calc(var(--s) * 10);
+  --s-12: calc(var(--s) * 12);
+
+  /* control heights: small / default / large; raised for touch below */
+  --ctl-sm: calc(var(--s) * 6);   /* 24 */
+  --ctl: calc(var(--s) * 7);      /* 28 */
+  --ctl-lg: calc(var(--s) * 8);   /* 32 */
+  --tab-h: calc(var(--s) * 10);   /* 40 */
+  --menu-row: calc(var(--s) * 8); /* 32 */
+
+  /* relationships */
+  --gap-icon: var(--s-2);
+  --gap-ctl: var(--s-2);
+  --gap-ctl-tight: var(--s-1);
+  --gap-group: var(--s-4);
+  --gap-field: var(--s-4);
+  --gap-sec: var(--s-5);
+  --pad-ctl-x: var(--s-3);
+  --pad-bar-y: var(--s-2);
+  --pad-panel: var(--s-3);
+  --pad-win: var(--s-5);
+  --tb-h: calc(var(--ctl) + 2 * var(--pad-bar-y)); /* 44 desktop · 56 touch */
+
+  /* type scale (sizes / line heights / tracking only) */
+  --fs-2xs: 10px;   /* tags, index numbers, direction chips */
+  --fs-xs: 11px;    /* metadata, captions, hints, kbd */
+  --fs-sm: 12px;    /* UI labels, buttons, menus, inputs */
+  --fs-md: 13px;    /* body copy, dialog titles, item titles */
+  --fs-lg: 16px;    /* panel / window headings */
+  --lh-tight: 1.25; /* headings */
+  --lh-ui: 1.5;     /* single and short multi-line UI text */
+  --lh-read: 1.6;   /* paragraphs */
+  --ls-0: 0;
+}
+
+/* Chinese needs more leading than Latin; fonts are not touched. */
+:root:lang(zh-Hans), :root:lang(zh-Hant) {
+  --lh-ui: 1.6;
+  --lh-read: 1.75;
+}
+
+/* Touch: larger controls, same relationships. */
+@media (pointer: coarse) {
+  :root {
+    --ctl-sm: calc(var(--s) * 9);   /* 36 */
+    --ctl: calc(var(--s) * 10);     /* 40 */
+    --ctl-lg: calc(var(--s) * 11);  /* 44 */
+    --tab-h: calc(var(--s) * 11);   /* 44 */
+    --menu-row: calc(var(--s) * 11);/* 44 */
+  }
+}
+
+/* Narrow windows: the gutter steps down one unit; nothing else changes. */
+@media (max-width: 520px) {
+  :root { --pad-win: var(--s-4); }
+}

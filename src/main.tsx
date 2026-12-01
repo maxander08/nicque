@@ -1,5 +1,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+// Design tokens: base spacing unit S = 4px, control sizes and type scale (no font families).
+import "./ui/tokens.css";
 import "./index.css";
 import App from "./App";
 // File Converter actor: registers the browser-side conversion runner.
@@ -13,6 +15,8 @@ import "./runtime/thirdparty";
 import "./ui/shell.css";
 // GUI layer: the redesigned surrounding interface (dark specimen theme). Scoped to shell containers; never targets nodes, canvas or map.
 import "./ui/gui.css";
+// System layer: spacing / control size / type scale of every shell surface, from the tokens. Geometry only; never nodes or pins.
+import "./ui/system.css";
 // Typography layer: loaded after everything else. Single source of every font stack; Chinese = Noto Sans SC / TC only.
 import "./ui/typography.css";
 

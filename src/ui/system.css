@@ -1,0 +1,193 @@
+/* ==========================================================================
+   System layer — spacing, control size and type scale for every shell surface.
+
+   Loaded after shell.css and gui.css, before typography.css. The earlier layers keep colour, surface and
+   skin; THIS file is the one authority for geometry (padding, gap, margin, height, size, line-height)
+   and reads only the tokens in ui/tokens.css (base unit S = 4px).
+
+   It never targets a node, a pin, the canvas, the minimap or the map, and it never declares a font-family.
+   Selectors repeat the specificity of the rule they supersede, so no !important is needed.
+   ========================================================================== */
+
+:root { --k-h: var(--ctl); --k-pad: var(--pad-panel); }
+
+/* ── Controls ────────────────────────────────────────────────────────────── */
+.btn { height: var(--ctl); padding: 0 var(--pad-ctl-x); gap: var(--gap-icon); font-size: var(--fs-sm); line-height: var(--lh-tight); }
+.btn.sm { height: var(--ctl-sm); padding: 0 var(--pad-ctl-x); font-size: var(--fs-sm); }
+.btn svg, .tb-btn svg, .icon-btn svg, .dx-btn svg { flex: none; }
+.btn-row { gap: var(--gap-ctl); margin: var(--s-3) 0; }
+.btn-row.end { margin-top: var(--s-4); }
+.icon-btn { width: var(--ctl); height: var(--ctl); }
+.icon-btn.sm { width: var(--ctl-sm); height: var(--ctl-sm); }
+.dur-field { gap: var(--s-2); }
+.dur-field .dur-chips { gap: var(--s-2); }
+.dur-field .dur-chips .btn.sm { padding: 0 var(--s-2); }
+.dur-field .num-box input[type="text"] { padding: var(--s-1) var(--s-2) !important; } /* beats an existing !important */
+.dur-field .dur-msg { font-size: var(--fs-xs); line-height: var(--lh-ui); }
+
+/* ── Toolbar ─────────────────────────────────────────────────────────────── */
+.toolbar { height: var(--tb-h); padding: 0 var(--s-3); gap: var(--s-1); }
+.tb-group { gap: var(--s-1); }
+.tb-group + .tb-group::before { height: var(--s-4); margin: 0 var(--s-2); }
+.logo { margin: 0 var(--s-2) 0 0; }
+.wordmark { margin-right: var(--s-3); font-size: var(--fs-lg); }
+.prog-name { height: var(--ctl); padding: 0 var(--s-2) 0 var(--s-3); font-size: var(--fs-md); }
+.tb-btn { height: var(--ctl); min-width: var(--ctl); padding: 0 var(--s-2); gap: var(--gap-icon); font-size: var(--fs-sm); }
+.tb-btn:has(.tb-text) { padding: 0 var(--s-3); }
+.tb-btn.go { padding: 0 var(--s-3); }
+.run-group .tb-btn .tb-text { font-size: var(--fs-xs); }
+.zoom-pct { height: var(--ctl); width: calc(var(--s) * 12); min-width: calc(var(--s) * 12); padding: 0; font-size: var(--fs-xs); }
+.tb-btn .tb-text { letter-spacing: var(--ls-0); }
+
+/* ── Menus ───────────────────────────────────────────────────────────────── */
+.menu-pop { min-width: calc(var(--s) * 58); padding: var(--s-1) 0; font-size: var(--fs-sm); }
+.menu-pop button { min-height: var(--menu-row); padding: var(--s-1) var(--s-3); gap: var(--s-6); font-size: var(--fs-sm); line-height: var(--lh-ui); }
+.menu-pop kbd { font-size: var(--fs-xs); padding: 0; }
+.menu-pop .sep { margin: var(--s-1) 0; }
+.menu-pop { top: calc(100% + var(--s-1)); }
+
+/* ── Status bar & toasts ─────────────────────────────────────────────────── */
+.statusbar { height: calc(var(--s) * 6); padding: 0 var(--s-3); gap: var(--gap-group); }
+.statusbar .stat { font-size: var(--fs-xs); }
+.statusbar .stat.save { font-size: var(--fs-xs); }
+.run-state { gap: var(--s-2); font-size: var(--fs-xs); }
+@media (max-width: 900px) { .statusbar { gap: var(--s-3); } }
+@media (max-width: 520px) { .statusbar { gap: var(--s-3); padding: 0 var(--s-3); } }
+.toasts { gap: var(--s-2); bottom: calc(var(--s) * 8); }
+.toast { gap: var(--s-3); padding: var(--s-3) var(--s-3) var(--s-3) var(--s-4); font-size: var(--fs-sm); line-height: var(--lh-ui); }
+
+/* ── Side panels (library, inspector) ────────────────────────────────────── */
+.panel-head { padding: 0 var(--pad-panel); }
+.tabs { gap: var(--gap-group); }
+.tabs button { height: var(--tab-h); padding: 0 var(--s-1); font-size: var(--fs-sm); }
+.panel-scroll { padding-bottom: var(--s-4); }
+.search { margin: var(--s-3) var(--pad-panel) var(--s-1); height: var(--ctl-lg); padding: 0 var(--s-1); gap: var(--s-2); font-size: var(--fs-sm); }
+.search input { font-size: var(--fs-sm); }
+.panel .sec { gap: var(--s-3); margin: var(--gap-sec) var(--pad-panel) var(--s-2); padding-top: var(--s-2); font-size: var(--fs-2xs); line-height: var(--lh-ui); }
+.lib .panel-scroll > .sec:first-child, .lib .panel-scroll > section:first-child > .sec { margin-top: var(--s-4); }
+.modal-body .sec { margin-left: 0; margin-right: 0; }
+.lib-grid { gap: var(--s-3) var(--s-2); padding: 0 var(--pad-panel); }
+.lib-item { gap: var(--s-1); }
+.lib-item .cap { font-size: var(--fs-xs); line-height: var(--lh-ui); }
+.peek { padding: var(--s-3) var(--pad-panel); font-size: var(--fs-sm); }
+.peek p { margin: var(--s-1) 0 0; line-height: var(--lh-ui); }
+.tag, .badge { padding: 0 var(--s-1); font-size: var(--fs-2xs); line-height: var(--s-4); margin-left: var(--s-2); }
+.imeta .tag { margin-left: 0; }
+.preset-list li { grid-template-columns: calc(var(--s) * 28) minmax(0, 1fr); gap: var(--s-3); padding: var(--s-2) var(--pad-panel); }
+.preset-meta p { margin: var(--s-1) 0 0; font-size: var(--fs-xs); }
+.ex-list { padding: var(--s-1) 0; }
+.ex, .tpl { gap: var(--s-1); padding: var(--s-3) var(--pad-panel); margin: 0; }
+.tpl { padding: var(--s-3) var(--s-3) var(--s-4); }
+.ex b, .tpl b { font-size: var(--fs-md); }
+.ex span, .tpl span { font-size: var(--fs-sm); line-height: var(--lh-ui); }
+.ex i, .tpl i { font-size: var(--fs-xs); line-height: var(--lh-ui); }
+.tpl-grid { gap: 0 var(--s-6); }
+
+/* ── Inspector ───────────────────────────────────────────────────────────── */
+.ihead { padding: var(--s-4) var(--pad-panel) var(--s-2); }
+.ititle { gap: var(--s-2); }
+.ititle h2 { font-size: var(--fs-lg); line-height: var(--lh-tight); }
+.swatch { width: var(--s-2); height: var(--s-2); }
+.ihead p { margin-left: calc(var(--s-2) + var(--s-2)); } /* sits under the title text: swatch + gap */
+.ihead .btn-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(calc(var(--s) * 24), 1fr)); margin: var(--s-3) 0 var(--s-2); } /* even rows instead of an orphaned last button */
+.isec p.doc, .isec p.muted { font-size: var(--fs-xs); line-height: var(--lh-ui); margin: 0; }
+.isec p.doc + p, .isec p.muted + p { margin-top: var(--s-2); }
+.imeta { gap: var(--s-2); margin: var(--s-2) 0 var(--s-3); }
+.imeta code { font-size: var(--fs-xs); }
+.isec { margin-top: var(--s-4); }
+.sec-toggle { padding: var(--s-3) var(--pad-panel); font-size: var(--fs-2xs); line-height: var(--lh-ui); }
+.field { margin: 0 0 var(--gap-field); }
+.field > label { margin-bottom: var(--s-1); font-size: var(--fs-xs); line-height: var(--lh-ui); }
+.field.inline { column-gap: var(--s-3); }
+.field.inline > label { font-size: var(--fs-sm); }
+.field .doc, .field > .doc { margin: var(--s-2) 0 0; font-size: var(--fs-xs); line-height: var(--lh-ui); }
+.field input[type="text"], .field select, .field textarea, .field input[type="file"] { min-height: var(--ctl); padding: var(--s-1) var(--s-2); font-size: var(--fs-sm); }
+.doc { font-size: var(--fs-xs); }
+.callout, .status-line { gap: var(--s-2); margin: var(--s-2) var(--pad-panel); padding: var(--s-1) 0 var(--s-1) var(--s-3); font-size: var(--fs-sm); line-height: var(--lh-ui); }
+.callouts { margin-top: var(--s-2); }
+.pdir { padding: 0 var(--s-1); font-size: var(--fs-2xs); }
+
+/* ── Dialogs ─────────────────────────────────────────────────────────────── */
+.overlay { padding: var(--s-4); }
+@media (max-width: 520px) { .overlay { padding: var(--s-2); } }
+.modal-head { gap: var(--s-3); padding: var(--s-3) var(--s-3) var(--s-3) var(--pad-win); }
+.modal-head h2 { font-size: var(--fs-md); line-height: var(--lh-ui); }
+.modal-actions { gap: var(--gap-ctl-tight); }
+.modal-body { padding: var(--pad-win); }
+.modal .sec { gap: var(--s-3); margin: var(--gap-sec) 0 var(--s-3); padding-top: var(--s-2); font-size: var(--fs-2xs); line-height: var(--lh-ui); }
+.modal .sec:first-child, .modal .sec.first { margin-top: 0; padding-top: 0; border-top: 0; } /* the body gutter already provides the top space */
+.prose { margin: 0 0 var(--s-3); line-height: var(--lh-read); }
+.saved-list li { gap: var(--s-2); }
+.saved-open { padding: var(--s-3) var(--s-1); }
+.saved-open span { font-size: var(--fs-xs); }
+.share-grid { gap: var(--s-6); }
+.code { padding: var(--s-2); font-size: var(--fs-xs); line-height: var(--lh-ui); }
+.stat-line { margin: var(--s-1) 0; font-size: var(--fs-xs); }
+.integrity { gap: var(--s-1) var(--s-3); margin: var(--s-3) 0; font-size: var(--fs-xs); }
+.qr { padding: var(--s-3); }
+.qr figcaption { margin-top: var(--s-2); font-size: var(--fs-xs); }
+.lang-grid { margin: var(--s-1) 0 var(--s-3); }
+.lang-opt { gap: var(--s-1); padding: var(--s-3) var(--s-4); }
+.lang-opt b { font-size: var(--fs-md); line-height: var(--lh-tight); }
+.lang-opt span { font-size: var(--fs-xs); }
+.docs-layout { gap: var(--s-5); }
+.docs-main section { margin-bottom: var(--s-5); }
+.kbd-list li { margin: var(--s-1) 0; }
+
+/* ── Projector window and file viewers ───────────────────────────────────── */
+.modal.full .modal-body { padding: var(--pad-win); }
+.pw-file, .pw-col { gap: var(--s-3); }
+/* A viewer bar is a band: its controls are centred in one control height with a deliberate gap to the
+   surface below. The 1px rule that used to sit directly under it duplicated the surface's own top edge
+   (two hairlines 8px apart, 2px from the buttons), so it is removed; the gap does the separating. */
+.pw-bar { min-height: var(--ctl); gap: var(--s-2); padding: 0; border-bottom: 0; }
+.pw-bar .btn.sm { height: var(--ctl); } /* every control in a window bar shares one height */
+.pw-meta { font-size: var(--fs-xs); line-height: var(--lh-ui); }
+.pw-name { line-height: var(--lh-ui); }
+.pw-tabs { gap: var(--gap-group); }
+.pw-tabs button { height: var(--ctl); }
+.pw-pre { padding: var(--s-4); font-size: var(--fs-md); }
+.pw-table { font-size: var(--fs-sm); }
+.pw-table th, .pw-table td { padding: var(--s-2) var(--s-3); }
+.pw-card { gap: var(--s-4); padding: var(--s-5); }
+.pw-media { gap: var(--s-4); }
+.pw-img { padding: var(--s-2); }
+.pw-plot { padding: var(--s-3); }
+.fs-bar { gap: var(--s-2) var(--gap-group); }
+.fs-ctl { gap: var(--s-2); font-size: var(--fs-sm); }
+.fs-ctl select, .fs-ctl input.hex-jump { height: var(--ctl); padding: 0 var(--s-2); }
+.fs-tabs { gap: var(--s-1); }
+.fs-tabs button { height: var(--ctl); padding: 0 var(--pad-ctl-x); font-size: var(--fs-sm); }
+
+/* ── Documentation viewer ────────────────────────────────────────────────── */
+.dx-top { gap: var(--s-2); padding: var(--s-2) var(--s-3); }
+.dx-shell .dx-search { height: calc(var(--s) * 9); gap: var(--s-2); padding: 0 var(--s-2) 0 var(--s-3); }
+.dx-side { padding: var(--s-3) var(--s-2) var(--s-4); }
+.dx-group-head { gap: var(--s-2); padding: var(--s-2); }
+.dx-nav-item, .dx-side > .dx-nav-item { gap: var(--s-2); min-height: var(--ctl); padding: var(--s-1) var(--s-2); }
+.dx-group-body { padding-left: var(--s-3); margin-left: var(--s-2); }
+.dx-side-hint { margin: var(--s-4) var(--s-2) 0; }
+.dx-crumbs { gap: var(--s-2); margin: 0 0 var(--s-4); }
+.dx-btn { height: var(--ctl); padding: 0 var(--pad-ctl-x); gap: var(--gap-icon); font-size: var(--fs-sm); }
+.dx-shell .dx-content { padding: var(--s-8) var(--s-8) calc(var(--s) * 18); }
+@media (max-width: 900px) { .dx-shell .dx-content { padding: var(--s-5) var(--s-4) calc(var(--s) * 18); } }
+
+/* ── Gosling (copilot window) ────────────────────────────────────────────── */
+.g-head { gap: var(--s-3); padding: var(--s-3) var(--s-3) var(--s-3) var(--s-4); }
+.g-title b { font-size: var(--fs-lg); line-height: var(--lh-tight); }
+.g-title span { gap: var(--s-2); font-size: var(--fs-xs); }
+.g-body { gap: var(--s-3); padding: var(--s-4) var(--s-3) var(--s-2); }
+.g-row { gap: var(--s-2); }
+.g-foot-row { gap: var(--s-2); }
+.g-chips { gap: var(--s-2); padding: var(--s-2) var(--s-3) var(--s-3); }
+.g-chip { padding: var(--s-1) var(--s-3); font-size: var(--fs-sm); line-height: var(--lh-ui); }
+.g-input { gap: var(--s-2); padding: var(--s-3); }
+.g-input textarea { min-height: calc(var(--s) * 9); padding: var(--s-2) var(--s-3); font-size: var(--fs-md); }
+.g-send { width: calc(var(--s) * 9); height: calc(var(--s) * 9); }
+.g-foot { padding: 0 0 var(--s-2); font-size: var(--fs-xs); }
+.g-btn { height: var(--ctl); padding: 0 var(--s-4); }
+
+@media (pointer: coarse) {
+  .g-mic, .g-send { width: var(--ctl-lg); height: var(--ctl-lg); }
+  .g-input textarea { min-height: var(--ctl-lg); }
+}
