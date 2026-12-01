@@ -550,6 +550,37 @@ for (const q of QUANTITIES) {
   };
 }
 
+// A quantity made of several units is one module, so its guide is written by hand.
+GUIDE['qty-combined'] = {
+  when: 'You want a quantity made of several units, like a speed in km/h, an acceleration in m/s², a torque in N·m, a density in kg/m³ or a viscosity in Pa·s, or want to convert it into another combination of the same kind.',
+  steps: [
+    'Add **Combined Quantity** and type an **Amount**. **Units** says how many units are combined: it starts with two, m and s, which make m/s.',
+    'For each unit pick its **Prefix**, its **Unit** and its **Power**. A power of 1 multiplies, 2 squares, and a negative power divides: m with 1 and s with −2 make m/s².',
+    'Connect **Quantity** (text such as 9.8m/s²) to a [[n:projector]] or [[n:text]] module to read it, or **Amount** to anything that takes a number.',
+    'To convert, wire **Quantity** into the **Quantity** input of another Combined Quantity, or of a [[n:actor-unitconv]] set to Combined units, and set its units to what you want to read.',
+  ],
+  tips: [
+    'There is no limit on the units: raise **Units** to add more, lower it to remove the last ones. kg·m/s² is three units, and so is mol/(L·s).',
+    'Any unit with any SI prefix can be one of them: *k* + *m*, *m* + *s* … The units on offer are every unit of the Quantities section and the everyday ones of the Unit Converter: feet, miles, pounds, psi, gallons and more.',
+    'Text on the Quantity input is read the way you would write it: 9.8 m/s², 5kN·m, 120 km/h, 1/s, kg*m/s^2, mol/(L·s). Use · or a space to multiply, / to divide, ^ or a superscript for a power, and brackets to group. A / divides the one unit after it.',
+    'Set the first **Prefix** to *auto* and the module picks the step of 1000 that keeps the amount between 1 and 999.',
+    'A temperature scale on its own keeps its offset (25 °C is 298.15 K). Inside a combination it is a difference of temperature, so J/(kg·°C) is the same as J/(kg·K).',
+    'Every setting is also a pin on the left edge, in the order of the settings, so a signal can change a unit while the program runs.',
+  ],
+  pitfalls: [
+    'Two combined units convert into each other only when they measure the same thing: m/s and km/h do, m/s and m/s² don’t. The module names both when they don’t fit.',
+    'Units written without a separator are read with as few units as possible: *ms* is a millisecond, not a metre-second (write m·s for that), and *mm* is a millimetre.',
+    'Powers are whole numbers, and the amount is held to 12 significant digits.',
+    'Speed, Acceleration, Viscosity, Magnetic field strength and Exposure are not modules of their own any more: they are combined units. Programs saved with them open as a Combined Quantity.',
+  ],
+  up: ['constant', 'random', 'wave', 'switch'], down: ['projector', 'text', 'compare', 'math', 'meter'],
+  alias: 'combined compound quantity unit units derived speed velocity acceleration viscosity torque density flow rate per squared cubed newton metre knot mph stokes poise gal oersted roentgen',
+  settings: {
+    amount: 'How much, in the combined unit below. Negative amounts are fine.',
+    un: 'How many units are combined. Any number, 1 or more.',
+  },
+};
+
 // Time is typed as a sentence and takes apart into hours, minutes and seconds, so its guide differs from the other quantities.
 Object.assign(GUIDE['qty-time'], {
   when: 'You want a span of time written the way you say it (2 hrs 40 min), want it as text, as one number or taken apart into hours, minutes and seconds, or want to feed one time to many modules.',
@@ -846,12 +877,14 @@ GUIDE['actor-unitconv'] = {
     '**Swap units** in the inspector turns a conversion around.',
     'Every setting is also a pin on the left. Drive **To unit** with a [[n:switch]] or a [[n:constant]] to let the program choose the unit.',
     'The **SI value** output is the same quantity in the metre, kilogram, second or kelvin: handy for comparing quantities written in different units.',
+    'For anything made of several units (km/h, m/s², N·m, kg/m³) choose **Combined units**. **From units** and **To units** say how many units each side has, and every unit has its own prefix, unit and power. Any number of units is fine.',
   ],
   pitfalls: [
     'A length can’t be converted to a mass. A quantity of another kind on the **Quantity** pin (`5kg` into a length converter) gives an error that names both kinds.',
     'Changing the **Quantity** changes the units on offer; a unit that no longer fits is replaced by the first one of the new kind.',
     'The unit names are case-sensitive: *mm* is millimetres, *Mm* is megametres, and *Pa* isn’t *pa*.',
     'Temperatures convert by their scales, not by ratio: 0 °C is 32 °F, not 0.',
+    'Combined units can only be converted into a combination that measures the same thing: km/h into m/s, N·m into J, kg/m³ into g/cm³. Anything else gives an error that names both.',
   ],
   up: ['constant', 'switch', 'random', 'qty-length', 'qty-mass', 'qty-temperature', 'qty-time'],
   down: ['projector', 'text', 'compare', 'meter'],
@@ -863,6 +896,8 @@ GUIDE['actor-unitconv'] = {
     fromPrefix: 'Optional SI prefix, for example *k* + *m* for kilometres.',
     to: 'The unit you want.',
     toPrefix: '*auto* keeps the result between 1 and 999 by choosing a prefix.',
+    fn: 'Combined units only: how many units the From unit is made of.',
+    tn: 'Combined units only: how many units the To unit is made of.',
   },
 };
 

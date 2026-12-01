@@ -22,6 +22,8 @@ import { FileFace, FilePreview, Thumb, useFileDrop } from './FilePanel';
 import { FILE_KIND_BY_TYPE, fmtBytes, fmtDuration, type FileDescriptor } from '../core/files';
 import { routeLabel } from '../core/convert';
 import { formatText } from '../core/decimal';
+import { formatUnit } from '../core/combined';
+import { termCount, termsOf } from '../core/modules/combinedkit';
 import type { FileKindId } from '../core/files';
 import { getLang, langInfo, normalizeLang, tr, trFace, trPlace } from '../i18n';
 import { fmtClockDate, fmtClockTime, fmtCountdown } from '../i18n/format';
@@ -423,7 +425,7 @@ function NodeViewImpl({ node, def, selected, conn, prefix, ro }: Props) {
       <ConverterFace route={String(view.route ?? routeLabel(params.from as FileKindId, params.to as FileKindId, String(params.format)))} name={String(view.name ?? '')} state={String(view.state ?? 'idle')} size={Number(view.size) || 0} more={more} />
     ); break;
     case 'actor-unitconv': body = (
-      <QuantityFace text={String(view.text ?? `${fmtNum(Number(params.amount), 6)}${params.from}`)} sub={view.src !== undefined ? `← ${view.src}` : ''} dim={view.text === undefined} hideSub={!more} />
+      <QuantityFace text={String(view.text ?? `${fmtNum(Number(params.amount), 6)}${params.group === 'combined' ? formatUnit(termsOf(params, 'f', termCount(params.fn))) : params.from}`)} sub={view.src !== undefined ? `← ${view.src}` : ''} dim={view.text === undefined} hideSub={!more} />
     ); break;
     case 'actor-numfmt': {
       const shown = typeof view.text === 'string' ? view.text : (formatText(String(params.value), params)?.text ?? String(params.value));

@@ -1,4 +1,4 @@
-import type { ModuleDef } from '../types';
+import type { ModuleDef, ParamDef, Params } from '../types';
 import { toNum } from '../util';
 import {
   GROUP_BY_ID, PREFIXES, QUANTITIES, UNIT_BY_SYM, autoPrefix, fmtAmount, fmtQuantity, fromBase, parseQuantity, tidy, toBase,
@@ -6,6 +6,8 @@ import {
 } from '../quantities';
 import { formatDuration, parseDuration } from '../duration';
 import { splitDuration } from '../timekeeping';
+import { autoPrefixFor, dimension, fmtCombined, formatUnit, fromBase as combinedFromBase, parseCombined, sameKind, siSymbol, toBase as combinedToBase } from '../combined';
+import { defaultTerm, readTerms, termCount, termParams, termsOf } from './combinedkit';
 import { inp, num, out, sel, timeParts } from './kit';
 
 // The Quantities section. A quantity is an amount of something written <amount><unit>, like 2.5km or 101.325kPa.
@@ -219,4 +221,86 @@ function makeTime(spec: QuantitySpec): ModuleDef {
   };
 }
 
-export const quantities: ModuleDef[] = QUANTITIES.map((q) => (q.id === 'time' ? makeTime(q) : make(q)));
+// ---- Combined Quantity -----------------------------------------------------------------------------------------------------
+// A quantity made of several units multiplied and divided: s², km/s², N·m, kg·m/s², mol/(L·s). It has any number of units, each with
+// its own SI prefix, unit and power, so speed, acceleration, torque, viscosity, density and every other derived quantity is one module.
+
+function combinedParams(p: Params): ParamDef[] {
+  return [
+    num('amount', 'Amount', 1, -1e15, 1e15, 0.1, 'A number, written with the combined unit chosen below.'),
+    { ...num('un', 'Units', 2, 1, Infinity, 1, 'How many units are combined: any number, 1 or more. Each one has its own prefix, unit and power, so m/s is two units (m with the power 1 and s with the power −1) and kg·m/s² is three. Removing a unit removes its settings.'), pin: false, hideRange: true },
+    ...termParams('', termCount(p.un), 'Unit', defaultTerm, true),
+  ];
+}
+
+const combined: ModuleDef = {
+  type: 'qty-combined', operands: ['in'], name: 'Combined Quantity', caption: 'Combined Quantity', category: 'Quantities', family: 'quantity', size: 'small',
+  glyph: 'm/s', source: true,
+  keywords: 'quantity unit units combined compound derived product per divide multiply speed velocity acceleration viscosity torque density flow rate field exposure newton metre second squared cubed square cubic knot mph stokes poise gal oersted roentgen',
+  chip: (p) => fmtCombined(Number(p.amount), termsOf(p, '', termCount(p.un))),
+  inputs: [
+    inp('in', 'Quantity', 'any', 'A quantity to take in: text like 9.8m/s² or 5kN·m, or a plain number (an amount in the units chosen here). It’s converted into the units set on this module and replaces Amount while connected.', 'top', true),
+  ],
+  outputs: [
+    out('quantity', 'Quantity', 'text', 'The quantity as text, <amount><units>, for example 9.8m/s². It can feed any Combined Quantity module or the Unit Converter.'),
+    out('amount', 'Amount', 'num', 'The amount alone, in the units shown on the module.'),
+    out('prefix', 'Prefix', 'text', 'The SI prefix of the amount, as its symbol (k, m, μ …). It is empty when there is no prefix, and it is the prefix that “auto” picked when Prefix is set to auto.'),
+    out('unit', 'Unit', 'text', 'The combined unit as written in the quantity: m/s².'),
+    out('base', 'SI value', 'num', 'The same quantity in coherent SI units (m/s² for an acceleration, J for a torque, kg/m³ for a density). Handy for comparing or calculating with quantities written in different units.', 'right'),
+  ],
+  params: combinedParams({}),
+  dynamicParams: combinedParams,
+  run(c) {
+    const { terms, auto } = readTerms(c, '', termCount(c.params.un));
+    const here = formatUnit(terms);
+    let base: number;
+    // The amount as given, when no conversion is needed, so that it never takes a round trip through the SI value.
+    let exact: number | undefined;
+    if (c.has('in')) {
+      const v = c.get('in');
+      if (typeof v === 'string') {
+        const r = parseCombined(v);
+        if (!r.ok) return c.fail(r.error);
+        if (r.terms) {
+          if (!sameKind(r.terms, terms)) return c.fail(`${formatUnit(r.terms)} doesn’t measure the same thing as ${here}, the combined unit of this module (${siSymbol(dimension(terms))} in SI). Change its units, or send a quantity that fits.`);
+          base = combinedToBase(r.amount, r.terms);
+          if (formatUnit(r.terms) === here) exact = r.amount;
+        } else { exact = r.amount; base = combinedToBase(exact, terms); }
+      } else {
+        const x = toNum(v);
+        if (!Number.isFinite(x)) return c.fail('The Quantity pin needs text like 9.8m/s² or a number.');
+        exact = x; base = combinedToBase(x, terms);
+      }
+    } else { exact = c.num('amount'); base = combinedToBase(exact, terms); }
+    if (!Number.isFinite(base)) return c.fail('That quantity is too large to hold.');
+    let shown = terms;
+    if (auto && terms.length) { shown = [{ ...terms[0], prefix: autoPrefixFor(base, terms) }, ...terms.slice(1)]; exact = undefined; }
+    const amount = exact !== undefined ? tidy(exact) : tidy(combinedFromBase(base, shown));
+    if (!Number.isFinite(amount)) return c.fail('That quantity is too large to hold.');
+    const text = fmtCombined(amount, shown);
+    const symbol = formatUnit(shown);
+    const si = tidy(base);
+    const siUnit = siSymbol(dimension(terms));
+    c.emit('quantity', text);
+    c.emit('amount', amount);
+    c.emit('prefix', shown[0]?.prefix ?? '');
+    c.emit('unit', symbol);
+    c.emit('base', si);
+    c.view({ text, symbol, sub: symbol === siUnit ? '' : `= ${fmtAmount(si)} ${siUnit}`, amount: fmtAmount(amount) });
+  },
+  doc: {
+    summary: 'Holds a quantity made of several units, such as 9.8 m/s², 5 N·m or 1000 kg/m³, and converts it into any other combination of the same kind.',
+    runtime: 'Holds an Amount and a combined unit with as many units as you like. Each unit has an SI prefix, a unit and a power: m with the power 1 and s with the power −2 make m/s², and a negative power divides. Any unit can be combined with any other, with any prefix, in any number. It sends out the quantity as text (<amount><units>), as the amount alone, as the first unit’s SI prefix, as the unit alone and as an SI value. When the Quantity pin carries a signal, the quantity it holds is converted into the units set here, as long as they measure the same thing. Set the first prefix to “auto” and the module picks the step of 1000 that keeps the amount between 1 and 999.',
+    errors: [
+      'A Quantity input whose units measure something else (a mass sent to a speed) gives an error that names both.',
+      'Text that isn’t <amount><units> (for example “m/s5”) gives an error.',
+    ],
+    examples: [
+      'Combined Quantity (m/s) → another Combined Quantity (km/h): convert between units.',
+      'Combined Quantity SI value → Compare or Math: calculate with it whatever units it was written in.',
+      'Combined Quantity Quantity → Projector: display it as <amount><units>.',
+    ],
+  },
+};
+
+export const quantities: ModuleDef[] = [...QUANTITIES.map((q) => (q.id === 'time' ? makeTime(q) : make(q))), combined];

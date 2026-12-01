@@ -130,12 +130,6 @@ export const QUANTITIES: QuantitySpec[] = [
   { id: 'equivalent', name: 'Dose equivalent', group: 'equivalent', units: ['Sv', 'rem'], words: 'sievert rem radiation health', about: 'an equivalent radiation dose' },
   { id: 'catalytic', name: 'Catalytic activity', group: 'catalytic', units: ['kat'], words: 'katal enzyme', about: 'a catalytic activity' },
   { id: 'volume', name: 'Volume', group: 'volume', units: ['L'], words: 'litre liter capacity', about: 'a volume' },
-  { id: 'field', name: 'Magnetic field strength', group: 'field', units: ['Oe'], words: 'oersted magnetizing', about: 'a magnetic field strength' },
-  { id: 'kinematic', name: 'Kinematic viscosity', group: 'kinematic', units: ['St'], words: 'stokes fluid flow', about: 'a kinematic viscosity' },
-  { id: 'dynamic', name: 'Dynamic viscosity', group: 'dynamic', units: ['P'], words: 'poise fluid thickness', about: 'a dynamic viscosity' },
-  { id: 'acceleration', name: 'Acceleration', group: 'acceleration', units: ['Gal'], words: 'gal galileo gravity', about: 'an acceleration' },
-  { id: 'exposure', name: 'Exposure', group: 'exposure', units: ['R'], words: 'roentgen x-ray gamma ionizing', about: 'an exposure to ionizing radiation' },
-  { id: 'speed', name: 'Speed', group: 'speed', units: ['kn', 'mph'], words: 'velocity knot mile per hour sea vehicle', about: 'a speed' },
 ];
 
 // ---- conversion ------------------------------------------------------------------------------------------------

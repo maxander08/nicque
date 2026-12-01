@@ -150,8 +150,8 @@ describe('Timekeeping action pins', () => {
 describe('Shorter module titles', () => {
   it('only change what is drawn on the module, not the module name', () => {
     const want: Record<string, [string, string]> = {
-      'actor-numfmt': ['Number Formatter', 'Formatter'], 'qty-kinematic': ['Kinematic viscosity', 'Kin. viscosity'], 'qty-dynamic': ['Dynamic viscosity', 'Dyn. viscosity'],
-      'qty-field': ['Magnetic field strength', 'Magnetic field'], 'qty-catalytic': ['Catalytic activity', 'Cat. activity'], 'qty-density': ['Magnetic flux density', 'Flux density'],
+      'actor-numfmt': ['Number Formatter', 'Formatter'], 'qty-combined': ['Combined Quantity', 'Combined'],
+      'qty-catalytic': ['Catalytic activity', 'Cat. activity'], 'qty-density': ['Magnetic flux density', 'Flux density'],
       'qty-rotation': ['Rotational speed', 'Rotation speed'], 'qty-luminous': ['Luminous intensity', 'Intensity'], 'qty-substance': ['Amount of substance', 'Sub. amount'], 'qty-current': ['Electric current', 'Current'],
     };
     for (const [type, [name, short]] of Object.entries(want)) {

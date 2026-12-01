@@ -1,4 +1,4 @@
-import type { ModuleDef, ParamDef, Params } from '../types';
+import type { Ctx, ModuleDef, ParamDef, Params } from '../types';
 import { toExactText, toNum, toText } from '../util';
 import { decFromValue, formatDec, formatOptionsOf, isDec, packDec, parseDec, ratToDec, toPlain } from '../decimal';
 import { DEFAULT_SYMBOLS, MAX_BASE, checkSymbols, countDigits, formatBased, parseBased } from '../baseconv';
@@ -6,6 +6,8 @@ import { FILE_KIND_BY_ID, isFileDescriptor, type FileKindId } from '../files';
 import { SOURCE_KINDS, formatLabel, formatsOf, isKindId, requestConversion, routeLabel, targetsOf } from '../convert';
 import { PREFIXES, autoPrefix, fmtQuantity } from '../quantities';
 import { CONV_BY_SYM, CONV_GROUPS, CONV_GROUP_BY_ID, cFromBase, cToBase, ignoresPrefix, parseConv, tidy } from '../units';
+import { autoPrefixFor, dimension, fmtCombined, formatUnit, fromBase as combinedFromBase, parseCombined, sameKind, siSymbol, toBase as combinedToBase, type Term } from '../combined';
+import { LEGACY_GROUPS, defaultTerm, legacyTerms, readTerms, termCount, termParams, termSettings } from './combinedkit';
 import { bol, details, inp, num, out, sel, txt } from './kit';
 
 // The Actors section: modules that carry out one predefined job. Like every module they keep their settings in the inspector and
@@ -107,25 +109,206 @@ const PREFIX_CHOICES: [string, string][] = PREFIXES.map((p) => [p.sym, `${p.sym}
 const FROM_PREFIXES: [string, string][] = [[NONE, 'none (×1)'], ...PREFIX_CHOICES];
 const TO_PREFIXES: [string, string][] = [[NONE, 'none (×1)'], [AUTO, 'auto (best fit)'], ...PREFIX_CHOICES];
 
+const COMBINED = 'combined';
+/** The kinds of quantity the converter offers: each one has units of its own, and “Combined units” takes the rest (speed, acceleration, viscosity …). */
+const GROUP_CHOICES: [string, string][] = [...CONV_GROUPS.filter((q) => !LEGACY_GROUPS.has(q.id)).map((q) => [q.id, q.name] as [string, string]), [COMBINED, 'Combined units']];
+const GROUP_DOC = 'The kind of quantity to convert: Length, Mass, Time, Temperature, Pressure, Energy, Area, Volume and the rest of the Quantities section, or Combined units for anything made of several units, like km/h, m/s² or N·m. Only units of that kind are offered below, since those are the only ones that can be converted into each other.';
+
+/** The To unit of a combined conversion starts as km/h, so the From unit m/s gives 3.6. */
+const toDefault = (i: number) => (i === 1 ? { prefix: 'k', unit: 'm', exp: 1 } : i === 2 ? { unit: 'h', exp: -1 } : defaultTerm(i));
+const FROM_UNIT_DOC = 'The unit the amount is written in. The choices are the units of the chosen kind of quantity.';
+const FROM_PREFIX_DOC = 'SI prefix of the “From” unit, a power of ten placed in front of it: k + m is the kilometre. Units like ft, lb and psi don’t take prefixes, so it’s ignored for them.';
+const TO_UNIT_DOC = 'The unit to convert into. The choices are the units of the chosen kind of quantity.';
+const TO_PREFIX_DOC = 'SI prefix of the “To” unit. “auto” picks the step of 1000 that keeps the result between 1 and 999. Ignored for units that don’t take a prefix.';
+
+/** Hidden parameters and pins used only to keep pre-Combined-Quantity Unit Converter wires working. */
+function legacyConverterParams(p: Params): ParamDef[] {
+  if (p.legacyCompat !== true) return [];
+  const hidden = (key: string, label: string, value: string, doc: string): ParamDef => ({ ...txt(key, label, value, doc, { hidden: true, maxLength: 80 }), pin: false });
+  const pin = (key: string, label: string, doc: string): ParamDef => ({ ...txt(key, label, '', doc, { hidden: true, maxLength: 80 }), compatibility: true });
+  return [
+    { ...bol('legacyCompat', 'Quantity', false, GROUP_DOC), hidden: true, pin: false },
+    hidden('legacyGroupDefault', 'Quantity', '', GROUP_DOC),
+    hidden('legacyFromDefault', 'From unit', '', FROM_UNIT_DOC),
+    hidden('legacyFromPrefixDefault', 'From prefix', NONE, FROM_PREFIX_DOC),
+    hidden('legacyToDefault', 'To unit', '', TO_UNIT_DOC),
+    hidden('legacyToPrefixDefault', 'To prefix', NONE, TO_PREFIX_DOC),
+    pin('legacyGroup', 'Legacy quantity kind', GROUP_DOC),
+    pin('legacyFrom', 'Legacy From unit', FROM_UNIT_DOC),
+    pin('legacyFromPrefix', 'Legacy From prefix', FROM_PREFIX_DOC),
+    pin('legacyTo', 'Legacy To unit', TO_UNIT_DOC),
+    pin('legacyToPrefix', 'Legacy To prefix', TO_PREFIX_DOC),
+  ];
+}
+
 function unitConverterParams(p: Params): ParamDef[] {
-  const gid = CONV_GROUP_BY_ID.has(String(p.group)) ? String(p.group) : 'length';
+  if (p.group === COMBINED) {
+    return [
+      sel('group', 'Quantity', 'length', GROUP_CHOICES, GROUP_DOC),
+      num('amount', 'Amount', 1, -1e15, 1e15, 0.1, 'How much there is to convert, in the “From” units. Used when the Quantity pin has no signal.'),
+      { ...num('fn', 'From units', 2, 1, Infinity, 1, 'How many units the “From” unit is made of: any number, 1 or more. Each one has its own prefix, unit and power, so m/s is two units and kg·m/s² is three.'), pin: false, hideRange: true },
+      ...termParams('f', termCount(p.fn), 'From unit', defaultTerm, false),
+      { ...num('tn', 'To units', 2, 1, Infinity, 1, 'How many units the “To” unit is made of: any number, 1 or more. Each one has its own prefix, unit and power.'), pin: false, hideRange: true },
+      ...termParams('t', termCount(p.tn), 'To unit', toDefault, true),
+      ...legacyConverterParams(p),
+      details('the quantity that was converted'),
+    ];
+  }
+  const gid = CONV_GROUP_BY_ID.has(String(p.group)) && !LEGACY_GROUPS.has(String(p.group)) ? String(p.group) : 'length';
   const g = CONV_GROUP_BY_ID.get(gid)!;
   const choices = g.units.map((s) => [s, `${s} · ${CONV_BY_SYM.get(s)!.name}`] as [string, string]);
   return [
-    sel('group', 'Quantity', 'length', CONV_GROUPS.map((q) => [q.id, q.name] as [string, string]),
-      'The kind of quantity to convert: Length, Mass, Time, Temperature, Pressure, Energy, Speed, Area, Volume and the rest of the Quantities section. Only units of that kind are offered below, since those are the only ones that can be converted into each other.'),
+    sel('group', 'Quantity', 'length', GROUP_CHOICES, GROUP_DOC),
     num('amount', 'Amount', 1, -1e15, 1e15, 0.1, 'How much there is to convert, in the “From” unit. Used when the Quantity pin has no signal.'),
-    sel('from', 'From unit', g.units[0], choices, 'The unit the amount is written in. The choices are the units of the chosen kind of quantity.'),
-    sel('fromPrefix', 'From prefix', NONE, FROM_PREFIXES, 'SI prefix of the “From” unit, a power of ten placed in front of it: k + m is the kilometre. Units like ft, lb and psi don’t take prefixes, so it’s ignored for them.'),
-    sel('to', 'To unit', g.units[1] ?? g.units[0], choices, 'The unit to convert into. The choices are the units of the chosen kind of quantity.'),
-    sel('toPrefix', 'To prefix', NONE, TO_PREFIXES, 'SI prefix of the “To” unit. “auto” picks the step of 1000 that keeps the result between 1 and 999. Ignored for units that don’t take a prefix.'),
+    sel('from', 'From unit', g.units[0], choices, FROM_UNIT_DOC),
+    sel('fromPrefix', 'From prefix', NONE, FROM_PREFIXES, FROM_PREFIX_DOC),
+    sel('to', 'To unit', g.units[1] ?? g.units[0], choices, TO_UNIT_DOC),
+    sel('toPrefix', 'To prefix', NONE, TO_PREFIXES, TO_PREFIX_DOC),
+    ...legacyConverterParams(p),
     details('the quantity that was converted'),
   ];
 }
 
+/** Older programs converted Speed, Acceleration, Viscosity … as kinds of their own: those units are now terms of a combined unit. */
+function upgradeConverter(raw: Params): Params {
+  const group = String(raw.group);
+  if (!LEGACY_GROUPS.has(group) && raw.legacyCompat !== true) return raw;
+  const legacyGroup = String(raw.legacyGroupDefault ?? group);
+  const seeded: Params = {
+    ...raw,
+    legacyCompat: true,
+    legacyGroupDefault: legacyGroup,
+    legacyFromDefault: String(raw.legacyFromDefault ?? raw.from ?? ''),
+    legacyFromPrefixDefault: String(raw.legacyFromPrefixDefault ?? raw.fromPrefix ?? NONE),
+    legacyToDefault: String(raw.legacyToDefault ?? raw.to ?? ''),
+    legacyToPrefixDefault: String(raw.legacyToPrefixDefault ?? raw.toPrefix ?? NONE),
+  };
+  if (!LEGACY_GROUPS.has(group)) return seeded;
+  const first = CONV_GROUP_BY_ID.get(group)!.units;
+  const from = legacyTerms(seeded.legacyFromPrefixDefault, seeded.legacyFromDefault || first[0]);
+  const to = legacyTerms(seeded.legacyToPrefixDefault, seeded.legacyToDefault || first[1] || first[0]);
+  if (!from || !to) return { ...seeded, group: 'length' };
+  return { ...seeded, group: COMBINED, fn: from.length, tn: to.length, ...termSettings('f', from), ...termSettings('t', to, seeded.legacyToPrefixDefault === AUTO) };
+}
+
+/** A saved legacy unit setting, constrained to the choices that were valid for the selected group. */
+function legacyConverterSetting(c: Ctx, key: 'From' | 'To', group: string, fallback: string): { unit: string; prefix: string } {
+  const choices = CONV_GROUP_BY_ID.get(group)?.units ?? [];
+  const unitKey = key === 'From' ? 'legacyFrom' : 'legacyTo';
+  const prefixKey = key === 'From' ? 'legacyFromPrefix' : 'legacyToPrefix';
+  const unitDefault = c.str(key === 'From' ? 'legacyFromDefault' : 'legacyToDefault');
+  const prefixDefault = c.str(key === 'From' ? 'legacyFromPrefixDefault' : 'legacyToPrefixDefault');
+  const requested = c.str(unitKey) || unitDefault;
+  const unit = choices.includes(requested) ? requested : fallback;
+  const requestedPrefix = c.str(prefixKey) || prefixDefault || NONE;
+  const prefixChoices = key === 'From' ? FROM_PREFIXES : TO_PREFIXES;
+  const prefix = prefixChoices.some(([value]) => value === requestedPrefix) ? requestedPrefix : NONE;
+  return { unit, prefix };
+}
+
+function legacyCombinedSettings(c: Ctx, group: string): { from: Term[]; to: Term[]; auto: boolean; label: string } | undefined {
+  const choices = CONV_GROUP_BY_ID.get(group);
+  if (!choices) return undefined;
+  const seededGroup = c.str('legacyGroupDefault');
+  const savedFrom = c.str('legacyFromDefault');
+  const savedTo = c.str('legacyToDefault');
+  const fromFallback = seededGroup === group && choices.units.includes(savedFrom) ? savedFrom : choices.units[0];
+  const toFallback = seededGroup === group && choices.units.includes(savedTo) ? savedTo : choices.units[1] ?? choices.units[0];
+  const f = legacyConverterSetting(c, 'From', group, fromFallback);
+  const t = legacyConverterSetting(c, 'To', group, toFallback);
+  const from = legacyTerms(f.prefix, f.unit), auto = t.prefix === AUTO;
+  const to = legacyTerms(auto ? NONE : t.prefix, t.unit);
+  return from && to ? { from, to, auto, label: choices.name } : undefined;
+}
+
+/** The Unit Converter for Combined units: any combined unit into any other combined unit that measures the same thing. */
+function runCombined(c: Ctx, settings?: { from: Term[]; to: Term[]; auto: boolean; label?: string }) {
+  let from = settings?.from ?? readTerms(c, 'f', termCount(c.params.fn)).terms;
+  const configuredTo = readTerms(c, 't', termCount(c.params.tn));
+  const to = settings?.to ?? configuredTo.terms;
+  const auto = settings?.auto ?? configuredTo.auto;
+  let amount: number;
+  if (c.has('in')) {
+    const v = c.get('in');
+    if (typeof v === 'string') {
+      const r = parseCombined(v);
+      if (!r.ok) return c.fail(r.error);
+      if (r.terms) from = r.terms;
+      amount = r.amount;
+    } else {
+      amount = toNum(v);
+      if (!Number.isFinite(amount)) return c.fail('The Quantity pin needs text like 120km/h or a number.');
+    }
+  } else amount = c.num('amount');
+  if (!sameKind(from, to)) return c.fail(`${formatUnit(from)} (${siSymbol(dimension(from))} in SI) and ${formatUnit(to)} (${siSymbol(dimension(to))} in SI) don’t measure the same thing, so one can’t be converted into the other. Change the units so that both measure the same.`);
+  const base = combinedToBase(amount, from);
+  if (!Number.isFinite(base)) return c.fail('That quantity is too large to hold.');
+  const shown = auto && to.length ? [{ ...to[0], prefix: autoPrefixFor(base, to) }, ...to.slice(1)] : to;
+  const result = tidy(combinedFromBase(base, shown));
+  if (!Number.isFinite(result)) return c.fail('That quantity is too large to hold.');
+  const text = fmtCombined(result, shown);
+  c.emit('quantity', text);
+  c.emit('amount', result);
+  c.emit('unit', formatUnit(shown));
+  c.emit('base', tidy(base));
+  c.view({ text, src: fmtCombined(tidy(amount), from), from: formatUnit(from), to: formatUnit(shown), group: settings?.label ?? 'Combined units' });
+}
+
+function legacyStandardSettings(c: Ctx, group: string): { from: string; fromPrefix: string; to: string; toPrefix: string } | undefined {
+  const choices = CONV_GROUP_BY_ID.get(group);
+  if (!choices) return undefined;
+  const from = legacyConverterSetting(c, 'From', group, choices.units[0]);
+  const to = legacyConverterSetting(c, 'To', group, choices.units[1] ?? choices.units[0]);
+  return { from: from.unit, fromPrefix: from.prefix, to: to.unit, toPrefix: to.prefix };
+}
+
+/** Run the pre-Combined-Quantity converter for an ordinary kind, including settings migrated from old pins. */
+function runStandard(c: Ctx, gid: string, override?: { from: string; fromPrefix: string; to: string; toPrefix: string }) {
+  const g = CONV_GROUP_BY_ID.get(gid)!;
+  let from = override?.from ?? c.str('from');
+  let fp = prefixSym(override?.fromPrefix ?? c.str('fromPrefix'));
+  const to = override?.to ?? c.str('to');
+  const choice = override?.toPrefix ?? c.str('toPrefix');
+  if (!g.units.includes(from)) from = g.units[0];
+  let amount: number;
+  if (c.has('in')) {
+    const v = c.get('in');
+    if (typeof v === 'string') {
+      const r = parseConv(v, gid);
+      if (!r.ok) return c.fail(r.error);
+      if (r.q) {
+        if (r.q.group !== gid) {
+          const other = CONV_GROUP_BY_ID.get(r.q.group)?.name ?? r.q.group;
+          return c.fail(`${r.q.prefix}${r.q.unit} is a unit of ${other.toLowerCase()}, not ${g.name.toLowerCase()}. Set “Quantity” to ${other}, or send a ${g.name.toLowerCase()} (${g.units.slice(0, 4).join(', ')}).`);
+        }
+        from = r.q.unit; fp = r.q.prefix; amount = r.q.amount;
+      } else amount = r.amount;
+    } else {
+      amount = toNum(v);
+      if (!Number.isFinite(amount)) return c.fail('The Quantity pin needs text like 5280ft or a number.');
+    }
+  } else amount = c.num('amount');
+  if (ignoresPrefix(from)) fp = '';
+  const base = cToBase(amount, fp, from);
+  if (!Number.isFinite(base)) return c.fail('That quantity is too large to hold.');
+  let tp = prefixSym(choice);
+  if (!g.units.includes(to)) return c.fail(`“${to}” isn’t a unit of ${g.name.toLowerCase()}.`);
+  if (ignoresPrefix(to)) tp = '';
+  else if (choice === AUTO) tp = autoPrefix(cFromBase(base, '', to));
+  const result = tidy(cFromBase(base, tp, to));
+  if (!Number.isFinite(result)) return c.fail('That quantity is too large to hold.');
+  const text = fmtQuantity(result, tp, to);
+  const si = tidy(base);
+  c.emit('quantity', text);
+  c.emit('amount', result);
+  c.emit('unit', tp + to);
+  c.emit('base', si);
+  c.view({ text, src: fmtQuantity(tidy(amount), fp, from), from: fp + from, to: tp + to, group: g.name });
+}
+
 const unitConverter: ModuleDef = {
   type: 'actor-unitconv', operands: ['in'], name: 'Unit Converter', caption: 'Unit Converter', category: 'Actors', family: 'actor', glyph: 'UNIT', size: 'square', source: true,
-  keywords: 'convert converter unit units measurement quantity metric imperial length mass temperature celsius fahrenheit kelvin feet inches miles kilometres pounds kilograms gallons litres speed mph pressure psi energy area',
+  keywords: 'convert converter unit units measurement quantity metric imperial length mass temperature celsius fahrenheit kelvin feet inches miles kilometres pounds kilograms gallons litres speed mph pressure psi energy area combined compound per acceleration viscosity torque density',
   inputs: [inp('in', 'Quantity', 'any', 'A quantity to convert: text with a unit, like 5280ft, or a plain number (an amount in the “From” unit). It replaces Amount while it’s connected, and a unit written in the text replaces the “From” unit and prefix.', 'top', true)],
   outputs: [
     out('quantity', 'Quantity', 'text', 'The converted quantity as text, <amount><unit>, for example 1.609km. It can feed any Quantities module.', 'bottom'),
@@ -135,50 +318,34 @@ const unitConverter: ModuleDef = {
   ],
   params: unitConverterParams({}),
   dynamicParams: unitConverterParams,
+  migrate: upgradeConverter,
   run(c) {
     const gid = c.str('group');
-    const g = CONV_GROUP_BY_ID.get(gid)!;
-    let from = c.str('from');
-    let fp = prefixSym(c.str('fromPrefix'));
-    const to = c.str('to');
-    const choice = c.str('toPrefix');
-    let amount: number;
-    if (c.has('in')) {
-      const v = c.get('in');
-      if (typeof v === 'string') {
-        const r = parseConv(v, gid);
-        if (!r.ok) return c.fail(r.error);
-        if (r.q) {
-          if (r.q.group !== gid) {
-            const other = CONV_GROUP_BY_ID.get(r.q.group)?.name ?? r.q.group;
-            return c.fail(`${r.q.prefix}${r.q.unit} is a unit of ${other.toLowerCase()}, not ${g.name.toLowerCase()}. Set “Quantity” to ${other}, or send a ${g.name.toLowerCase()} (${g.units.slice(0, 4).join(', ')}).`);
-          }
-          from = r.q.unit; fp = r.q.prefix; amount = r.q.amount;
-        } else amount = r.amount;
-      } else {
-        amount = toNum(v);
-        if (!Number.isFinite(amount)) return c.fail('The Quantity pin needs text like 5280ft or a number.');
-      }
-    } else amount = c.num('amount');
-    if (ignoresPrefix(from)) fp = '';
-    const base = cToBase(amount, fp, from);
-    if (!Number.isFinite(base)) return c.fail('That quantity is too large to hold.');
-    let tp = prefixSym(choice);
-    if (ignoresPrefix(to)) tp = '';
-    else if (choice === AUTO) tp = autoPrefix(cFromBase(base, '', to));
-    const result = tidy(cFromBase(base, tp, to));
-    if (!Number.isFinite(result)) return c.fail('That quantity is too large to hold.');
-    const text = fmtQuantity(result, tp, to);
-    const si = tidy(base);
-    c.emit('quantity', text);
-    c.emit('amount', result);
-    c.emit('unit', tp + to);
-    c.emit('base', si);
-    c.view({ text, src: fmtQuantity(tidy(amount), fp, from), from: fp + from, to: tp + to, group: g.name });
+    const legacyGroup = c.str('legacyGroup');
+    const legacySignal = !!(legacyGroup || c.str('legacyFrom') || c.str('legacyFromPrefix') || c.str('legacyTo') || c.str('legacyToPrefix'));
+    const effectiveGroup = legacySignal && CONV_GROUP_BY_ID.has(legacyGroup) ? legacyGroup : gid;
+    if (legacySignal && LEGACY_GROUPS.has(effectiveGroup)) {
+      const settings = legacyCombinedSettings(c, effectiveGroup);
+      if (!settings) return c.fail('The old unit settings can’t be read.');
+      return runCombined(c, settings);
+    }
+    if (legacySignal && CONV_GROUP_BY_ID.has(effectiveGroup)) {
+      const settings = legacyStandardSettings(c, effectiveGroup);
+      if (!settings) return c.fail('The old unit settings can’t be read.');
+      return runStandard(c, effectiveGroup, settings);
+    }
+    if (legacySignal && gid === COMBINED) {
+      const group = CONV_GROUP_BY_ID.has(legacyGroup) ? legacyGroup : c.str('legacyGroupDefault');
+      const settings = legacyCombinedSettings(c, group);
+      if (!settings) return c.fail('The old unit settings can’t be read.');
+      return runCombined(c, settings);
+    }
+    if (gid === COMBINED) return runCombined(c);
+    return runStandard(c, gid);
   },
   doc: {
     summary: 'Converts a quantity into another unit of the same kind: kilometres into miles, °C into °F, pounds into kilograms, litres into gallons.',
-    runtime: 'Choose the kind of quantity (Length, Mass, Temperature, Speed …), the Amount, the unit it’s written in (From, with an optional SI prefix) and the unit to convert into (To, with a prefix or “auto”). You only see units of the chosen kind, so a length can never be turned into a mass. The result comes out as text (<amount><unit>), as an amount, as the unit, and as an SI value. The Quantity pin takes text like 5280ft or 26.2mi (the unit written there replaces the From unit) or a plain number (an amount in the From unit), and replaces Amount while it’s connected. Every setting is also a pin on the left, so signals can switch units while the program runs. It knows every unit in the Quantities section plus common everyday ones: inches, feet, yards, miles, pounds, ounces, °F, gallons, mph, psi, acres, bytes and more.',
+    runtime: 'Choose the kind of quantity (Length, Mass, Temperature, Combined units …), the Amount, the unit it’s written in (From, with an optional SI prefix) and the unit to convert into (To, with a prefix or “auto”). You only see units of the chosen kind, so a length can never be turned into a mass. The result comes out as text (<amount><unit>), as an amount, as the unit, and as an SI value. The Quantity pin takes text like 5280ft or 26.2mi (the unit written there replaces the From unit) or a plain number (an amount in the From unit), and replaces Amount while it’s connected. Choose Combined units for anything made of several units, like km/h, m/s² or N·m: the From and the To unit then have as many units as you need, each with a prefix, a unit and a power, and the Quantity pin takes text like 120km/h. Every setting is also a pin on the left, so signals can switch units while the program runs. It knows every unit in the Quantities section plus common everyday ones: inches, feet, yards, miles, pounds, ounces, °F, gallons, mph, psi, acres, bytes and more.',
     errors: [
       'A Quantity input in a unit of another kind (5kg sent to a length converter) gives an error that names both kinds.',
       'Text that isn’t <amount><unit> (like “ft5”) gives an error.',

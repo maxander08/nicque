@@ -26,7 +26,6 @@ export { branchCount, condCount, defaultVarName, varCount };
 
 const lg = { category: 'Control Flow' as const, family: 'logic' as const };
 
-const sideOf = (i: number): 'bottom' | 'right' => (i === 0 ? 'bottom' : 'right');
 const text = (p: Params, key: string, def: string) => { const v = p[key]; return typeof v === 'string' ? v : def; };
 /** "2_1_3" as it reads in a label: 2.1.3 */
 export const pathLabel = (path: string) => path.replace(/_/g, '.');
@@ -64,10 +63,10 @@ function variableParams(p: Params): ParamDef[] {
 
 function variablePorts(p: Params): { inputs: PortDef[]; outputs: PortDef[] } {
   const inputs: PortDef[] = [], outputs: PortDef[] = [];
-  varItems(p).forEach((it, i) => {
+  varItems(p).forEach((it) => {
     const name = varName(p, it.path);
     inputs.push(inp(`set${it.path}`, tr('Set {name}', { name }), 'any', tr('Every value that arrives is stored in this variable (turned into its type first). The variable keeps it until something else is set.'), 'top', true));
-    outputs.push(out(`v${it.path}`, name, 'any', tr('The value of this variable. It’s sent when the program starts and every time the variable changes.'), sideOf(i)));
+    outputs.push(out(`v${it.path}`, name, 'any', tr('The value of this variable. It’s sent when the program starts and every time the variable changes.'), 'right'));
   });
   return { inputs, outputs };
 }
@@ -237,10 +236,10 @@ function ifParams(p: Params): ParamDef[] {
 function ifPorts(p: Params): { inputs: PortDef[]; outputs: PortDef[] } {
   const inputs: PortDef[] = [], outputs: PortDef[] = [];
   const items = branchItems(p);
-  items.forEach((it, i) => {
+  items.forEach((it) => {
     const name = branchName(p, it.path);
     inputs.push(...operandPins('b', it.path, name));
-    outputs.push(out(`o${it.path}`, name, 'any', tr('Gets the value while this branch’s test holds (and no earlier branch took it, unless every branch may). It’s empty otherwise.'), sideOf(i)));
+    outputs.push(out(`o${it.path}`, name, 'any', tr('Gets the value while this branch’s test holds (and no earlier branch took it, unless every branch may). It’s empty otherwise.'), 'right'));
   });
   // A branch with branches inside it has an Else of its own: it gets the value while the branch holds but none of the ones inside it does.
   for (const it of items) {

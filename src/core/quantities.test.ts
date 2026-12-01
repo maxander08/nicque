@@ -4,6 +4,7 @@ import { addNode, connect, emptyGraph, flatten } from './graph';
 import { CATEGORIES, MODULES, PIN_SPACING, defaultParams, getDef, nodeSize, paramDefsOf, portPosition, resolveParams } from './registry';
 import { GROUPS, PREFIXES, QUANTITIES, UNITS, UNIT_BY_SYM, autoPrefix, fmtQuantity, fromBase, parseQuantity, readUnit, toBase } from './quantities';
 import type { Graph, Params } from './types';
+import { LEGACY_GROUPS } from './modules/combinedkit';
 
 const SPEC_UNITS = 'm kg s A K mol cd rad sr Hz N Pa J W C V F Ω S Wb T H °C lm lx Bq Gy Sv kat min h d a t L eV u Da au pc Å bar atm cal dyn erg G Mx Oe St P Gal Ci R rem Torr mmHg kn mph rpm'.split(' ');
 const SPEC_PREFIXES = 'q r y z a f p n μ m c d da h k M G T P E Z Y R Q'.split(' ');
@@ -11,7 +12,8 @@ const SPEC_PREFIXES = 'q r y z a f p n μ m c d da h k M G T P E Z Y R Q'.split(
 /** Equal to 11 significant digits. */
 const near = (a: number, b: number) => Math.abs(a - b) <= 1e-11 * Math.max(Math.abs(a), Math.abs(b));
 
-const qmods = MODULES.filter((m) => m.category === 'Quantities');
+/** One module per kind of quantity. The Combined Quantity module is made of units and has its own tests (combined.test.ts). */
+const qmods = MODULES.filter((m) => m.category === 'Quantities' && m.type !== 'qty-combined');
 
 function run(nodes: [string, string, Params?][], wires: [string, string, string, string][] = [], ms = 300) {
   let g: Graph = emptyGraph();
@@ -37,14 +39,15 @@ describe('quantities: the table', () => {
     for (const s of SPEC_UNITS) {
       if (s === 'kg') { expect(UNIT_BY_SYM.has('g')).toBe(true); continue; }
       expect(UNIT_BY_SYM.has(s), s).toBe(true);
-      expect(qmods.some((m) => paramDefsOf(m, {}).some((p) => p.key === 'unit' && p.kind === 'select' && p.options.some((o) => o.value === s))), `no module offers ${s}`).toBe(true);
+      expect(MODULES.filter((m) => m.category === 'Quantities').some((m) => paramDefsOf(m, {}).some((p) => /^unit\d*$/.test(p.key) && p.kind === 'select' && p.options.some((o) => o.value === s))), `no module offers ${s}`).toBe(true);
     }
   });
 
   it('every unit belongs to a known group and every group has a module', () => {
     const ids = new Set(GROUPS.map((g) => g.id));
     for (const u of UNITS) expect(ids.has(u.group), u.sym).toBe(true);
-    for (const g of GROUPS) expect(QUANTITIES.some((q) => q.group === g.id), g.id).toBe(true);
+    // Speed, acceleration, viscosity, field strength and exposure are made of other units: they are combined units, not modules.
+    for (const g of GROUPS) expect(QUANTITIES.some((q) => q.group === g.id) || LEGACY_GROUPS.has(g.id), g.id).toBe(true);
     for (const q of QUANTITIES) for (const s of q.units) expect(UNIT_BY_SYM.get(s)!.group, `${q.id}/${s}`).toBe(q.group);
   });
 });

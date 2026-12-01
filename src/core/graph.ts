@@ -4,6 +4,7 @@ import { GRID } from './types';
 import { SETTING_PREFIX, compoundModuleDef, defaultParams, getDef, isSettingPort, nodeSize, portList, resolveParams } from './registry';
 import { compatibility } from './util';
 import { syncDeclared } from './globals';
+import { LEGACY_GROUPS, upgradeLegacyNode } from './modules/combinedkit';
 import type { ModuleDef } from './types';
 
 export const emptyGraph = (): Graph => ({ nodes: {}, edges: {} });
@@ -287,17 +288,54 @@ export function flatten(g: Graph, compounds: Record<string, CompoundDef> = {}): 
 export function sanitizeGraph(raw: Graph, compounds: Record<string, CompoundDef>): { graph: Graph; problems: string[] } {
   const problems: string[] = [];
   const g: Graph = { nodes: {}, edges: {} };
+  const legacyQuantityTypes = new Set(['qty-speed', 'qty-acceleration', 'qty-kinematic', 'qty-dynamic', 'qty-field', 'qty-exposure']);
+  const legacyConverterPins = new Set([SETTING_PREFIX + 'group', SETTING_PREFIX + 'from', SETTING_PREFIX + 'fromPrefix', SETTING_PREFIX + 'to', SETTING_PREFIX + 'toPrefix']);
+  const legacyConverters = new Set<string>();
+  for (const e of Object.values(raw.edges ?? {})) {
+    if (e && raw.nodes?.[e.to]?.type === 'actor-unitconv' && legacyConverterPins.has(e.toPort)) legacyConverters.add(e.to);
+  }
   syncDeclared({ nodes: raw.nodes ?? {} });
-  for (const n of Object.values(raw.nodes ?? {})) {
-    if (!n || typeof n.id !== 'string' || !/^[\w.-]{1,60}$/.test(n.id)) { problems.push('Skipped a module with an invalid id.'); continue; }
-    const def = getDef(n.type, compounds, n.params ?? {});
+  for (const old of Object.values(raw.nodes ?? {})) {
+    if (!old || typeof old.id !== 'string' || !/^[\w.-]{1,60}$/.test(old.id)) { problems.push('Skipped a module with an invalid id.'); continue; }
+    // Programs saved before the Combined Quantity module keep their Speed, Acceleration, Viscosity … modules, now as combined units.
+    let n = upgradeLegacyNode(old);
+    let params = n.params ?? {};
+    const oldParams = old.params ?? {};
+    const oldGroup = String(oldParams.group ?? 'length');
+    if (old.type === 'actor-unitconv' && (LEGACY_GROUPS.has(oldGroup) || legacyConverters.has(old.id))) {
+      params = {
+        ...params,
+        legacyCompat: true,
+        legacyGroupDefault: String(oldParams.legacyGroupDefault ?? oldGroup),
+        legacyFromDefault: String(oldParams.legacyFromDefault ?? oldParams.from ?? ''),
+        legacyFromPrefixDefault: String(oldParams.legacyFromPrefixDefault ?? oldParams.fromPrefix ?? 'none'),
+        legacyToDefault: String(oldParams.legacyToDefault ?? oldParams.to ?? ''),
+        legacyToPrefixDefault: String(oldParams.legacyToPrefixDefault ?? oldParams.toPrefix ?? 'none'),
+      };
+      n = { ...n, params };
+    }
+    const def = getDef(n.type, compounds, params);
     if (!def) { problems.push(`Skipped unknown module “${String(n.type).slice(0, 40)}”.`); continue; }
     const x = Number.isFinite(n.x) ? n.x : 0, y = Number.isFinite(n.y) ? n.y : 0;
-    g.nodes[n.id] = { id: n.id, type: n.type, x: Math.max(-1e6, Math.min(1e6, x)), y: Math.max(-1e6, Math.min(1e6, y)), params: resolveParams(def, n.params ?? {}), ...(n.disabled ? { disabled: true } : {}) };
+    g.nodes[n.id] = { id: n.id, type: n.type, x: Math.max(-1e6, Math.min(1e6, x)), y: Math.max(-1e6, Math.min(1e6, y)), params: resolveParams(def, params), ...(n.disabled ? { disabled: true } : {}) };
   }
   const driven = new Set<string>();
   for (let e of Object.values(raw.edges ?? {})) {
     if (!e || typeof e.id !== 'string') continue;
+    const oldTarget = raw.nodes?.[e.to];
+    if (oldTarget && legacyQuantityTypes.has(oldTarget.type)) {
+      const aliases: Record<string, string> = { [SETTING_PREFIX + 'prefix']: SETTING_PREFIX + 'pre1', [SETTING_PREFIX + 'unit']: SETTING_PREFIX + 'unit1' };
+      if (aliases[e.toPort]) e = { ...e, toPort: aliases[e.toPort] };
+    } else if (oldTarget?.type === 'actor-unitconv' && legacyConverters.has(e.to)) {
+      const aliases: Record<string, string> = {
+        [SETTING_PREFIX + 'group']: SETTING_PREFIX + 'legacyGroup',
+        [SETTING_PREFIX + 'from']: SETTING_PREFIX + 'legacyFrom',
+        [SETTING_PREFIX + 'fromPrefix']: SETTING_PREFIX + 'legacyFromPrefix',
+        [SETTING_PREFIX + 'to']: SETTING_PREFIX + 'legacyTo',
+        [SETTING_PREFIX + 'toPrefix']: SETTING_PREFIX + 'legacyToPrefix',
+      };
+      if (aliases[e.toPort]) e = { ...e, toPort: aliases[e.toPort] };
+    }
     // Programs saved before the Color module's H, S and V pins became its setting pins keep their wires.
     if (g.nodes[e.to]?.type === 'color' && (e.toPort === 'h' || e.toPort === 's' || e.toPort === 'v')) e = { ...e, toPort: SETTING_PREFIX + e.toPort };
     const key = `${e.to}:${e.toPort}`;

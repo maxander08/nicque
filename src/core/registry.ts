@@ -72,7 +72,7 @@ const pinType = (p: ParamDef): PortType => p.pinType ?? (p.kind === 'number' && 
 const joinText = (...parts: string[]) => parts.filter(Boolean).join(getLang() === 'en' ? ' ' : '');
 
 function settingPin(p: ParamDef): PortDef | null {
-  if (p.kind === 'action' || p.hidden || p.pin === false) return null;
+  if (p.kind === 'action' || (p.hidden && !p.compatibility) || p.pin === false) return null;
   const hint =
     p.kind === 'number' && p.time ? tr('A time: text like 2h 40min or 1:30:00, or a number of {unit}. Anything from {min} to {max} is used as is, and anything outside that range is moved to the nearest limit.', { unit: p.time === 'ms' ? tr('milliseconds') : tr('seconds'), min: formatBase(p.min, p.time), max: formatBase(p.max, p.time) })
     : p.kind === 'number' && !Number.isFinite(p.min) && !Number.isFinite(p.max) ? tr('Any number, with as many digits as you like{unit}.', { unit: p.unit ? ' ' + p.unit : '' })
@@ -98,16 +98,11 @@ function placeSettingPins(def: ModuleDef, params: ParamDef[]): ModuleDef {
   const cout: Record<Side, number> = { top: 0, bottom: 0, left: 0, right: 0 };
   def.inputs.forEach((q) => cin[portSide(q, 'in')]++);
   def.outputs.forEach((q) => cout[portSide(q, 'out')]++);
-  const len = (s: Side) => (s === 'top' || s === 'bottom' ? base.w : base.h);
-  const cost = (s: Side) => Math.max(0, edgeNeed(cin[s] + 1) - len(s));
-  // Settings go on the left (the "auxiliary input" edge) and spill onto the top edge. Chips are one row tall, so they
-  // use the top edge first. A side is only grown when neither side can take the pin within the tolerance.
-  const order: Side[] = chip ? ['top', 'left'] : ['left', 'top'];
-  const tol = chip ? 0 : GRID;
+  // Settings all go on one edge, in the order of the settings, so the next pin is always where the last one left off: the left
+  // (the "auxiliary input" edge), or the top for chips, which are one row tall. The edge grows to hold them.
+  const edge: Side = chip ? 'top' : 'left';
   const placed = pins.map((pin, i) => {
-    const forced = withPin[i].pinSide;
-    let side = forced ?? order.find((s) => cost(s) <= tol);
-    if (!side) side = order.reduce((a, b) => (cost(b) < cost(a) ? b : a));
+    const side = withPin[i].pinSide ?? edge;
     cin[side]++;
     return { ...pin, side };
   });
@@ -124,7 +119,7 @@ const settingCache = new WeakMap<ModuleDef, Map<string, ModuleDef>>();
 function withSettingPins(def: ModuleDef, params: ParamDef[]): ModuleDef {
   // Modules whose choices depend on other settings (the Actors) list the choices in the key, so each variant keeps its own pin hints.
   // A setting that is hidden has no pin, so the same list with other settings hidden is another variant (the Color module's models).
-  const sig = params.map((p) => (def.dynamicParams && p.kind === 'select' ? `${p.key}:${p.options.map((o) => o.value).join(',')}` : p.hidden ? `${p.key}!` : p.key)).join('|');
+  const sig = params.map((p) => (def.dynamicParams && p.kind === 'select' ? `${p.key}:${p.options.map((o) => o.value).join(',')}` : p.hidden ? `${p.key}!${p.compatibility ? 'pin' : ''}` : p.key)).join('|');
   let m = settingCache.get(def);
   if (!m) settingCache.set(def, (m = new Map()));
   let d = m.get(sig);
@@ -298,9 +293,7 @@ export function nodeTitle(def: ModuleDef, params: Params): string {
 /** Shorter wording for module names that do not fit on the node's title row. Display only: the module's name is unchanged. */
 const FACE_NAMES: Record<string, string> = {
   'actor-numfmt': 'Formatter',
-  'qty-kinematic': 'Kin. viscosity',
-  'qty-dynamic': 'Dyn. viscosity',
-  'qty-field': 'Magnetic field',
+  'qty-combined': 'Combined',
   'qty-catalytic': 'Cat. activity',
   'qty-density': 'Flux density',
   'qty-rotation': 'Rotation speed',

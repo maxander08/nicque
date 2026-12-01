@@ -26,6 +26,8 @@ interface ParamBase {
   label: string;
   doc: string;
   hidden?: boolean;
+  /** A hidden compatibility setting that still needs its old setting pin while a saved project is being migrated. */
+  compatibility?: boolean;
   /** Leave the “Range … to …” line out of the inspector (a count that has no upper limit). */
   hideRange?: boolean;
   /** Set to false for parameters that must not get a setting pin (e.g. ones that change the pin set itself). */

@@ -8,6 +8,7 @@ import { useStore } from '../state/store';
 import { tr } from '../i18n';
 import { Icon } from './icons';
 import { saveBlob } from './saveBlob';
+import { swapSettings } from '../core/modules/combinedkit';
 
 const toast = (m: string, k: 'ok' | 'info' | 'error' = 'ok') => useStore.getState().toast(m, k);
 
@@ -50,7 +51,7 @@ export function UnitConverterPanel({ node }: { node: NodeInst }) {
   const rt = engine.nodes.get(node.id);
   const view = (rt?.viewData ?? {}) as Record<string, unknown>;
   const p = node.params;
-  const swap = () => useStore.getState().setNodeParams(node.id, { from: p.to, to: p.from, fromPrefix: p.toPrefix === 'auto' ? 'none' : p.toPrefix, toPrefix: p.fromPrefix });
+  const swap = () => useStore.getState().setNodeParams(node.id, p.group === 'combined' ? swapSettings(p) : { from: p.to, to: p.from, fromPrefix: p.toPrefix === 'auto' ? 'none' : p.toPrefix, toPrefix: p.fromPrefix });
   return (
     <div className="field">
       {view.text !== undefined

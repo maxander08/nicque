@@ -21,5 +21,6 @@ import { limitless } from './hans/limitless';
 import { strmods } from './hans/strmods';
 import { thirdparty } from './hans/thirdparty';
 import { spec } from './hans/spec';
+import { combined } from './hans/combined';
 
-export const zhHans: Record<string, string> = { ...spec, ...thirdparty, ...strmods, ...limitless, ...engines, ...logic, ...color, ...geo, ...newModules, ...actors, ...time, ...pinnames, ...numfmt, ...exact, ...files, ...nodes, ...content, ...docs, ...extra, ...ui, ...faces, ...docsUi };
+export const zhHans: Record<string, string> = { ...spec, ...combined, ...thirdparty, ...strmods, ...limitless, ...engines, ...logic, ...color, ...geo, ...newModules, ...actors, ...time, ...pinnames, ...numfmt, ...exact, ...files, ...nodes, ...content, ...docs, ...extra, ...ui, ...faces, ...docsUi };
