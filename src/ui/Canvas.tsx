@@ -1,11 +1,12 @@
 import { dropOnWorkspace } from '../runtime/files';
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { checkConnection, connect, disconnect, graphBounds, snap } from '../core/graph';
-import { compoundModuleDef, getDef, nodeSize, portList, portPosition, portSide } from '../core/registry';
+import { compoundModuleDef, getDef, nodeDims, portList, portPosition, portSide } from '../core/registry';
 import type { CompoundDef, Edge, Graph, ModuleDef, NodeInst, Side } from '../core/types';
 import { blockedEdges, engine, subscribeEdges, useDiagVersion } from '../runtime/session';
 import { bridge, useStore } from '../state/store';
 import { FAMILY_VAR, NodeView } from './NodeView';
+import { shapeLive, subscribeShape } from './shapeAnim';
 import { easeInOutCubic, easeOutCubic, motion, tween } from './motion';
 import { emitView, mainView } from './viewBus';
 import { describe } from '../core/util';
@@ -98,7 +99,7 @@ function CanvasImpl({ graph, compounds, prefix = '', ro = false, main = false }:
     const m = new Map<string, Layout>();
     for (const n of Object.values(graph.nodes)) {
       const def = defFor(n, compounds);
-      if (def) { const s = nodeSize(def); m.set(n.id, { def, w: s.w, h: s.h }); }
+      if (def) { const s = nodeDims(n, def); m.set(n.id, { def, w: s.w, h: s.h }); }
     }
     return m;
     // `lang` is a real dependency: the definitions (titles, port labels, setting labels) are language-specific, so the
@@ -128,7 +129,7 @@ function CanvasImpl({ graph, compounds, prefix = '', ro = false, main = false }:
   };
   const portAt = (id: string, port: string, dir: 'in' | 'out') => {
     const n = pos(id), l = live.current.layout.get(id);
-    return n && l ? portPosition(n, l.def, port, dir) : null;
+    return n && l ? portPosition(n, l.def, port, dir, shapeLive(prefix + id)) : null;
   };
 
   // ---- wires
@@ -155,6 +156,8 @@ function CanvasImpl({ graph, compounds, prefix = '', ro = false, main = false }:
     if (!raf.current) raf.current = requestAnimationFrame(() => { raf.current = 0; redraw(); });
   };
   useLayoutEffect(() => { redraw(); }, [graph, layout, selection, selEdge, redraw, visible]);
+  // a module growing into (or out of) its square shape: the wires follow its edge while it moves
+  useEffect(() => subscribeShape(scheduleRedraw), []); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { const t = setTimeout(redraw, 0); return () => clearTimeout(t); }, [redraw, projectId]);
 
   // active signal flashes follow real deliveries from the engine

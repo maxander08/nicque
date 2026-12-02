@@ -109,7 +109,7 @@ function specOf(c: { str(k: string): string; num(k: string): number; bool(k: str
 }
 
 const calculus: ModuleDef = {
-  type: 'engine-calculus', name: 'Calculus', caption: 'Calculus Engine', category: 'Engines', family: 'engine', glyph: 'f′', size: 'square', source: true,
+  type: 'engine-calculus', name: 'Calculus', caption: 'Calculus Engine', category: 'Engines', family: 'engine', glyph: 'f′', size: 'square', squarable: true, source: true,
   keywords: 'calculus derivative differentiate slope tangent integral antiderivative area limit series sum taylor maclaurin fourier convergence curve analysis extrema maxima minima inflection asymptote roots equation expression parameter math engine',
   inputs: [inp('eq', 'Equation', 'data', 'An Equation: the Equation output of an Equation node, or of another Calculus Engine. While it’s connected, its expressions and its x and y range replace the ones set here.', 'top', true)],
   outputs: [

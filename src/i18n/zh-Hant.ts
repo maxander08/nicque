@@ -3108,6 +3108,8 @@ export const zhHant: Record<string, string> = {
  "Warning": "警告",
  "Touch pad. Press or drag to send coordinates.": "觸控板。按下或拖動以傳送座標。",
  "Open graph full size": "以完整尺寸開啟圖表",
+ "Make the module square": "將模組變為方形",
+ "Return to the default shape": "恢復預設形狀",
  "Note": "備註",
  "Graph of {title}": "{title} 的圖表",
  "Lap {n} · {t}": "第 {n} 圈 · {t}",

@@ -261,6 +261,15 @@ export function resolveParams(def: ModuleDef, rawParams: Params): Params {
 
 export const nodeSize = (def: ModuleDef) => def.dim ?? SIZES[def.size];
 
+/** The shape a squarable module takes when its node is switched to the square shape: the longer side sets both sides. */
+export const squareSize = (def: ModuleDef) => { const s = nodeSize(def); const side = Math.max(s.w, s.h); return { w: side, h: side }; };
+
+/** True when this node is drawn in its square shape. */
+export const isSquare = (node: { sq?: boolean } | undefined, def: ModuleDef | undefined) => !!(node?.sq && def?.squarable);
+
+/** The size a node is really drawn at: its module's size, or the square shape when the node has been switched to it. */
+export const nodeDims = (node: { sq?: boolean } | undefined, def: ModuleDef) => (isSquare(node, def) ? squareSize(def) : nodeSize(def));
+
 export function portList(def: ModuleDef, dir: 'in' | 'out'): PortDef[] {
   return dir === 'in' ? def.inputs : def.outputs;
 }
@@ -269,14 +278,14 @@ export function portSide(p: PortDef, dir: 'in' | 'out'): Side {
 }
 
 /** Absolute world position of a port's centre. Analytic, so wires never depend on DOM measurement. */
-export function portPosition(node: NodeInst, def: ModuleDef, portId: string, dir: 'in' | 'out'): { x: number; y: number; side: Side } | null {
+export function portPosition(node: NodeInst, def: ModuleDef, portId: string, dir: 'in' | 'out', dims?: { w: number; h: number }): { x: number; y: number; side: Side } | null {
   const list = portList(def, dir);
   const port = list.find((p) => p.id === portId);
   if (!port) return null;
   const side = portSide(port, dir);
   const group = list.filter((p) => portSide(p, dir) === side);
   const i = group.indexOf(port);
-  const { w, h } = nodeSize(def);
+  const { w, h } = dims ?? nodeDims(node, def);
   const f = (i + 1) / (group.length + 1);
   switch (side) {
     case 'top': return { x: node.x + w * f, y: node.y, side };

@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import type { CompoundDef, Graph, Project } from '../core/types';
 import { addNode, connect, createCompound, disconnect, duplicateNodes, moveNodes, patchEdge, pruneSettingEdges, removeNodes, setParams, snap } from '../core/graph';
 import { TEMPLATES } from '../core/library';
+import { getDef } from '../core/registry';
 import { cleanName, newProject } from '../core/project';
 import { autosave, settingsStore, storageAvailable, userLibrary } from './storage';
 import { detectLang, langInfo, normalizeLang, setActiveLang, tr, type Lang } from '../i18n';
@@ -40,6 +41,8 @@ interface State {
   removeSelection(): void;
   duplicateSelection(): void;
   toggleDisabled(ids: string[]): void;
+  /** Switch a squarable module between its default shape and the square shape. */
+  toggleSquare(id: string): void;
   groupSelection(name: string): void;
   updateCompound(id: string, fn: (c: CompoundDef) => CompoundDef): void;
   saveCompoundToLibrary(id: string): void;
@@ -183,6 +186,17 @@ export const useStore = create<State>((set, get) => ({
       const anyEnabled = ids.some((i) => nodes[i] && !nodes[i].disabled);
       for (const i of ids) if (nodes[i]) nodes[i] = { ...nodes[i], disabled: anyEnabled ? true : undefined };
       return { ...s, graph: { ...s.graph, nodes } };
+    });
+  },
+
+  toggleSquare(id) {
+    get().edit((s) => {
+      const n = s.graph.nodes[id];
+      if (!n) return null;
+      const def = getDef(n.type, s.compounds, n.params);
+      if (!def?.squarable) return null;
+      const { sq, ...rest } = n;
+      return { ...s, graph: { ...s.graph, nodes: { ...s.graph.nodes, [id]: sq ? rest : { ...rest, sq: true } } } };
     });
   },
 

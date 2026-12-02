@@ -1,7 +1,7 @@
 // Immutable graph operations, connection validation, compound creation and flattening.
 import type { CompoundDef, CompoundPort, Diagnostic, Edge, FlatEdge, FlatGraph, Graph, NodeInst, Params } from './types';
 import { GRID } from './types';
-import { SETTING_PREFIX, compoundModuleDef, defaultParams, getDef, isSettingPort, nodeSize, portList, resolveParams } from './registry';
+import { SETTING_PREFIX, compoundModuleDef, defaultParams, getDef, isSettingPort, nodeDims, portList, resolveParams } from './registry';
 import { compatibility } from './util';
 import { syncDeclared } from './globals';
 import { LEGACY_GROUPS, upgradeLegacyNode } from './modules/combinedkit';
@@ -148,7 +148,7 @@ export function graphBounds(g: Graph, compounds?: Compounds) {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (const n of Object.values(g.nodes)) {
     const d = getDef(n.type, compounds, n.params);
-    const s = d ? nodeSize(d) : { w: 144, h: 84 };
+    const s = d ? nodeDims(n, d) : { w: 144, h: 84 };
     x0 = Math.min(x0, n.x); y0 = Math.min(y0, n.y); x1 = Math.max(x1, n.x + s.w); y1 = Math.max(y1, n.y + s.h);
   }
   return Number.isFinite(x0) ? { x: x0, y: y0, w: x1 - x0, h: y1 - y0 } : null;
@@ -317,7 +317,7 @@ export function sanitizeGraph(raw: Graph, compounds: Record<string, CompoundDef>
     const def = getDef(n.type, compounds, params);
     if (!def) { problems.push(`Skipped unknown module “${String(n.type).slice(0, 40)}”.`); continue; }
     const x = Number.isFinite(n.x) ? n.x : 0, y = Number.isFinite(n.y) ? n.y : 0;
-    g.nodes[n.id] = { id: n.id, type: n.type, x: Math.max(-1e6, Math.min(1e6, x)), y: Math.max(-1e6, Math.min(1e6, y)), params: resolveParams(def, params), ...(n.disabled ? { disabled: true } : {}) };
+    g.nodes[n.id] = { id: n.id, type: n.type, x: Math.max(-1e6, Math.min(1e6, x)), y: Math.max(-1e6, Math.min(1e6, y)), params: resolveParams(def, params), ...(n.disabled ? { disabled: true } : {}), ...(n.sq && def.squarable ? { sq: true } : {}) };
   }
   const driven = new Set<string>();
   for (let e of Object.values(raw.edges ?? {})) {

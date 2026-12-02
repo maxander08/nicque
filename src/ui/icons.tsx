@@ -31,6 +31,9 @@ const P: Record<string, string> = {
   menu: 'M4 7h16M4 12h16M4 17h16',
   link: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3A4 4 0 0 0 11 18.7l1-1',
   power: 'M12 3v8M7 6.5a7 7 0 1 0 10 0',
+  // The shape a module will take when the button is pressed: the square shape, or the default long one.
+  shapeSquare: 'M8 5h8a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3V8a3 3 0 0 1 3-3z',
+  shapeTall: 'M9.5 4h5A2.5 2.5 0 0 1 17 6.5v11a2.5 2.5 0 0 1-2.5 2.5h-5A2.5 2.5 0 0 1 7 17.5v-11A2.5 2.5 0 0 1 9.5 4z',
 };
 
 export function Icon({ name, size = 16 }: { name: string; size?: number }) {

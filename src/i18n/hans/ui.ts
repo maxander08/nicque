@@ -119,6 +119,8 @@ export const ui: Record<string, string> = {
   'Touch pad. Press or drag to send coordinates.': '触控板。按下或拖动以发送坐标。',
   'Switch': '开关',
   'Open graph full size': '以完整尺寸打开图表',
+  'Make the module square': '将模块变为方形',
+  'Return to the default shape': '恢复默认形状',
   'Note': '备注',
   'Graph of {title}': '{title} 的图表',
   'Lap {n} · {t}': '第 {n} 圈 · {t}',

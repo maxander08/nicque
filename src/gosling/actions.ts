@@ -2,7 +2,7 @@
 // undoable edit made with the same graph functions as the editor itself.
 import { bridge, useStore } from '../state/store';
 import { addNode, checkConnection, connect, removeNodes } from '../core/graph';
-import { getDef, nodeSize, portList } from '../core/registry';
+import { getDef, nodeDims, nodeSize, portList } from '../core/registry';
 import type { Graph, Params } from '../core/types';
 import { MODULES } from '../core/registry';
 import { pause, play, stepOnce, stop } from '../runtime/session';
@@ -16,7 +16,7 @@ const PAD = 36;
 function rects(g: Graph, compounds: Record<string, any>) {
   return Object.values(g.nodes).map((n) => {
     const d = getDef(n.type, compounds, n.params);
-    const s = d ? nodeSize(d) : { w: 144, h: 84 };
+    const s = d ? nodeDims(n, d) : { w: 144, h: 84 };
     return { x: n.x, y: n.y, w: s.w, h: s.h };
   });
 }

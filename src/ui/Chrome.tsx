@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
-import { getDef, nodeSize } from '../core/registry';
+import { getDef, nodeDims } from '../core/registry';
 import { engine, getDiagnostics, pause, play, stepOnce, stop, useDiagVersion } from '../runtime/session';
 import { bridge, useStore } from '../state/store';
 import { duplicateProgram, exportJSON, newProgram, resetWorkspace, saveToBrowser } from '../state/actions';
@@ -188,17 +188,34 @@ export function StatusBar() {
   );
 }
 
+/** Size of the overview map for a stage of this size. */
+export function minimapBox(stageW: number, stageH: number): { W: number; H: number } {
+  const W = Math.round(Math.max(96, Math.min(168, stageW * 0.32, stageH * 0.26 * (168 / 108))));
+  return { W, H: Math.round(W * (108 / 168)) };
+}
+
 export function Minimap({ graph, compounds }: { graph: Graph; compounds: Record<string, CompoundDef> }) {
   const cv = useRef<HTMLCanvasElement>(null);
   const raf = useRef(0);
-  const W = 168, H = 108;
+  // 168 × 108 on a desktop. On a narrow stage (a phone, a split-screen window) it shrinks with it: about a third of the width,
+  // never above a quarter of the height, so it stays readable without covering the modules.
+  const [{ W, H }, setBox] = useState(() => minimapBox(typeof window === 'undefined' ? 1200 : window.innerWidth, typeof window === 'undefined' ? 800 : window.innerHeight));
+  useEffect(() => {
+    const stage = cv.current?.parentElement;
+    const fit = () => { const r = stage?.getBoundingClientRect(); const b = r && r.width > 0 ? minimapBox(r.width, r.height) : minimapBox(window.innerWidth, window.innerHeight); setBox((o) => (o.W === b.W && o.H === b.H ? o : b)); };
+    fit();
+    if (!stage || typeof ResizeObserver === 'undefined') { window.addEventListener('resize', fit); return () => window.removeEventListener('resize', fit); }
+    const ro = new ResizeObserver(fit);
+    ro.observe(stage);
+    return () => ro.disconnect();
+  }, []);
   const draw = () => {
     raf.current = 0;
     const c = cv.current;
     if (!c) return;
     const ctx = c.getContext('2d')!;
     const dpr = window.devicePixelRatio || 1;
-    if (c.width !== W * dpr) { c.width = W * dpr; c.height = H * dpr; }
+    if (c.width !== Math.round(W * dpr) || c.height !== Math.round(H * dpr)) { c.width = Math.round(W * dpr); c.height = Math.round(H * dpr); }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, W, H);
     const rects: { x: number; y: number; w: number; h: number; c: string }[] = [];
@@ -206,7 +223,7 @@ export function Minimap({ graph, compounds }: { graph: Graph; compounds: Record<
     for (const n of Object.values(graph.nodes)) {
       const d = n.type === 'compound' ? (compounds[String(n.params.def)] ? compoundModuleDef(compounds[String(n.params.def)]) : undefined) : getDef(n.type, undefined, n.params);
       if (!d) continue;
-      const s = nodeSize(d);
+      const s = nodeDims(n, d);
       rects.push({ x: n.x, y: n.y, w: s.w, h: s.h, c: FAMILY_VAR[d.family] });
       x0 = Math.min(x0, n.x); y0 = Math.min(y0, n.y); x1 = Math.max(x1, n.x + s.w); y1 = Math.max(y1, n.y + s.h);
     }

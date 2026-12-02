@@ -124,12 +124,12 @@ function diffParams(n: NodeInst, compounds: Record<string, CompoundDef>): Record
   return o;
 }
 const packGraph = (g: Graph, comp: Record<string, CompoundDef>) => ({
-  N: Object.values(g.nodes).map((n) => [n.id, n.type, n.x, n.y, diffParams(n, comp), ...(n.disabled ? [1] : [])]),
+  N: Object.values(g.nodes).map((n) => [n.id, n.type, n.x, n.y, diffParams(n, comp), ...(n.disabled || n.sq ? [n.disabled ? 1 : 0] : []), ...(n.sq ? [1] : [])]),
   E: Object.values(g.edges).map((e) => [e.id, e.from, e.fromPort, e.to, e.toPort, ...(e.weight !== 1 || e.delay || !e.enabled ? [e.weight, e.delay, e.enabled ? 1 : 0] : [])]),
 });
 const unpackGraph = (p: any): Graph => {
   const g: Graph = { nodes: {}, edges: {} };
-  for (const a of Array.isArray(p?.N) ? p.N : []) if (Array.isArray(a)) g.nodes[a[0]] = { id: a[0], type: a[1], x: a[2], y: a[3], params: a[4] ?? {}, ...(a[5] ? { disabled: true } : {}) };
+  for (const a of Array.isArray(p?.N) ? p.N : []) if (Array.isArray(a)) g.nodes[a[0]] = { id: a[0], type: a[1], x: a[2], y: a[3], params: a[4] ?? {}, ...(a[5] ? { disabled: true } : {}), ...(a[6] ? { sq: true } : {}) };
   for (const a of Array.isArray(p?.E) ? p.E : [])
     if (Array.isArray(a)) g.edges[a[0]] = { id: a[0], from: a[1], fromPort: a[2], to: a[3], toPort: a[4], weight: a[5] ?? 1, delay: a[6] ?? 0, enabled: a[7] === undefined ? true : !!a[7] } as Edge;
   return g;

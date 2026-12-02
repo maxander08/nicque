@@ -73,6 +73,8 @@ export interface NodeInst {
   y: number;
   params: Params;
   disabled?: boolean;
+  /** Shown in the square shape (only for modules marked `squarable`). Default shape when absent. */
+  sq?: boolean;
 }
 
 export interface Edge {
@@ -246,6 +248,8 @@ export interface ModuleDef {
   family: Family;
   glyph: string;
   size: NodeSize;
+  /** The module can be toggled between its default shape and a square one (a button on the node). */
+  squarable?: boolean;
   /** Short title shown on the node. Defaults to name. */
   title?: (p: Params) => string;
   chip?: (p: Params) => string;

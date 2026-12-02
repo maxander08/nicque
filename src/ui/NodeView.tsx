@@ -1,14 +1,16 @@
-import { memo, useEffect, useRef, type ReactElement } from 'react';
+import { memo, useEffect, useLayoutEffect, useRef, type ReactElement } from 'react';
 import type { ModuleDef, NodeInst } from '../core/types';
 import { SIZES } from '../core/types';
 import { localizeDuration } from '../core/duration';
-import { SETTING_PREFIX, defaultParams, faceName, faceTitle, isThirdParty, nodeSize, portSide } from '../core/registry';
+import { SETTING_PREFIX, defaultParams, faceName, faceTitle, isSquare, isThirdParty, nodeDims, portSide } from '../core/registry';
 import { clamp, fmtNum, isImage, toText, unitFraction } from '../core/util';
 import { engine, useNodeVer } from '../runtime/session';
 import { getSensorState, subscribeSensors, sensorVersion } from '../runtime/sensors';
 import { useSyncExternalStore } from 'react';
 import { useStore } from '../state/store';
 import { Icon } from './icons';
+import { motion, tween } from './motion';
+import { setShapeLive, shapeLive } from './shapeAnim';
 import { EquationPlot } from './EquationPlot';
 import { SeriesPlot } from './SeriesPlot';
 import { BRAND_NAME, BrandLogo } from './brandlogos';
@@ -193,6 +195,9 @@ function Meter({ hist, auto }: { hist: number[]; auto: boolean }) {
   return <svg className="art meter" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><polyline points={pts} fill="none" stroke="currentColor" strokeWidth="1.4" vectorEffect="non-scaling-stroke" strokeLinejoin="round" /></svg>;
 }
 
+/** Where a size tween starts: the size it is at this very moment if one is already running, otherwise the size before the change. */
+const shapeLiveOr = (id: string, prev: { w: number; h: number }) => shapeLive(id) ?? prev;
+
 const sensorKey = (type: string, p: Record<string, unknown>) => (type === 'vision' ? p.source !== 'sim' : type === 'hearing' ? p.source !== 'sim' : false);
 
 interface Props {
@@ -218,7 +223,8 @@ function NodeViewImpl({ node, def, selected, conn, prefix, ro }: Props) {
   const pinned = (key: string) => rt?.inputs[SETTING_PREFIX + key] !== undefined;
   // “Show details” (a setting with its own setting pin): the secondary lines of a Timekeeping, Files or Actors face.
   const more = params.details === true;
-  const size = nodeSize(def);
+  const size = nodeDims(node, def);
+  const sq = isSquare(node, def); // switched to the square shape (the Calculus Engine's shape button)
   const chip = def.size === 'chip';
   const col = FAMILY_VAR[def.family];
   const fire = rt?.lastFire ?? -1;
@@ -233,6 +239,24 @@ function NodeViewImpl({ node, def, selected, conn, prefix, ro }: Props) {
     prevFire.current = fire;
   }, [fire, col]);
   void ver;
+
+  // Growing into the square shape (and back): the frame is tweened between the two sizes, and the canvas follows the same numbers
+  // so the wires stay attached to the pins while it moves. A change of pin count is not animated, only the shape button.
+  const lastShape = useRef({ sq, w: size.w, h: size.h });
+  const stopShape = useRef<() => void>(() => {});
+  useLayoutEffect(() => {
+    const prev = lastShape.current;
+    lastShape.current = { sq, w: size.w, h: size.h };
+    const node_ = el.current;
+    if (prev.sq === sq || !node_ || (prev.w === size.w && prev.h === size.h)) return;
+    stopShape.current();
+    const from = shapeLiveOr(rid, prev);
+    const to = { w: size.w, h: size.h };
+    const put = (w: number, h: number) => { node_.style.width = `${w}px`; node_.style.height = `${h}px`; setShapeLive(rid, { w, h }); };
+    put(from.w, from.h);
+    stopShape.current = tween(motion.panel, (t) => put(from.w + (to.w - from.w) * t, from.h + (to.h - from.h) * t), undefined, () => { put(to.w, to.h); setShapeLive(rid, null); });
+  }, [sq, size.w, size.h, rid]);
+  useEffect(() => () => { stopShape.current(); setShapeLive(rid, null); }, [rid]);
 
   const status = rt?.status ?? { level: 'ok', message: '' };
   const upstream = engine.propagated.get(rid);
@@ -355,6 +379,7 @@ function NodeViewImpl({ node, def, selected, conn, prefix, ro }: Props) {
         <div className="meter-wrap">
           {view.plot ? <EquationPlot plot={view.plot} /> : <svg className="art meter" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><polyline points="0,30 18,25 36,13 50,9 64,13 82,25 100,30" fill="none" stroke="currentColor" strokeWidth="1.4" vectorEffect="non-scaling-stroke" strokeLinejoin="round" opacity=".45" /></svg>}
           {!ro && <EngineSteps node={node} />}
+          {!ro && <button className={`expand shape${sq ? ' on' : ''}`} data-interactive aria-pressed={sq} aria-label={sq ? tr("Return to the default shape") : tr("Make the module square")} title={sq ? tr("Return to the default shape") : tr("Make the module square")} onClick={() => useStore.getState().toggleSquare(node.id)}><Icon key={sq ? 'tall' : 'sq'} name={sq ? 'shapeTall' : 'shapeSquare'} /></button>}
           {!ro && <button className="expand" data-interactive aria-label={tr("Open graph full size")} title={tr("Open graph full size")} onClick={() => useStore.getState().openDialog('meter', rid)}><Icon name="expand" /></button>}
         </div>
       );
@@ -449,7 +474,7 @@ function NodeViewImpl({ node, def, selected, conn, prefix, ro }: Props) {
   const chipText = (def.family === 'data' && typeof view.chip === 'string' ? view.chip : def.chip?.(params)) ?? '';
 
   const style = { transform: `translate(${node.x}px, ${node.y}px)`, width: size.w, height: size.h, ['--c' as string]: col } as React.CSSProperties;
-  const classes = ['node', `f-${def.family}`, chip ? 'chip' : '', `sz-${def.size}`, selected ? 'sel' : '', drop.over ? 'drop-over' : '', level === 'error' ? 'err' : level === 'warn' ? 'warn' : '', node.disabled || parked ? 'off' : ''].filter(Boolean).join(' ');
+  const classes = ['node', `f-${def.family}`, chip ? 'chip' : '', sq ? 'sq' : '', `sz-${def.size}`, selected ? 'sel' : '', drop.over ? 'drop-over' : '', level === 'error' ? 'err' : level === 'warn' ? 'warn' : '', node.disabled || parked ? 'off' : ''].filter(Boolean).join(' ');
 
   const portEls = (dir: 'in' | 'out') => {
     const list = dir === 'in' ? def.inputs : def.outputs;
