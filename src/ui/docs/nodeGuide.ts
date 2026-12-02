@@ -2,7 +2,7 @@
  * Hand-written usage guidance for every module. Ports, settings, ranges and defaults are NOT repeated here: the
  * documentation reads those live from the module registry so they can never drift from the real editor.
  */
-import { GROUP_BY_ID, PREFIXES, QUANTITIES, UNIT_BY_SYM } from '../../core/quantities';
+import { GROUP_BY_ID, NICHE_UNITS, PREFIXES, QUANTITIES, UNIT_BY_SYM } from '../../core/quantities';
 
 export interface NodeGuide {
   /** One sentence: when would I reach for this? */
@@ -527,13 +527,15 @@ for (const q of QUANTITIES) {
       'Amount, Prefix and Unit also have setting pins on the left edge, so a signal can change them while the program runs. The module is made tall enough that the pins keep their distance.',
       'Text on the Quantity input is read as <amount><unit>: 90min, 1.5e3m, 4.7µF. A plain number is an amount in the unit chosen on this module.',
       ...(q.id === 'mass' ? ['The gram takes the prefix, so the module starts as 1 kg: Prefix k and Unit g.'] : []),
-      ...(q.id === 'temperature' ? ['Celsius keeps its offset: 25 °C is 298.15 K in the SI value.'] : []),
+      ...(q.id === 'temperature' ? ['Celsius keeps its offset: 25 °C is 298.15 K in the SI value.', 'The other scales keep theirs too: **°F** Fahrenheit, **°Ra** Rankine (zero at absolute zero, degrees the size of Fahrenheit’s), **°Ré** Réaumur, **°De** Delisle (a scale that falls as it gets hotter), **°N** Newton and **°Rø** Rømer. 100 °F is 310.927… K; type 98.6°F or 491.67°Ra on the Quantity input and it converts into whatever scale this module is set to.'] : []),
+      ...(q.units.some((u) => NICHE_UNITS.some((n) => n.sym === u)) ? [`Besides the SI units, the Unit list offers historical, imperial and specialist units. They take every SI prefix as well${q.id === 'force' ? ': **kgf** (kilogram-force) is the prefix k on **gf**' : q.id === 'pressure' ? ': **mmH₂O** and **cmH₂O** are the prefixes m and c on **mH₂O**' : q.id === 'energy' ? ': **kWh** is the prefix k on **Wh**, and **kcal** the prefix k on **cal**' : ''}.`] : []),
       ...(sameGroup.length ? [`${sameGroup.join(', ')} measures the same thing and converts with this module.`] : []),
     ],
     pitfalls: [
       `The Quantity input only takes units of ${q.name.toLowerCase()}. Anything else (a mass given to a time module) gives an error that names the problem.`,
       'A few spellings fit two units: **cd** is the candela or a centiday, **au** an astronomical unit or an attodalton. The module that is reading decides, so 5cd is a candela in Luminous intensity and five centidays in Time.',
       'Prefix is case-sensitive: M is mega, m is milli; P is peta, p is pico. Write micro as μ or µ.',
+      ...(q.id === 'length' ? ['**min** is a minute in Time but a milli-inch in Length, because the module that is reading decides. Send minutes to a Time module.'] : []),
       'Amount is held to 12 significant digits; the SI value of a prefixed Celsius amount can’t be more exact than the 273.15 it’s added to.',
     ],
     up: ['constant', 'random', 'wave', 'switch'], down: ['projector', 'text', 'compare', 'math', 'meter'],

@@ -1,6 +1,6 @@
-// The unit table of the Unit Converter actor. It starts from every unit the Quantities section knows (core/quantities.ts) and adds
-// the everyday units a converter is asked for — inches, miles, pounds, °F, gallons, miles per hour, acres, bytes … — which the
-// Quantities modules deliberately leave out. The extra units live only here, so Quantities modules and their tests are untouched.
+// The Unit Converter and Combined Quantity keep their own table: core `UNITS` plus converter-specific conveniences in `EXTRA`.
+// `NICHE_UNITS` is not appended here, so adding a specialist unit to the Quantities modules does not expand either table. Some
+// everyday units (inches, pounds, °F, gallons …) occur independently in `EXTRA`; it also has converter-only units such as acres and bytes.
 import { GROUPS, PREFIXES, PREFIX_EXP, QUANTITIES, UNITS, tidy, type Group } from './quantities';
 
 export interface ConvUnit {

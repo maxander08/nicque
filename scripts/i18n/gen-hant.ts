@@ -4,7 +4,8 @@
 import fs from 'fs';
 // @ts-ignore no types
 import * as OpenCC from 'opencc-js';
-import { zhHans } from '../../src/i18n/zh-Hans';
+import { unitKeysAdded, zhHans } from '../../src/i18n/zh-Hans';
+import { unitsTw } from '../../src/i18n/hans/units';
 
 const conv = OpenCC.Converter({ from: 'cn', to: 'twp' });
 // Applied to the converted text. OpenCC reads 质量 as “quality”; in this app it is the physical mass.
@@ -32,11 +33,23 @@ const UNITS_TW: Record<string, string> = {
   'US quart': '美制夸脫', 'US pint': '美制品脫', 'US cup': '美制杯', 'cubic foot': '立方英尺', 'cubic inch': '立方英吋', 'square inch': '平方英吋', 'pound per square inch': '磅每平方英吋',
   'horsepower (mechanical)': '馬力（機械）', 'millimetre of mercury': '毫米汞柱', 'knot': '節', 'mile per hour': '英里每小時', 'revolution per minute': '每分鐘轉數',
 };
+// Taiwan wording that a character converter cannot choose reliably (including corrections already present in zh-Hant.ts).
+const PHRASES_TW: Record<string, string> = {
+  'A list holds at most {max} items here: the rest were left out.': '這裡的清單最多容納 {max} 項：其餘的已被捨去。',
+  'Holds an Amount and a combined unit with as many units as you like. Each unit has an SI prefix, a unit and a power: m with the power 1 and s with the power −2 make m/s², and a negative power divides. Any unit can be combined with any other, with any prefix, in any number. It sends out the quantity as text (<amount><units>), as the amount alone, as the first unit’s SI prefix, as the unit alone and as an SI value. When the Quantity pin carries a signal, the quantity it holds is converted into the units set here, as long as they measure the same thing. Set the first prefix to “auto” and the module picks the step of 1000 that keeps the amount between 1 and 999.': '儲存一個數值和一個組合單位，組合單位可以包含任意多個單位。每個單位都有 SI 字首、單位和冪次：冪次為 1 的 m 與冪次為 −2 的 s 組成 m/s²，負冪次表示相除。任何單位都可以與其他任何單位以任何字首、任意數量組合。它以文本（<數值><單位>）、單獨的數值、第一個單位的 SI 字首、單獨的單位和 SI 值輸出該量。“量”引腳有訊號時，其中的量會被換算成這裡設定的單位，前提是兩者度量的是同一種東西。把第一個字首設為“auto”，模組會選擇使數值落在 1 到 999 之間的千倍步長。',
+  'Only the first of {total} list items is shown.': '清單共有 {total} 項，只顯示第一項。',
+  'Shows or hides the Third-Party Nucleus section in the library. While it is off, third-party nuclei on the workspace stay in place but don’t run.': '顯示或隱藏庫中的“第三方核團”分區。關閉期間，工作區裡的第三方核團會留在原處，但不會執行。',
+  'The lists differ in length ({lens}): the first {count} items of each are used.': '清單的長度不同（{lens}）：每個清單只使用前 {count} 項。',
+  'This module sends signals later, so it takes one value at a time, not a list.': '這個模組會延後發出訊號，所以一次只接收一個值，不接收清單。',
+  'This module works on one value at a time, so a list can’t drive “{label}”.': '這個模組一次只處理一個值，所以清單不能驅動“{label}”。',
+};
 const out: Record<string, string> = {};
 for (const [k, v] of Object.entries(zhHans)) {
   let t: string = conv(v);
   if (k.startsWith('city:')) t = PLACES[v] ?? t;
   if (UNITS_TW[k]) t = UNITS_TW[k];
+  else if (unitKeysAdded.has(k) && unitsTw[k]) t = unitsTw[k]; // niche units of the Quantities modules: names and “<symbol> · <name>” choices
+  if (PHRASES_TW[k]) t = PHRASES_TW[k];
   if (/\bmass\b/i.test(k)) for (const [re, to] of FIX) t = t.replace(re, to);
   // OpenCC s2twp leaves 舍入 in its simplified form and turns 拉丁扩展 into 拉丁擴充套件 (browser extension).
   t = t.replace(/舍入/g, '捨入').replace(/拉丁擴充套件/g, '拉丁擴展');

@@ -127,7 +127,7 @@ src/
 │   ├── decimal.ts     Arbitrary-precision decimals: parsing, formatting, rounding, exact signal values
 │   ├── decmath.ts     Exact + − × ÷ mod pow √ exp ln sin cos tanh on those decimals (BigInt)
 │   ├── basedata.ts    Base Data: integer/decimal/string/character/boolean/list conversion and formatting
-│   ├── quantities.ts  Quantities: the SI prefixes, the unit table, <amount><unit> parsing and conversion
+│   ├── quantities.ts  Quantities: the SI prefixes, the unit table (plus niche, historical and regional units, e.g. °F °Ra °Ré °De °N °Rø), <amount><unit> parsing and conversion
 │   ├── core.test.ts   54 tests
 │   └── modules/       The module catalogue
 │       ├── sensors.ts   Vision, hearing, touch, motion, keys…

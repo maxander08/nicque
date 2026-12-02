@@ -22,5 +22,11 @@ import { strmods } from './hans/strmods';
 import { thirdparty } from './hans/thirdparty';
 import { spec } from './hans/spec';
 import { combined } from './hans/combined';
+import { units } from './hans/units';
 
-export const zhHans: Record<string, string> = { ...spec, ...combined, ...thirdparty, ...strmods, ...limitless, ...engines, ...logic, ...color, ...geo, ...newModules, ...actors, ...time, ...pinnames, ...numfmt, ...exact, ...files, ...nodes, ...content, ...docs, ...extra, ...ui, ...faces, ...docsUi };
+const base: Record<string, string> = { ...spec, ...combined, ...thirdparty, ...strmods, ...limitless, ...engines, ...logic, ...color, ...geo, ...newModules, ...actors, ...time, ...pinnames, ...numfmt, ...exact, ...files, ...nodes, ...content, ...docs, ...extra, ...ui, ...faces, ...docsUi };
+
+/** The names of the niche units of the Quantities modules that no other dictionary has: units the Unit Converter already names keep their wording. */
+export const unitKeysAdded: Set<string> = new Set(Object.keys(units).filter((k) => !(k in base)));
+
+export const zhHans: Record<string, string> = { ...base, ...Object.fromEntries([...unitKeysAdded].map((k) => [k, units[k]])) };
