@@ -3,6 +3,8 @@
 // so each unit any Quantities module can offer can also be converted here and used as a term of a combined unit.
 // Some everyday units (inches, pounds, °F, gallons …) occur in both `EXTRA` and `NICHE_UNITS`: the `EXTRA` entry is the one kept.
 import { GROUPS, NICHE_UNITS, PREFIXES, PREFIX_EXP, QUANTITIES, UNITS, normalizeQuantityText, tidy, type Group } from './quantities';
+import { parseDec, type Dec } from './decimal';
+import { fromBaseExact, toBaseExact, unitScale, type Scale } from './exactqty';
 
 export interface ConvUnit {
   sym: string;
@@ -106,13 +108,37 @@ export function cFromBase(base: number, prefix: string, sym: string): number {
   const u = CONV_BY_SYM.get(sym);
   return u ? (base - (u.offset ?? 0)) / (scale(prefix) * u.factor) : NaN;
 }
+const scales = new Map<string, Scale>();
+/** The exact scale of `prefix` + `sym` (see exactqty.ts), or null for a unit that does not exist. */
+export function cScaleOf(prefix: string, sym: string): Scale | null {
+  const key = `${prefix}\u0000${sym}`;
+  let s = scales.get(key);
+  if (!s) {
+    const u = CONV_BY_SYM.get(sym);
+    if (!u) return null;
+    s = unitScale(u.sym, u.factor, PREFIX_EXP[prefix] ?? 0, u.offset);
+    scales.set(key, s);
+  }
+  return s;
+}
+/** The same as cToBase, on exact decimals: no digit is lost. Null for an unknown unit. */
+export function cToBaseDec(amount: Dec, prefix: string, sym: string): Dec | null {
+  const s = cScaleOf(prefix, sym);
+  return s ? toBaseExact(amount, s) : null;
+}
+/** The same as cFromBase, on exact decimals: no digit is lost. Null for an unknown unit. */
+export function cFromBaseDec(base: Dec, prefix: string, sym: string): Dec | null {
+  const s = cScaleOf(prefix, sym);
+  return s ? fromBaseExact(base, s) : null;
+}
 /** Does this unit ignore the prefix setting? */
 export const ignoresPrefix = (sym: string) => !!CONV_BY_SYM.get(sym)?.noPrefix;
 
 // ---- reading text ------------------------------------------------------------------------------------------------------------
 
-export interface ConvParsed { amount: number; prefix: string; unit: string; group: string; base: number }
-export type ConvParse = { ok: true; amount: number; q?: ConvParsed } | { ok: false; error: string };
+/** `amount` and `base` are doubles; `dec` and `baseDec` hold every digit. */
+export interface ConvParsed { amount: number; dec: Dec; prefix: string; unit: string; group: string; base: number; baseDec: Dec }
+export type ConvParse = { ok: true; amount: number; dec: Dec; q?: ConvParsed } | { ok: false; error: string };
 
 const NUMBER = /^([+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)\s*(.*)$/;
 const normalize = (s: string) => normalizeQuantityText(s).replace(/NM/g, 'nmi');
@@ -121,10 +147,11 @@ const normalize = (s: string) => normalizeQuantityText(s).replace(/NM/g, 'nmi');
 export function parseConv(input: string, prefer: string): ConvParse {
   const m = NUMBER.exec(normalize(input).trim());
   if (!m) return { ok: false, error: `“${input.trim().slice(0, 24)}” isn’t a quantity. Write an amount followed by a unit, like 2.5km.` };
-  const amount = Number(m[1]);
-  if (!Number.isFinite(amount)) return { ok: false, error: `“${m[1]}” isn’t a finite number.` };
+  const parsed = parseDec(m[1]);
+  if (!parsed.ok) return { ok: false, error: parsed.error };
+  const dec = parsed.dec, amount = Number(m[1]);
   const rest = m[2].trim();
-  if (rest === '') return { ok: true, amount };
+  if (rest === '') return { ok: true, amount, dec };
   // A prefix on a unit that takes none (kft, kgf) is how the Quantities modules write such a unit, so it is a reading: it ranks after
   // the readings that need no such prefix, but a reading of the kind being converted (mft in a length converter) still ranks first.
   const cands: { prefix: string; unit: ConvUnit; loose: boolean }[] = [];
@@ -136,7 +163,7 @@ export function parseConv(input: string, prefer: string): ConvParse {
   if (!cands.length) return { ok: false, error: `“${rest.slice(0, 16)}” isn’t a known unit.` };
   cands.sort((a, b) => Number(b.unit.group === prefer) - Number(a.unit.group === prefer) || Number(a.loose) - Number(b.loose) || a.prefix.length - b.prefix.length);
   const { prefix, unit } = cands[0];
-  return { ok: true, amount, q: { amount, prefix, unit: unit.sym, group: unit.group, base: cToBase(amount, prefix, unit.sym) } };
+  return { ok: true, amount, dec, q: { amount, dec, prefix, unit: unit.sym, group: unit.group, base: cToBase(amount, prefix, unit.sym), baseDec: cToBaseDec(dec, prefix, unit.sym)! } };
 }
 
 export { tidy };

@@ -1,14 +1,15 @@
 import type { ModuleDef, ParamDef, Params } from '../types';
-import { toNum } from '../util';
+import { canon, packDec, toPlain, type Dec } from '../decimal';
+import * as D from '../decmath';
+import { DecError, toDec } from '../decmath';
 import {
-  GROUP_BY_ID, PREFIXES, QUANTITIES, UNIT_BY_SYM, autoPrefix, fmtAmount, fmtQuantity, fromBase, parseQuantity, tidy, toBase,
+  GROUP_BY_ID, PREFIXES, QUANTITIES, UNIT_BY_SYM, autoPrefixDec, fmtAmountDec, fmtQuantityDec, fromBaseDec, parseQuantity, toBaseDec,
   type QuantitySpec,
 } from '../quantities';
 import { formatDuration, parseDuration } from '../duration';
-import { splitDuration } from '../timekeeping';
-import { autoPrefixFor, dimension, fmtCombined, formatUnit, fromBase as combinedFromBase, parseCombined, sameKind, siSymbol, toBase as combinedToBase } from '../combined';
+import { autoPrefixForDec, dimension, fmtCombinedDec, formatUnit, fromBaseDec as combinedFromBase, parseCombined, sameKind, siSymbol, toBaseDec as combinedToBase } from '../combined';
 import { defaultTerm, readTerms, termCount, termParams, termsOf } from './combinedkit';
-import { inp, num, out, sel, timeParts } from './kit';
+import { dnum, inp, num, out, sel, timeParts } from './kit';
 
 // The Quantities section. A quantity is an amount of something written <amount><unit>, like 2.5km or 101.325kPa.
 // One module per kind of quantity (Time, Length, Pressure …). Each holds an amount, an SI prefix and a unit, and every
@@ -29,6 +30,15 @@ const symbolOf = (prefix: string) => (prefix === NONE || prefix === AUTO ? '' : 
 
 const qname = (group: string) => QUANTITIES.find((q) => q.group === group)?.name ?? group;
 
+// Amounts are exact decimals, so no digit is lost to a double or cut at 12 digits (see core/exactqty.ts).
+/** A setting (or typed amount) with every digit it has, for module faces. */
+const amountText = (v: unknown): string => { const d = toDec(v); return d ? toPlain(canon(d)) : String(v); };
+/** A calculation that fails (a size past the memory of the browser) fails this module, not the program. */
+const TOO_LARGE = 'That quantity is too large to hold.';
+const guard = (c: { fail: (m: string) => void }, f: () => void) => {
+  try { f(); } catch (e) { if (e instanceof DecError || e instanceof RangeError) return c.fail(TOO_LARGE); throw e; }
+};
+
 function make(spec: QuantitySpec): ModuleDef {
   const grp = GROUP_BY_ID.get(spec.group)!;
   const unit0 = spec.unit ?? spec.units[0];
@@ -40,7 +50,7 @@ function make(spec: QuantitySpec): ModuleDef {
     type: `qty-${spec.id}`, operands: ['in'], name: spec.name, caption: spec.name, category: 'Quantities', family: 'quantity', size: 'small',
     glyph: symbolOf(prefix0) + unit0, source: true,
     keywords: `quantity unit si prefix amount measure ${spec.words} ${spec.units.join(' ')}`,
-    chip: (p) => fmtQuantity(Number(p.amount), symbolOf(String(p.prefix)), String(p.unit)),
+    chip: (p) => `${amountText(p.amount)}${symbolOf(String(p.prefix))}${String(p.unit)}`,
     inputs: [
       inp('in', 'Quantity', 'any', `${spec.name} to take in: text like 2.5${spec.units[0]}, or a plain number (an amount in the unit chosen here). It’s converted into the Prefix and Unit set on this module and replaces Amount while connected.`, 'top', true),
     ],
@@ -52,47 +62,47 @@ function make(spec: QuantitySpec): ModuleDef {
       out('base', 'SI value', 'num', `The same ${spec.name.toLowerCase()} in ${grp.baseName} (${grp.base}), the coherent SI unit. Handy for comparing or calculating with quantities written in different units.`, 'right'),
     ],
     params: [
-      num('amount', 'Amount', 1, -1e15, 1e15, 0.1, `A number for ${spec.about}, written with the prefix and unit chosen below.`),
+      dnum('amount', 'Amount', 1, -1e15, 1e15, 0.1, `A number for ${spec.about}, written with the prefix and unit chosen below.`),
       sel('prefix', 'Prefix', prefix0, PREFIX_OPTIONS, 'The SI prefix, a power of ten that goes in front of the unit. Every unit takes all 24 prefixes. “auto” picks the step of 1000 that keeps the amount between 1 and 999.'),
       sel('unit', 'Unit', unit0, spec.units.map((s) => [s, `${s} · ${UNIT_BY_SYM.get(s)!.name}`] as [string, string]), `Which unit the amount is in: ${unitNames}.`),
     ],
     run(c) {
-      const unit = c.str('unit');
-      const choice = c.str('prefix');
-      let prefix = symbolOf(choice);
-      let base: number;
-      // The amount as given, when no conversion is needed: it then never takes a round trip through the SI value, which
-      // would lose digits on the Celsius scale (a nano-degree next to 273.15 K).
-      let exact: number | undefined;
-      if (c.has('in')) {
-        const v = c.get('in');
-        if (typeof v === 'string') {
-          const r = parseQuantity(v, spec.group);
-          if (!r.ok) return c.fail(r.error);
-          if (r.q) {
-            if (r.q.group !== spec.group) return c.fail(`${r.q.prefix}${r.q.unit} is a unit of ${qname(r.q.group).toLowerCase()}, not ${spec.name.toLowerCase()}. This module takes ${spec.units.join(', ')} (with any prefix).`);
-            base = r.q.base;
-            if (r.q.unit === unit && r.q.prefix === prefix) exact = r.q.amount;
-          } else { base = toBase(r.amount, prefix, unit); exact = r.amount; }
-        } else {
-          const x = toNum(v);
-          if (!Number.isFinite(x)) return c.fail('The Quantity pin needs text like 2.5km or a number.');
-          base = toBase(x, prefix, unit);
-          exact = x;
-        }
-      } else { exact = c.num('amount'); base = toBase(exact, prefix, unit); }
-      if (!Number.isFinite(base)) return c.fail('That quantity is too large to hold.');
-      if (choice === AUTO) { prefix = autoPrefix(fromBase(base, '', unit)); exact = undefined; }
-      const amount = exact !== undefined ? tidy(exact) : tidy(fromBase(base, prefix, unit));
-      const symbol = prefix + unit;
-      const text = fmtQuantity(amount, prefix, unit);
-      const si = tidy(base);
-      c.emit('quantity', text);
-      c.emit('amount', amount);
-      c.emit('prefix', prefix);
-      c.emit('unit', symbol);
-      c.emit('base', si);
-      c.view({ text, symbol, sub: symbol === grp.base ? UNIT_BY_SYM.get(unit)!.name : `= ${fmtAmount(si)} ${grp.base}`, amount: fmtAmount(amount) });
+      guard(c, () => {
+        const unit = c.str('unit');
+        const choice = c.str('prefix');
+        let prefix = symbolOf(choice);
+        let base: Dec;
+        // The amount as given, when no conversion is needed: it then never takes a round trip through the SI value.
+        let exact: Dec | undefined;
+        if (c.has('in')) {
+          const v = c.get('in');
+          if (typeof v === 'string') {
+            const r = parseQuantity(v, spec.group);
+            if (!r.ok) return c.fail(r.error);
+            if (r.q) {
+              if (r.q.group !== spec.group) return c.fail(`${r.q.prefix}${r.q.unit} is a unit of ${qname(r.q.group).toLowerCase()}, not ${spec.name.toLowerCase()}. This module takes ${spec.units.join(', ')} (with any prefix).`);
+              base = r.q.baseDec;
+              if (r.q.unit === unit && r.q.prefix === prefix) exact = r.q.dec;
+            } else { base = toBaseDec(r.dec, prefix, unit)!; exact = r.dec; }
+          } else {
+            const x = toDec(v);
+            if (!x) return c.fail('The Quantity pin needs text like 2.5km or a number.');
+            base = toBaseDec(x, prefix, unit)!;
+            exact = x;
+          }
+        } else { exact = c.dec('amount'); base = toBaseDec(exact, prefix, unit)!; }
+        if (choice === AUTO) { prefix = autoPrefixDec(fromBaseDec(base, '', unit)!); exact = undefined; }
+        const amount = canon(exact ?? fromBaseDec(base, prefix, unit)!);
+        const symbol = prefix + unit;
+        const text = fmtQuantityDec(amount, prefix, unit);
+        const si = canon(base);
+        c.emit('quantity', text);
+        c.emit('amount', packDec(amount));
+        c.emit('prefix', prefix);
+        c.emit('unit', symbol);
+        c.emit('base', packDec(si));
+        c.view({ text, symbol, sub: symbol === grp.base ? UNIT_BY_SYM.get(unit)!.name : `= ${fmtAmountDec(si)} ${grp.base}`, amount: fmtAmountDec(amount) });
+      });
     },
     doc: {
       summary: `Holds ${spec.about} as an amount with a unit, such as 2.5${spec.units[0]}, and converts it between units and SI prefixes.`,
@@ -122,13 +132,13 @@ function makeTime(spec: QuantitySpec): ModuleDef {
   const grp = GROUP_BY_ID.get(spec.group)!;
   const unitNames = spec.units.map((s) => `${s} (${UNIT_BY_SYM.get(s)!.name})`).join(', ');
   const unitOptions: [string, string][] = [[HMS, 'h · min · s (as you say it)'], ...spec.units.map((s) => [s, `${s} · ${UNIT_BY_SYM.get(s)!.name}`] as [string, string])];
-  const read = (seconds: number, mode: string, prefix: string) => (mode === HMS ? tidy(seconds) : tidy(fromBase(seconds, prefix, mode)));
+  const read = (seconds: Dec, mode: string, prefix: string): Dec => canon(mode === HMS ? seconds : fromBaseDec(seconds, prefix, mode)!);
 
   return {
     type: 'qty-time', operands: ['in'], name: 'Time', caption: 'Time', category: 'Quantities', family: 'quantity', size: 'small',
     glyph: 'h:m', source: true,
     keywords: `quantity unit si prefix amount measure ${spec.words} hours minutes seconds milliseconds hrs min sec hms duration span ${spec.units.join(' ')}`,
-    chip: (p) => (String(p.unit) === HMS ? formatDuration(Number(p.span), { compact: true }) : fmtQuantity(tidy(fromBase(Number(p.span), symbolOf(String(p.prefix)), String(p.unit))), symbolOf(String(p.prefix)), String(p.unit))),
+    chip: (p) => (String(p.unit) === HMS ? formatDuration(Number(p.span), { compact: true }) : fmtQuantityDec(read(toDec(p.span) ?? D.ZERO, String(p.unit), symbolOf(String(p.prefix))), symbolOf(String(p.prefix)), String(p.unit))),
     inputs: [
       inp('in', 'Quantity', 'any', 'A time to take in: text like 2 hrs 40 min, 1h30m, 1:30:00 or 250ms, or a plain number (seconds, or the unit chosen here). It replaces Duration while it’s connected.', 'top', true),
     ],
@@ -149,61 +159,61 @@ function makeTime(spec: QuantitySpec): ModuleDef {
     // Older programs held an Amount in a Prefix and Unit: keep that time, written the way it was.
     migrate(raw) {
       if (raw.span !== undefined || raw.amount === undefined) return raw; // `amount` is not a setting any more, so only an older program carries it
-      const x = Number(raw.amount);
+      const x = toDec(raw.amount);
       const unit = typeof raw.unit === 'string' && UNIT_BY_SYM.get(raw.unit)?.group === 'time' ? raw.unit : 's';
       const prefix = typeof raw.prefix === 'string' && raw.prefix !== AUTO ? symbolOf(raw.prefix) : '';
-      const seconds = toBase(x, prefix, unit);
+      const seconds = x ? D.toNumber(toBaseDec(x, prefix, unit)!) : NaN;
       return { ...raw, span: Number.isFinite(seconds) ? Math.min(MAX_SPAN, Math.max(0, seconds)) : 1, unit };
     },
     run(c) {
-      const mode = c.str('unit');
-      const choice = c.str('prefix');
-      const unit = mode === HMS ? 's' : mode;
-      let prefix = mode === HMS ? '' : symbolOf(choice);
-      let seconds: number;
-      if (c.has('in')) {
-        const v = c.get('in');
-        if (typeof v === 'string' && !NUMBER_TEXT.test(v)) {
-          const r = parseDuration(v, 's');
-          if (r.ok) seconds = r.seconds;
-          else {
-            // Prefixed units the spoken form does not cover (ks, μs, ns): the general quantity reader knows them.
-            const q = parseQuantity(v, 'time');
-            if (q.ok && q.q && q.q.group === 'time') seconds = q.q.base;
-            else if (q.ok && q.q) return c.fail(`${q.q.prefix}${q.q.unit} is a unit of ${qname(q.q.group).toLowerCase()}, not time. This module takes ${spec.units.join(', ')} (with any prefix).`);
-            else return c.fail(r.error);
+      guard(c, () => {
+        const mode = c.str('unit');
+        const choice = c.str('prefix');
+        const unit = mode === HMS ? 's' : mode;
+        let prefix = mode === HMS ? '' : symbolOf(choice);
+        let seconds: Dec;
+        if (c.has('in')) {
+          const v = c.get('in');
+          if (typeof v === 'string' && !NUMBER_TEXT.test(v)) {
+            const r = parseDuration(v, 's');
+            if (r.ok) {
+              // A plain <amount><unit> (2.5ms, 90min) is read digit for digit; the spoken forms (2h 40min) come out of the duration reader.
+              const q = parseQuantity(v, 'time');
+              const same = q.ok && q.q && q.q.group === 'time' && Math.abs(q.q.base - r.seconds) <= 1e-9 * Math.max(1, Math.abs(r.seconds));
+              seconds = same && q.ok && q.q ? q.q.baseDec : toDec(r.seconds) ?? D.ZERO;
+            } else {
+              // Prefixed units the spoken form does not cover (ks, μs, ns): the general quantity reader knows them.
+              const q = parseQuantity(v, 'time');
+              if (q.ok && q.q && q.q.group === 'time') seconds = q.q.baseDec;
+              else if (q.ok && q.q) return c.fail(`${q.q.prefix}${q.q.unit} is a unit of ${qname(q.q.group).toLowerCase()}, not time. This module takes ${spec.units.join(', ')} (with any prefix).`);
+              else return c.fail(r.error);
+            }
+          } else {
+            const x = toDec(v);
+            if (!x) return c.fail('The Quantity pin needs a time like 2h 40min, or a number.');
+            seconds = toBaseDec(x, prefix, unit)!;
           }
-        } else {
-          const x = toNum(v);
-          if (!Number.isFinite(x)) return c.fail('The Quantity pin needs a time like 2h 40min, or a number.');
-          seconds = toBase(x, prefix, unit);
-        }
-      } else seconds = c.num('span');
-      if (!Number.isFinite(seconds)) return c.fail('That time is too large to hold.');
-      if (seconds < 0) return c.fail('A time can’t be negative.');
-      if (mode !== HMS && choice === AUTO) prefix = autoPrefix(fromBase(seconds, '', unit));
-      const amount = read(seconds, mode, prefix);
-      const symbol = prefix + unit;
-      const text = mode === HMS ? formatDuration(seconds, { compact: true, plain: true }) : fmtQuantity(amount, prefix, unit);
-      const si = tidy(seconds);
-      const parts = seconds * 1000 <= Number.MAX_SAFE_INTEGER
-        ? splitDuration(Math.round(seconds * 1000))
-        : {
-          hour: Math.floor(seconds / 3600),
-          minute: seconds < 1e15 ? Math.floor((seconds % 3600) / 60) : 0,
-          second: seconds < 1e15 ? Math.floor(seconds % 60) : 0,
-          millisecond: 0,
-        };
-      c.emit('quantity', text);
-      c.emit('amount', amount);
-      c.emit('prefix', prefix);
-      c.emit('unit', symbol);
-      c.emit('base', si);
-      c.emit('hour', parts.hour);
-      c.emit('minute', parts.minute);
-      c.emit('second', parts.second);
-      c.emit('millisecond', parts.millisecond);
-      c.view({ text, symbol, sub: mode === HMS ? `= ${fmtAmount(si)} s` : symbol === grp.base ? UNIT_BY_SYM.get(unit)!.name : `= ${fmtAmount(si)} ${grp.base}`, amount: fmtAmount(amount) });
+        } else seconds = toDec(c.num('span')) ?? D.ZERO;
+        if (D.cmp(seconds, D.ZERO) < 0) return c.fail('A time can’t be negative.');
+        if (mode !== HMS && choice === AUTO) prefix = autoPrefixDec(fromBaseDec(seconds, '', unit)!);
+        const amount = read(seconds, mode, prefix);
+        const symbol = prefix + unit;
+        const text = mode === HMS ? formatDuration(D.toNumber(seconds), { compact: true, plain: true }) : fmtQuantityDec(amount, prefix, unit);
+        const si = canon(seconds);
+        // The clock parts are exact too: the time is rounded to a whole millisecond, then split into hours (which don't wrap at 24), minutes, seconds and milliseconds.
+        const ms = BigInt(toPlain(D.round(D.mul(seconds, D.fromInt(1000)))));
+        const part = (v: bigint) => packDec(D.fromBigInt(v));
+        c.emit('quantity', text);
+        c.emit('amount', packDec(amount));
+        c.emit('prefix', prefix);
+        c.emit('unit', symbol);
+        c.emit('base', packDec(si));
+        c.emit('hour', part(ms / 3600000n));
+        c.emit('minute', part((ms % 3600000n) / 60000n));
+        c.emit('second', part((ms % 60000n) / 1000n));
+        c.emit('millisecond', part(ms % 1000n));
+        c.view({ text, symbol, sub: mode === HMS ? `= ${fmtAmountDec(si)} s` : symbol === grp.base ? UNIT_BY_SYM.get(unit)!.name : `= ${fmtAmountDec(si)} ${grp.base}`, amount: fmtAmountDec(amount) });
+      });
     },
     doc: {
       summary: 'Holds a span of time written the way you say it, like 2 hrs 40 min, and gives it out as text, as one number, and as separate hours, minutes and seconds.',
@@ -227,7 +237,7 @@ function makeTime(spec: QuantitySpec): ModuleDef {
 
 function combinedParams(p: Params): ParamDef[] {
   return [
-    num('amount', 'Amount', 1, -1e15, 1e15, 0.1, 'A number, written with the combined unit chosen below.'),
+    dnum('amount', 'Amount', 1, -1e15, 1e15, 0.1, 'A number, written with the combined unit chosen below.'),
     { ...num('un', 'Units', 2, 1, Infinity, 1, 'How many units are combined: any number, 1 or more. Each one has its own prefix, unit and power, so m/s is two units (m with the power 1 and s with the power −1) and kg·m/s² is three. Removing a unit removes its settings.'), pin: false, hideRange: true },
     ...termParams('', termCount(p.un), 'Unit', defaultTerm, true),
   ];
@@ -237,7 +247,7 @@ const combined: ModuleDef = {
   type: 'qty-combined', operands: ['in'], name: 'Combined Quantity', caption: 'Combined Quantity', category: 'Quantities', family: 'quantity', size: 'small',
   glyph: 'm/s', source: true,
   keywords: 'quantity unit units combined compound derived product per divide multiply speed velocity acceleration viscosity torque density flow rate field exposure newton metre second squared cubed square cubic knot mph stokes poise gal oersted roentgen',
-  chip: (p) => fmtCombined(Number(p.amount), termsOf(p, '', termCount(p.un))),
+  chip: (p) => fmtCombinedDec(canon(toDec(p.amount) ?? D.ZERO), termsOf(p, '', termCount(p.un))),
   inputs: [
     inp('in', 'Quantity', 'any', 'A quantity to take in: text like 9.8m/s² or 5kN·m, or a plain number (an amount in the units chosen here). It’s converted into the units set on this module and replaces Amount while connected.', 'top', true),
   ],
@@ -251,42 +261,42 @@ const combined: ModuleDef = {
   params: combinedParams({}),
   dynamicParams: combinedParams,
   run(c) {
-    const { terms, auto } = readTerms(c, '', termCount(c.params.un));
-    const here = formatUnit(terms);
-    let base: number;
-    // The amount as given, when no conversion is needed, so that it never takes a round trip through the SI value.
-    let exact: number | undefined;
-    if (c.has('in')) {
-      const v = c.get('in');
-      if (typeof v === 'string') {
-        const r = parseCombined(v);
-        if (!r.ok) return c.fail(r.error);
-        if (r.terms) {
-          if (!sameKind(r.terms, terms)) return c.fail(`${formatUnit(r.terms)} doesn’t measure the same thing as ${here}, the combined unit of this module (${siSymbol(dimension(terms))} in SI). Change its units, or send a quantity that fits.`);
-          base = combinedToBase(r.amount, r.terms);
-          if (formatUnit(r.terms) === here) exact = r.amount;
-        } else { exact = r.amount; base = combinedToBase(exact, terms); }
-      } else {
-        const x = toNum(v);
-        if (!Number.isFinite(x)) return c.fail('The Quantity pin needs text like 9.8m/s² or a number.');
-        exact = x; base = combinedToBase(x, terms);
-      }
-    } else { exact = c.num('amount'); base = combinedToBase(exact, terms); }
-    if (!Number.isFinite(base)) return c.fail('That quantity is too large to hold.');
-    let shown = terms;
-    if (auto && terms.length) { shown = [{ ...terms[0], prefix: autoPrefixFor(base, terms) }, ...terms.slice(1)]; exact = undefined; }
-    const amount = exact !== undefined ? tidy(exact) : tidy(combinedFromBase(base, shown));
-    if (!Number.isFinite(amount)) return c.fail('That quantity is too large to hold.');
-    const text = fmtCombined(amount, shown);
-    const symbol = formatUnit(shown);
-    const si = tidy(base);
-    const siUnit = siSymbol(dimension(terms));
-    c.emit('quantity', text);
-    c.emit('amount', amount);
-    c.emit('prefix', shown[0]?.prefix ?? '');
-    c.emit('unit', symbol);
-    c.emit('base', si);
-    c.view({ text, symbol, sub: symbol === siUnit ? '' : `= ${fmtAmount(si)} ${siUnit}`, amount: fmtAmount(amount) });
+    guard(c, () => {
+      const { terms, auto } = readTerms(c, '', termCount(c.params.un));
+      const here = formatUnit(terms);
+      let base: Dec;
+      // The amount as given, when no conversion is needed, so that it never takes a round trip through the SI value.
+      let exact: Dec | undefined;
+      if (c.has('in')) {
+        const v = c.get('in');
+        if (typeof v === 'string') {
+          const r = parseCombined(v);
+          if (!r.ok) return c.fail(r.error);
+          if (r.terms) {
+            if (!sameKind(r.terms, terms)) return c.fail(`${formatUnit(r.terms)} doesn’t measure the same thing as ${here}, the combined unit of this module (${siSymbol(dimension(terms))} in SI). Change its units, or send a quantity that fits.`);
+            base = combinedToBase(r.dec, r.terms)!;
+            if (formatUnit(r.terms) === here) exact = r.dec;
+          } else { exact = r.dec; base = combinedToBase(exact, terms)!; }
+        } else {
+          const x = toDec(v);
+          if (!x) return c.fail('The Quantity pin needs text like 9.8m/s² or a number.');
+          exact = x; base = combinedToBase(x, terms)!;
+        }
+      } else { exact = c.dec('amount'); base = combinedToBase(exact, terms)!; }
+      let shown = terms;
+      if (auto && terms.length) { shown = [{ ...terms[0], prefix: autoPrefixForDec(base, terms) }, ...terms.slice(1)]; exact = undefined; }
+      const amount = canon(exact ?? combinedFromBase(base, shown)!);
+      const text = fmtCombinedDec(amount, shown);
+      const symbol = formatUnit(shown);
+      const si = canon(base);
+      const siUnit = siSymbol(dimension(terms));
+      c.emit('quantity', text);
+      c.emit('amount', packDec(amount));
+      c.emit('prefix', shown[0]?.prefix ?? '');
+      c.emit('unit', symbol);
+      c.emit('base', packDec(si));
+      c.view({ text, symbol, sub: symbol === siUnit ? '' : `= ${fmtAmountDec(si)} ${siUnit}`, amount: fmtAmountDec(amount) });
+    });
   },
   doc: {
     summary: 'Holds a quantity made of several units, such as 9.8 m/s², 5 N·m or 1000 kg/m³, and converts it into any other combination of the same kind.',

@@ -90,7 +90,7 @@ export const combined: Record<string, string> = {
     '两个组合单位只有在度量同一种东西时才能互相换算：m/s 和 km/h 可以，m/s 和 m/s² 不行。不相符时模块会点明两者。',
   'Units written without a separator are read with as few units as possible: *ms* is a millisecond, not a metre-second (write m·s for that), and *mm* is a millimetre.':
     '不带分隔符连写的单位会按尽可能少的单位来读：*ms* 是毫秒，而不是米秒（米秒请写 m·s），*mm* 是毫米。',
-  'Powers are whole numbers, and the amount is held to 12 significant digits.': '幂次是整数，数值保留 12 位有效数字。',
+  'Powers are whole numbers, and the amount keeps every digit.': '幂次是整数，数值保留每一位数字。',
   'Speed, Acceleration, Viscosity, Magnetic field strength and Exposure are not modules of their own any more: they are combined units. Programs saved with them open as a Combined Quantity.':
     '速度、加速度、粘度、磁场强度和照射量不再是单独的模块：它们都是组合单位。保存有这些模块的程序会作为组合量打开。',
   'How much, in the combined unit below. Negative amounts are fine.': '数值，以下方的组合单位计。负数也可以。',

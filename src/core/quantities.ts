@@ -1,6 +1,10 @@
 // Quantities: an amount of something, written <amount><unit> (for example 2.5km, 101.325kPa, 300K).
 // Pure data and maths, no browser objects. The Quantities modules in ./modules/quantities.ts are built from this table.
 
+import { leadExp, parseDec, toPlain, type Dec } from './decimal';
+import { isZero } from './decmath';
+import { fromBaseExact, toBaseExact, unitScale, type Scale } from './exactqty';
+
 /** The 24 SI prefixes, largest first. Every unit below accepts every one of them. */
 export interface Prefix { sym: string; name: string; exp: number }
 export const PREFIXES: Prefix[] = [
@@ -256,8 +260,9 @@ export const fmtQuantity = (amount: number, prefix: string, unit: string) => `${
 
 // ---- parsing ---------------------------------------------------------------------------------------------------
 
-export interface ParsedQuantity { amount: number; prefix: string; unit: string; group: string; base: number }
-export type ParseResult = { ok: true; amount: number; q?: ParsedQuantity } | { ok: false; error: string };
+/** `amount` and `base` are the doubles (for code that only needs a rough number); `dec` and `baseDec` hold every digit. */
+export interface ParsedQuantity { amount: number; dec: Dec; prefix: string; unit: string; group: string; base: number; baseDec: Dec }
+export type ParseResult = { ok: true; amount: number; dec: Dec; q?: ParsedQuantity } | { ok: false; error: string };
 
 const NUMBER = /^([+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)\s*(.*)$/;
 /** Typographic look-alikes: micro sign, ohm sign, angstrom sign, ℃, ℉, the masculine ordinal º used as a degree sign, and the plain-keyboard spellings of the subscripted symbols (H2O, a0, G0, Phi0). */
@@ -282,13 +287,52 @@ export function readUnit(text: string): { prefix: string; unit: UnitDef }[] {
 export function parseQuantity(input: string, prefer?: string): ParseResult {
   const m = NUMBER.exec(normalizeQuantityText(input).trim());
   if (!m) return { ok: false, error: `“${input.trim().slice(0, 24)}” isn’t a quantity. Write an amount followed by a unit, like 2.5km.` };
-  const amount = Number(m[1]);
-  if (!Number.isFinite(amount)) return { ok: false, error: `“${m[1]}” isn’t a finite number.` };
+  const parsed = parseDec(m[1]);
+  if (!parsed.ok) return { ok: false, error: parsed.error };
+  const dec = parsed.dec, amount = Number(m[1]);
   const rest = m[2].trim();
-  if (rest === '') return { ok: true, amount };
+  if (rest === '') return { ok: true, amount, dec };
   const cands = readUnit(rest);
   if (!cands.length) return { ok: false, error: `“${rest.slice(0, 16)}” isn’t a known unit.` };
   cands.sort((a, b) => Number(b.unit.group === prefer) - Number(a.unit.group === prefer) || a.prefix.length - b.prefix.length);
   const { prefix, unit } = cands[0];
-  return { ok: true, amount, q: { amount, prefix, unit: unit.sym, group: unit.group, base: toBase(amount, prefix, unit.sym) } };
+  return { ok: true, amount, dec, q: { amount, dec, prefix, unit: unit.sym, group: unit.group, base: toBase(amount, prefix, unit.sym), baseDec: toBaseDec(dec, prefix, unit.sym)! } };
 }
+
+// ---- exact conversion -----------------------------------------------------------------------------------------------
+// The same conversions as above on exact decimals (see exactqty.ts): nothing is rounded to 12 digits or to a double. A size that is a
+// finite decimal or a fraction is exact; a size that holds π is worked out to QTY_PRECISION digits.
+
+const scales = new Map<string, Scale>();
+/** The exact scale of `prefix` + `unit`, or null for a unit that does not exist. */
+export function scaleOf(prefix: string, unit: string): Scale | null {
+  const key = `${prefix}\u0000${unit}`;
+  let s = scales.get(key);
+  if (!s) {
+    const u = UNIT_BY_SYM.get(unit);
+    if (!u) return null;
+    s = unitScale(u.sym, u.factor, PREFIX_EXP[prefix] ?? 0, u.offset);
+    scales.set(key, s);
+  }
+  return s;
+}
+/** The value, in the coherent SI unit of the unit's group, of `amount` written with `prefix` and `unit`, exactly. Null for an unknown unit. */
+export function toBaseDec(amount: Dec, prefix: string, unit: string): Dec | null {
+  const s = scaleOf(prefix, unit);
+  return s ? toBaseExact(amount, s) : null;
+}
+/** The amount that, written with `prefix` and `unit`, equals `base` in the coherent SI unit, exactly. Null for an unknown unit. */
+export function fromBaseDec(base: Dec, prefix: string, unit: string): Dec | null {
+  const s = scaleOf(prefix, unit);
+  return s ? fromBaseExact(base, s) : null;
+}
+/** The prefix that puts a value into 1 … 999, using only the steps of 1000. Decided on every digit of the value. */
+export function autoPrefixDec(valueInUnit: Dec): string {
+  if (isZero(valueInUnit)) return '';
+  const e = Math.max(-30, Math.min(30, Math.floor(leadExp(valueInUnit) / 3) * 3));
+  return ENG_SYM.get(e) ?? '';
+}
+/** Every digit of an amount, as text. */
+export const fmtAmountDec = (d: Dec): string => toPlain(d);
+/** `<amount><unit>` with the prefix joined on, every digit of the amount kept: 2.5km. */
+export const fmtQuantityDec = (amount: Dec, prefix: string, unit: string) => `${fmtAmountDec(amount)}${prefix}${unit}`;

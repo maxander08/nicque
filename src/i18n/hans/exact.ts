@@ -24,7 +24,7 @@ export const exact: Record<string, string> = {
   /* guide */
   'The sum is exact: every digit of every number is kept. 3 + 0.14159265 is 3.14159265, and 0.1 + 0.2 is 0.3. Nothing is rounded.': '和是精确的：每个数的每一位都保留。3 + 0.14159265 等于 3.14159265，0.1 + 0.2 等于 0.3。不做任何舍入。',
   'Only used while B isn’t connected. Every digit you type is kept.': '仅在 B 未连接时使用。保留你输入的每一位。',
-  'A quotient that ends (1 ÷ 8 = 0.125) is exact. One that never ends (1 ÷ 3) is worked out to the **Precision** setting: 50 significant digits by default, up to 1000.': '能除尽的商（1 ÷ 8 = 0.125）是精确的；除不尽的商（1 ÷ 3）按**精度**设置计算，默认 50 位有效数字，最多 1000 位。',
+  'A quotient that ends (1 ÷ 8 = 0.125) is exact. One that never ends (1 ÷ 3) is worked out to the **Precision** setting: 50 significant digits by default, or as many as you like.': '能除尽的商（1 ÷ 8 = 0.125）是精确的；除不尽的商（1 ÷ 3）按**精度**设置计算，默认 50 位有效数字，想要多少位都可以。',
   'Significant digits of a quotient that never ends. A quotient that ends is exact whatever this says.': '除不尽的商的有效数字位数。能除尽的商无论如何设置都是精确的。',
   'abs, square, floor, round, ceil, min, max, mod and pow with a whole exponent are exact. sqrt, sin, cos, tanh, exp, log and pow with a fractional exponent are worked out to the **Precision** setting.': 'abs、square、floor、round、ceil、min、max、mod 以及整数指数的 pow 是精确的；sqrt、sin、cos、tanh、exp、log 以及小数指数的 pow 按**精度**设置计算。',
   'Significant digits of a result that never ends (√2, sin 1). Exact results are never padded or cut.': '除不尽的结果（√2、sin 1）的有效数字位数。精确的结果不会补零或截断。',

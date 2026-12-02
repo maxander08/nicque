@@ -1,14 +1,15 @@
 import type { Ctx, ModuleDef, ParamDef, Params } from '../types';
-import { toExactText, toNum, toText } from '../util';
-import { decFromValue, formatDec, formatOptionsOf, isDec, packDec, parseDec, ratToDec, toPlain } from '../decimal';
+import { toExactText, toText } from '../util';
+import { canon, decFromValue, formatDec, formatOptionsOf, isDec, packDec, parseDec, ratToDec, toPlain, type Dec } from '../decimal';
+import { DecError, toDec } from '../decmath';
 import { DEFAULT_SYMBOLS, MAX_BASE, checkSymbols, countDigits, formatBased, parseBased } from '../baseconv';
 import { FILE_KIND_BY_ID, isFileDescriptor, type FileKindId } from '../files';
 import { SOURCE_KINDS, formatLabel, formatsOf, isKindId, requestConversion, routeLabel, targetsOf } from '../convert';
-import { PREFIXES, autoPrefix, fmtQuantity } from '../quantities';
-import { CONV_BY_SYM, CONV_GROUPS, CONV_GROUP_BY_ID, cFromBase, cToBase, ignoresPrefix, parseConv, tidy } from '../units';
-import { autoPrefixFor, dimension, fmtCombined, formatUnit, fromBase as combinedFromBase, parseCombined, sameKind, siSymbol, toBase as combinedToBase, type Term } from '../combined';
+import { PREFIXES, autoPrefixDec, fmtQuantityDec } from '../quantities';
+import { CONV_BY_SYM, CONV_GROUPS, CONV_GROUP_BY_ID, cFromBaseDec, cToBaseDec, ignoresPrefix, parseConv } from '../units';
+import { autoPrefixForDec, dimension, fmtCombinedDec, formatUnit, fromBaseDec as combinedFromBase, parseCombined, sameKind, siSymbol, toBaseDec as combinedToBase, type Term } from '../combined';
 import { LEGACY_GROUPS, defaultTerm, legacyTerms, readTerms, termCount, termParams, termSettings } from './combinedkit';
-import { bol, details, inp, num, out, sel, txt } from './kit';
+import { bol, details, dnum, inp, num, out, sel, txt } from './kit';
 
 // The Actors section: modules that carry out one predefined job. Like every module they keep their settings in the inspector and
 // show each of them as a setting pin on the node (the registry derives the pins from the parameter list), so a signal can choose
@@ -145,7 +146,7 @@ function unitConverterParams(p: Params): ParamDef[] {
   if (p.group === COMBINED) {
     return [
       sel('group', 'Quantity', 'length', GROUP_CHOICES, GROUP_DOC),
-      num('amount', 'Amount', 1, -1e15, 1e15, 0.1, 'How much there is to convert, in the “From” units. Used when the Quantity pin has no signal.'),
+      dnum('amount', 'Amount', 1, -1e15, 1e15, 0.1, 'How much there is to convert, in the “From” units. Used when the Quantity pin has no signal.'),
       { ...num('fn', 'From units', 2, 1, Infinity, 1, 'How many units the “From” unit is made of: any number, 1 or more. Each one has its own prefix, unit and power, so m/s is two units and kg·m/s² is three.'), pin: false, hideRange: true },
       ...termParams('f', termCount(p.fn), 'From unit', defaultTerm, false),
       { ...num('tn', 'To units', 2, 1, Infinity, 1, 'How many units the “To” unit is made of: any number, 1 or more. Each one has its own prefix, unit and power.'), pin: false, hideRange: true },
@@ -159,7 +160,7 @@ function unitConverterParams(p: Params): ParamDef[] {
   const choices = g.units.map((s) => [s, `${s} · ${CONV_BY_SYM.get(s)!.name}`] as [string, string]);
   return [
     sel('group', 'Quantity', 'length', GROUP_CHOICES, GROUP_DOC),
-    num('amount', 'Amount', 1, -1e15, 1e15, 0.1, 'How much there is to convert, in the “From” unit. Used when the Quantity pin has no signal.'),
+    dnum('amount', 'Amount', 1, -1e15, 1e15, 0.1, 'How much there is to convert, in the “From” unit. Used when the Quantity pin has no signal.'),
     sel('from', 'From unit', g.units[0], choices, FROM_UNIT_DOC),
     sel('fromPrefix', 'From prefix', NONE, FROM_PREFIXES, FROM_PREFIX_DOC),
     sel('to', 'To unit', g.units[1] ?? g.units[0], choices, TO_UNIT_DOC),
@@ -223,35 +224,42 @@ function legacyCombinedSettings(c: Ctx, group: string): { from: Term[]; to: Term
 
 /** The Unit Converter for Combined units: any combined unit into any other combined unit that measures the same thing. */
 function runCombined(c: Ctx, settings?: { from: Term[]; to: Term[]; auto: boolean; label?: string }) {
+  try { runCombinedExact(c, settings); } catch (e) {
+    if (e instanceof DecError || e instanceof RangeError) return c.fail('That quantity is too large to hold.');
+    throw e;
+  }
+}
+
+// Conversions are exact (see core/exactqty.ts): every digit of the amount is kept, and so is every digit of the answer.
+function runCombinedExact(c: Ctx, settings?: { from: Term[]; to: Term[]; auto: boolean; label?: string }) {
   let from = settings?.from ?? readTerms(c, 'f', termCount(c.params.fn)).terms;
   const configuredTo = readTerms(c, 't', termCount(c.params.tn));
   const to = settings?.to ?? configuredTo.terms;
   const auto = settings?.auto ?? configuredTo.auto;
-  let amount: number;
+  let amount: Dec;
   if (c.has('in')) {
     const v = c.get('in');
     if (typeof v === 'string') {
       const r = parseCombined(v);
       if (!r.ok) return c.fail(r.error);
       if (r.terms) from = r.terms;
-      amount = r.amount;
+      amount = r.dec;
     } else {
-      amount = toNum(v);
-      if (!Number.isFinite(amount)) return c.fail('The Quantity pin needs text like 120km/h or a number.');
+      const x = toDec(v);
+      if (!x) return c.fail('The Quantity pin needs text like 120km/h or a number.');
+      amount = x;
     }
-  } else amount = c.num('amount');
+  } else amount = c.dec('amount');
   if (!sameKind(from, to)) return c.fail(`${formatUnit(from)} (${siSymbol(dimension(from))} in SI) and ${formatUnit(to)} (${siSymbol(dimension(to))} in SI) don’t measure the same thing, so one can’t be converted into the other. Change the units so that both measure the same.`);
-  const base = combinedToBase(amount, from);
-  if (!Number.isFinite(base)) return c.fail('That quantity is too large to hold.');
-  const shown = auto && to.length ? [{ ...to[0], prefix: autoPrefixFor(base, to) }, ...to.slice(1)] : to;
-  const result = tidy(combinedFromBase(base, shown));
-  if (!Number.isFinite(result)) return c.fail('That quantity is too large to hold.');
-  const text = fmtCombined(result, shown);
+  const base = combinedToBase(amount, from)!;
+  const shown = auto && to.length ? [{ ...to[0], prefix: autoPrefixForDec(base, to) }, ...to.slice(1)] : to;
+  const result = canon(combinedFromBase(base, shown)!);
+  const text = fmtCombinedDec(result, shown);
   c.emit('quantity', text);
-  c.emit('amount', result);
+  c.emit('amount', packDec(result));
   c.emit('unit', formatUnit(shown));
-  c.emit('base', tidy(base));
-  c.view({ text, src: fmtCombined(tidy(amount), from), from: formatUnit(from), to: formatUnit(shown), group: settings?.label ?? 'Combined units' });
+  c.emit('base', packDec(canon(base)));
+  c.view({ text, src: fmtCombinedDec(canon(amount), from), from: formatUnit(from), to: formatUnit(shown), group: settings?.label ?? 'Combined units' });
 }
 
 function legacyStandardSettings(c: Ctx, group: string): { from: string; fromPrefix: string; to: string; toPrefix: string } | undefined {
@@ -264,13 +272,21 @@ function legacyStandardSettings(c: Ctx, group: string): { from: string; fromPref
 
 /** Run the pre-Combined-Quantity converter for an ordinary kind, including settings migrated from old pins. */
 function runStandard(c: Ctx, gid: string, override?: { from: string; fromPrefix: string; to: string; toPrefix: string }) {
+  try { runStandardExact(c, gid, override); } catch (e) {
+    if (e instanceof DecError || e instanceof RangeError) return c.fail('That quantity is too large to hold.');
+    throw e;
+  }
+}
+
+function runStandardExact(c: Ctx, gid: string, override?: { from: string; fromPrefix: string; to: string; toPrefix: string }) {
   const g = CONV_GROUP_BY_ID.get(gid)!;
   let from = override?.from ?? c.str('from');
   let fp = prefixSym(override?.fromPrefix ?? c.str('fromPrefix'));
   const to = override?.to ?? c.str('to');
   const choice = override?.toPrefix ?? c.str('toPrefix');
   if (!g.units.includes(from)) from = g.units[0];
-  let amount: number;
+  let amount: Dec;
+  let parsedBase: Dec | undefined;
   if (c.has('in')) {
     const v = c.get('in');
     if (typeof v === 'string') {
@@ -281,29 +297,28 @@ function runStandard(c: Ctx, gid: string, override?: { from: string; fromPrefix:
           const other = CONV_GROUP_BY_ID.get(r.q.group)?.name ?? r.q.group;
           return c.fail(`${r.q.prefix}${r.q.unit} is a unit of ${other.toLowerCase()}, not ${g.name.toLowerCase()}. Set “Quantity” to ${other}, or send a ${g.name.toLowerCase()} (${g.units.slice(0, 4).join(', ')}).`);
         }
-        from = r.q.unit; fp = r.q.prefix; amount = r.q.amount;
-      } else amount = r.amount;
+        from = r.q.unit; fp = r.q.prefix; amount = r.q.dec; parsedBase = r.q.baseDec;
+      } else amount = r.dec;
     } else {
-      amount = toNum(v);
-      if (!Number.isFinite(amount)) return c.fail('The Quantity pin needs text like 5280ft or a number.');
+      const x = toDec(v);
+      if (!x) return c.fail('The Quantity pin needs text like 5280ft or a number.');
+      amount = x;
     }
-  } else amount = c.num('amount');
-  if (ignoresPrefix(from)) fp = '';
-  const base = cToBase(amount, fp, from);
-  if (!Number.isFinite(base)) return c.fail('That quantity is too large to hold.');
+  } else amount = c.dec('amount');
+  // A prefix explicitly typed with a non-prefixable unit (for example 1kft) is valid input; only the From prefix setting is ignored.
+  if (parsedBase === undefined && ignoresPrefix(from)) fp = '';
+  const base = parsedBase ?? cToBaseDec(amount, fp, from)!;
   let tp = prefixSym(choice);
   if (!g.units.includes(to)) return c.fail(`“${to}” isn’t a unit of ${g.name.toLowerCase()}.`);
   if (ignoresPrefix(to)) tp = '';
-  else if (choice === AUTO) tp = autoPrefix(cFromBase(base, '', to));
-  const result = tidy(cFromBase(base, tp, to));
-  if (!Number.isFinite(result)) return c.fail('That quantity is too large to hold.');
-  const text = fmtQuantity(result, tp, to);
-  const si = tidy(base);
+  else if (choice === AUTO) tp = autoPrefixDec(cFromBaseDec(base, '', to)!);
+  const result = canon(cFromBaseDec(base, tp, to)!);
+  const text = fmtQuantityDec(result, tp, to);
   c.emit('quantity', text);
-  c.emit('amount', result);
+  c.emit('amount', packDec(result));
   c.emit('unit', tp + to);
-  c.emit('base', si);
-  c.view({ text, src: fmtQuantity(tidy(amount), fp, from), from: fp + from, to: tp + to, group: g.name });
+  c.emit('base', packDec(canon(base)));
+  c.view({ text, src: fmtQuantityDec(canon(amount), fp, from), from: fp + from, to: tp + to, group: g.name });
 }
 
 const unitConverter: ModuleDef = {

@@ -1,6 +1,8 @@
 // Equation support: a small, safe (no eval / no Function) expression parser, plus the data model and
 // sampler used by the Equation node and the Meter's graph view. Pure logic, testable in Node.
 
+import { exactAlgebra, type ExactFn } from './equationexact';
+
 // ---- evaluation -----------------------------------------------------------------------------------------------
 
 export interface Vars {
@@ -9,7 +11,8 @@ export interface Vars {
 }
 export type EvalFn = (v: Vars) => number;
 
-export type Compiled = { ok: true; fn: EvalFn; usesX: boolean; usesT: boolean; text: string } | { ok: false; error: string };
+/** `fn` works in doubles (it draws the plot); `exact` works on exact decimals (it gives the y(x) output every digit). */
+export type Compiled = { ok: true; fn: EvalFn; exact: ExactFn; usesX: boolean; usesT: boolean; text: string } | { ok: false; error: string };
 
 const CONSTS: Record<string, number> = { pi: Math.PI, e: Math.E, tau: Math.PI * 2, phi: (1 + Math.sqrt(5)) / 2 };
 
@@ -55,7 +58,7 @@ const FUNCS: Record<string, [(...a: number[]) => number, number, number]> = {
 export const FUNCTION_NAMES = Object.keys(FUNCS);
 export const CONSTANT_NAMES = Object.keys(CONSTS);
 
-type Tok = { k: 'num'; v: number } | { k: 'id'; v: string } | { k: 'op'; v: string } | { k: 'end' };
+type Tok = { k: 'num'; v: number; s: string } | { k: 'id'; v: string } | { k: 'op'; v: string } | { k: 'end' };
 
 function tokenize(src: string): Tok[] {
   const out: Tok[] = [];
@@ -66,7 +69,7 @@ function tokenize(src: string): Tok[] {
     const rest = src.slice(i);
     const num = /^(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/.exec(rest);
     if (num) {
-      out.push({ k: 'num', v: Number(num[0]) });
+      out.push({ k: 'num', v: Number(num[0]), s: num[0] });
       i += num[0].length;
       continue;
     }
@@ -80,8 +83,8 @@ function tokenize(src: string): Tok[] {
     if (ch === '\u00d7' || ch === '\u00b7') { out.push({ k: 'op', v: '*' }); i++; continue; }
     if (ch === '\u00f7') { out.push({ k: 'op', v: '/' }); i++; continue; }
     if (ch === '\u2212') { out.push({ k: 'op', v: '-' }); i++; continue; }
-    if (ch === '\u00b2') { out.push({ k: 'op', v: '^' }, { k: 'num', v: 2 }); i++; continue; }
-    if (ch === '\u00b3') { out.push({ k: 'op', v: '^' }, { k: 'num', v: 3 }); i++; continue; }
+    if (ch === '\u00b2') { out.push({ k: 'op', v: '^' }, { k: 'num', v: 2, s: '2' }); i++; continue; }
+    if (ch === '\u00b3') { out.push({ k: 'op', v: '^' }, { k: 'num', v: 3, s: '3' }); i++; continue; }
     throw new Error(`Unexpected character “${ch}”.`);
   }
   out.push({ k: 'end' });
@@ -103,103 +106,144 @@ export function splitEquations(text: string): string[] {
     .filter((l) => l !== '');
 }
 
+/** What an expression is built from: the same parse builds a closure that works in doubles (the plot) and one that works on exact decimals (y(x)). */
+export interface Algebra<T> {
+  num(text: string, value: number): T;
+  x(): T;
+  t(): T;
+  konst(name: string): T;
+  neg(a: T): T;
+  add(a: T, b: T): T;
+  sub(a: T, b: T): T;
+  mul(a: T, b: T): T;
+  div(a: T, b: T): T;
+  mod(a: T, b: T): T;
+  pow(a: T, b: T): T;
+  call(name: string, args: T[]): T;
+}
+
+const doubles: Algebra<EvalFn> = {
+  num: (_s, c) => () => c,
+  x: () => (v) => v.x,
+  t: () => (v) => v.t,
+  konst: (name) => { const c = CONSTS[name]; return () => c; },
+  neg: (a) => (v) => -a(v),
+  add: (a, b) => (v) => a(v) + b(v),
+  sub: (a, b) => (v) => a(v) - b(v),
+  mul: (a, b) => (v) => a(v) * b(v),
+  div: (a, b) => (v) => a(v) / b(v),
+  mod: (a, b) => (v) => ((a(v) % b(v)) + b(v)) % b(v),
+  pow: (a, b) => (v) => Math.pow(a(v), b(v)),
+  call: (name, args) => {
+    const impl = FUNCS[name][0];
+    if (args.length === 1) { const [a] = args; return (v) => impl(a(v)); }
+    return (v) => impl(...args.map((f) => f(v)));
+  },
+};
+
+/** Parse an expression once into whatever `A` builds. Throws an Error that names the problem. */
+function parseWith<T>(text: string, A: Algebra<T>): { value: T; usesX: boolean; usesT: boolean } {
+  let usesX = false, usesT = false;
+  const toks = tokenize(text);
+  let p = 0;
+  const peek = () => toks[p];
+  const isOp = (v: string) => toks[p].k === 'op' && (toks[p] as { v: string }).v === v;
+  const describeTok = (t: Tok) => (t.k === 'end' ? ' but the equation ended' : ` but found “${t.v}”`);
+  const expectOp = (v: string) => {
+    if (!isOp(v)) throw new Error(`Expected “${v}”${describeTok(peek())}.`);
+    p++;
+  };
+  const startsOperand = () => {
+    const t = peek();
+    return t.k === 'num' || t.k === 'id' || (t.k === 'op' && t.v === '(');
+  };
+
+  const parseSum = (): T => {
+    let l = parseTerm();
+    while (isOp('+') || isOp('-')) {
+      const plus = isOp('+');
+      p++;
+      const a = l, b = parseTerm();
+      l = plus ? A.add(a, b) : A.sub(a, b);
+    }
+    return l;
+  };
+  // Terms: explicit * / % and implicit multiplication (2x, 3sin(x), (x+1)(x-1)).
+  const parseTerm = (): T => {
+    let l = parseUnary();
+    for (;;) {
+      const a = l;
+      if (isOp('*')) { p++; l = A.mul(a, parseUnary()); }
+      else if (isOp('/')) { p++; l = A.div(a, parseUnary()); }
+      else if (isOp('%')) { p++; l = A.mod(a, parseUnary()); }
+      else if (startsOperand()) l = A.mul(a, parseUnary());
+      else return l;
+    }
+  };
+  const parseUnary = (): T => {
+    if (isOp('-')) { p++; return A.neg(parseUnary()); }
+    if (isOp('+')) { p++; return parseUnary(); }
+    return parsePow();
+  };
+  const parsePow = (): T => {
+    const base = parsePrimary();
+    if (isOp('^')) {
+      p++;
+      const ex = parseUnary(); // right-associative, and allows 2^-x
+      return A.pow(base, ex);
+    }
+    return base;
+  };
+  const parsePrimary = (): T => {
+    const t = peek();
+    if (t.k === 'num') { p++; return A.num(t.s, t.v); }
+    if (t.k === 'op' && t.v === '(') {
+      p++;
+      const e = parseSum();
+      expectOp(')');
+      return e;
+    }
+    if (t.k === 'id') {
+      p++;
+      const name = ALIASES[t.v] ?? t.v;
+      const lname = name.toLowerCase();
+      if (isOp('(') && FUNCS[lname]) {
+        p++;
+        const args: T[] = [];
+        if (!isOp(')')) {
+          args.push(parseSum());
+          while (isOp(',')) { p++; args.push(parseSum()); }
+        }
+        expectOp(')');
+        const [, lo, hi] = FUNCS[lname];
+        if (args.length < lo || args.length > hi) {
+          const want = lo === hi ? String(lo) : hi > 50 ? `${lo} or more` : `${lo}–${hi}`;
+          throw new Error(`${lname}() takes ${want} argument${hi === 1 ? '' : 's'}, got ${args.length}.`);
+        }
+        return A.call(lname, args);
+      }
+      if (lname === 'x') { usesX = true; return A.x(); }
+      if (lname === 't') { usesT = true; return A.t(); }
+      if (lname in CONSTS) return A.konst(lname);
+      if (FUNCS[lname]) throw new Error(`“${name}” is a function: write ${name}(…).`);
+      throw new Error(`Unknown name “${t.v}”. Use x, t, a constant (${CONSTANT_NAMES.join(', ')}) or a function.`);
+    }
+    throw new Error(t.k === 'end' ? 'The equation ends too early.' : `Unexpected “${t.v}”.`);
+  };
+
+  const value = parseSum();
+  const rest = peek();
+  if (rest.k !== 'end') throw new Error(`Unexpected “${rest.v}”.`);
+  return { value, usesX, usesT };
+}
+
 export function compileExpr(source: string): Compiled {
   const text = stripLhs(source);
   if (text === '') return { ok: false, error: 'The equation is empty.' };
-  let usesX = false, usesT = false;
   try {
-    const toks = tokenize(text);
-    let p = 0;
-    const peek = () => toks[p];
-    const isOp = (v: string) => toks[p].k === 'op' && (toks[p] as { v: string }).v === v;
-    const describeTok = (t: Tok) => (t.k === 'end' ? ' but the equation ended' : ` but found “${t.v}”`);
-    const expectOp = (v: string) => {
-      if (!isOp(v)) throw new Error(`Expected “${v}”${describeTok(peek())}.`);
-      p++;
-    };
-    const startsOperand = () => {
-      const t = peek();
-      return t.k === 'num' || t.k === 'id' || (t.k === 'op' && t.v === '(');
-    };
-
-    const parseSum = (): EvalFn => {
-      let l = parseTerm();
-      while (isOp('+') || isOp('-')) {
-        const plus = isOp('+');
-        p++;
-        const a = l, b = parseTerm();
-        l = plus ? (v) => a(v) + b(v) : (v) => a(v) - b(v);
-      }
-      return l;
-    };
-    // Terms: explicit * / % and implicit multiplication (2x, 3sin(x), (x+1)(x-1)).
-    const parseTerm = (): EvalFn => {
-      let l = parseUnary();
-      for (;;) {
-        const a = l;
-        if (isOp('*')) { p++; const b = parseUnary(); l = (v) => a(v) * b(v); }
-        else if (isOp('/')) { p++; const b = parseUnary(); l = (v) => a(v) / b(v); }
-        else if (isOp('%')) { p++; const b = parseUnary(); l = (v) => ((a(v) % b(v)) + b(v)) % b(v); }
-        else if (startsOperand()) { const b = parseUnary(); l = (v) => a(v) * b(v); }
-        else return l;
-      }
-    };
-    const parseUnary = (): EvalFn => {
-      if (isOp('-')) { p++; const a = parseUnary(); return (v) => -a(v); }
-      if (isOp('+')) { p++; return parseUnary(); }
-      return parsePow();
-    };
-    const parsePow = (): EvalFn => {
-      const base = parsePrimary();
-      if (isOp('^')) {
-        p++;
-        const ex = parseUnary(); // right-associative, and allows 2^-x
-        return (v) => Math.pow(base(v), ex(v));
-      }
-      return base;
-    };
-    const parsePrimary = (): EvalFn => {
-      const t = peek();
-      if (t.k === 'num') { p++; const c = t.v; return () => c; }
-      if (t.k === 'op' && t.v === '(') {
-        p++;
-        const e = parseSum();
-        expectOp(')');
-        return e;
-      }
-      if (t.k === 'id') {
-        p++;
-        const name = ALIASES[t.v] ?? t.v;
-        const lname = name.toLowerCase();
-        if (isOp('(') && FUNCS[lname]) {
-          p++;
-          const args: EvalFn[] = [];
-          if (!isOp(')')) {
-            args.push(parseSum());
-            while (isOp(',')) { p++; args.push(parseSum()); }
-          }
-          expectOp(')');
-          const [impl, lo, hi] = FUNCS[lname];
-          if (args.length < lo || args.length > hi) {
-            const want = lo === hi ? String(lo) : hi > 50 ? `${lo} or more` : `${lo}–${hi}`;
-            throw new Error(`${lname}() takes ${want} argument${hi === 1 ? '' : 's'}, got ${args.length}.`);
-          }
-          if (args.length === 1) { const [a] = args; return (v) => impl(a(v)); }
-          return (v) => impl(...args.map((f) => f(v)));
-        }
-        if (lname === 'x') { usesX = true; return (v) => v.x; }
-        if (lname === 't') { usesT = true; return (v) => v.t; }
-        if (lname in CONSTS) { const c = CONSTS[lname]; return () => c; }
-        if (FUNCS[lname]) throw new Error(`“${name}” is a function: write ${name}(…).`);
-        throw new Error(`Unknown name “${t.v}”. Use x, t, a constant (${CONSTANT_NAMES.join(', ')}) or a function.`);
-      }
-      throw new Error(t.k === 'end' ? 'The equation ends too early.' : `Unexpected “${t.v}”.`);
-    };
-
-    const fn = parseSum();
-    const rest = peek();
-    if (rest.k !== 'end') throw new Error(`Unexpected “${rest.v}”.`);
-    return { ok: true, fn, usesX, usesT, text };
+    const { value: fn, usesX, usesT } = parseWith(text, doubles);
+    // The same expression again, worked out on exact decimals for the y(x) output (the parse cannot fail now: it just succeeded).
+    return { ok: true, fn, usesX, usesT, text, exact: parseWith(text, exactAlgebra()).value };
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : String(err) };
   }

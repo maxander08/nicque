@@ -5,13 +5,15 @@ import { MODULES, PIN_SPACING, defaultParams, getDef, paramDefsOf, portPosition 
 import { dimension, formatUnit, fromBase, parseCombined, parseUnit, siSymbol, toBase, type Term } from './combined';
 import { legacyTerms, swapSettings, termSettings } from './modules/combinedkit';
 import type { Graph, Params } from './types';
+import { isDec, toNumber } from './decimal';
 
 const terms = (s: string): Term[] => {
   const r = parseUnit(s);
   if (!r.ok) throw new Error(r.error);
   return r.terms;
 };
-const near = (a: number, b: number) => Math.abs(a - b) <= 1e-9 * Math.max(Math.abs(a), Math.abs(b), 1e-300);
+const plain = (v: unknown): number => (isDec(v) ? toNumber(v) : (v as number));
+const near = (a: unknown, b: number) => { const x = plain(a); return Math.abs(x - b) <= 1e-9 * Math.max(Math.abs(x), Math.abs(b), 1e-300); };
 
 function run(nodes: [string, string, Params?][], wires: [string, string, string, string][] = []) {
   let g: Graph = emptyGraph();
@@ -57,10 +59,10 @@ describe('combined units: reading and writing', () => {
   });
 
   it('reads an amount with a unit, and an amount alone', () => {
-    expect(parseCombined('9.8 m/s²')).toEqual({ ok: true, amount: 9.8, terms: terms('m/s^2') });
+    expect(parseCombined('9.8 m/s²')).toMatchObject({ ok: true, amount: 9.8, terms: terms('m/s^2') });
     expect(parseCombined('5kN·m')).toMatchObject({ ok: true, amount: 5 });
     expect(parseCombined('1.5e3 m')).toMatchObject({ ok: true, amount: 1500 });
-    expect(parseCombined('42')).toEqual({ ok: true, amount: 42 });
+    expect(parseCombined('42')).toMatchObject({ ok: true, amount: 42 });
     expect(parseCombined('5 /s')).toMatchObject({ ok: true, amount: 5 });
   });
 

@@ -5,7 +5,10 @@
 // A term is `<prefix><unit>^<power>`. Two combined units convert into each other when they measure the same thing, which is
 // decided by their dimension: the powers of the base quantities (second, metre, kilogram, ampere …) they add up to.
 import { PREFIXES, PREFIX_EXP, tidy } from './quantities';
-import { CONV_BY_SYM, CONV_UNITS, type ConvUnit } from './units';
+import { CONV_BY_SYM, CONV_UNITS, cScaleOf, type ConvUnit } from './units';
+import { leadExp, parseDec, toPlain, type Dec } from './decimal';
+import * as D from './decmath';
+import { fromBaseExact, mulSize, powSize, toBaseExact, ONE_SIZE, type Scale, type Size } from './exactqty';
 
 export interface Term { prefix: string; unit: string; exp: number }
 
@@ -113,6 +116,52 @@ export const toBase = (amount: number, terms: Term[]): number => amount * sizeOf
 /** The amount that, written in `terms`, equals `base` in the coherent SI unit. */
 export const fromBase = (base: number, terms: Term[]): number => (base - offsetOf(terms)) / sizeOf(terms);
 
+// ---- exact conversion ----------------------------------------------------------------------------------------------------------
+// The same maths on exact decimals (see exactqty.ts): no digit is lost to a double or to 12 significant digits.
+
+/** The exact size and offset of a combination, or null when a term names no unit. */
+export function scaleOfTerms(terms: Term[]): Scale | null {
+  let size: Size = ONE_SIZE;
+  for (const t of terms) {
+    const u = CONV_BY_SYM.get(t.unit);
+    const sc = u && cScaleOf(t.prefix, t.unit);
+    if (!sc) return null;
+    size = mulSize(size, powSize(sc, t.exp));
+  }
+  const one = terms.length === 1 && terms[0].exp === 1 ? cScaleOf(terms[0].prefix, terms[0].unit) : null;
+  return { ...size, offset: one ? one.offset : D.ZERO };
+}
+/** The value, in the coherent SI unit of the combination, of `amount` written in `terms`, exactly. Null when a term names no unit. */
+export function toBaseDec(amount: Dec, terms: Term[]): Dec | null {
+  const s = scaleOfTerms(terms);
+  return s ? toBaseExact(amount, s) : null;
+}
+/** The amount that, written in `terms`, equals `base` in the coherent SI unit, exactly. Null when a term names no unit. */
+export function fromBaseDec(base: Dec, terms: Term[]): Dec | null {
+  const s = scaleOfTerms(terms);
+  return s ? fromBaseExact(base, s) : null;
+}
+/** `<amount><unit>` with every digit of the amount kept: 9.8m/s². */
+export function fmtCombinedDec(amount: Dec, terms: Term[]): string {
+  const u = formatUnit(terms), s = toPlain(amount);
+  return u === '1' ? s : s + (u.startsWith('1/') ? u.slice(1) : u);
+}
+/** The prefix (a step of 1000, or none) that, put on the first term, puts the amount nearest to 1 … 999, decided on every digit. */
+export function autoPrefixForDec(base: Dec, terms: Term[]): string {
+  const first = terms[0] && CONV_BY_SYM.get(terms[0].unit);
+  if (!first || first.noPrefix || D.isZero(base)) return '';
+  let best = '', bestScore = Infinity;
+  for (const p of ['', ...PREFIXES.filter((x) => x.exp % 3 === 0).map((x) => x.sym)]) {
+    const v = fromBaseDec(base, [{ ...terms[0], prefix: p }, ...terms.slice(1)]);
+    if (!v || D.isZero(v)) continue;
+    // How far the leading digit is from the middle of 1 … 999 (10^1.5): measured on the position of the leading digit.
+    const score = Math.abs(leadExp(v) + 0.5 - 1.5);
+    const nearer = Math.abs(PREFIX_EXP[p] ?? 0) < Math.abs(PREFIX_EXP[best] ?? 0);
+    if (score < bestScore - 1e-9 || (Math.abs(score - bestScore) <= 1e-9 && nearer)) { best = p; bestScore = score; }
+  }
+  return best;
+}
+
 /** Do these two combinations measure the same thing, so that one converts into the other? */
 export const sameKind = (a: Term[], b: Term[]) => dimension(a).join(',') === dimension(b).join(',');
 
@@ -152,7 +201,7 @@ export function autoPrefixFor(base: number, terms: Term[]): string {
 // ---- reading text ------------------------------------------------------------------------------------------------------------
 
 export type UnitParse = { ok: true; terms: Term[] } | { ok: false; error: string };
-export type CombinedParse = { ok: true; amount: number; terms?: Term[] } | { ok: false; error: string };
+export type CombinedParse = { ok: true; amount: number; dec: Dec; terms?: Term[] } | { ok: false; error: string };
 
 const SUPERSCRIPT: Record<string, string> = { '⁰': '0', '¹': '1', '²': '2', '³': '3', '⁴': '4', '⁵': '5', '⁶': '6', '⁷': '7', '⁸': '8', '⁹': '9', '⁻': '-', '⁺': '+' };
 
@@ -251,9 +300,10 @@ const NUMBER = /^([+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)\s*(.*)$/;
 export function parseCombined(input: string): CombinedParse {
   const m = NUMBER.exec(normalize(input));
   if (!m) return { ok: false, error: `“${input.trim().slice(0, 24)}” isn’t a quantity. Write an amount followed by a unit, like 9.8m/s².` };
-  const amount = Number(m[1]);
-  if (!Number.isFinite(amount)) return { ok: false, error: `“${m[1]}” isn’t a finite number.` };
-  if (m[2].trim() === '') return { ok: true, amount };
+  const parsed = parseDec(m[1]);
+  if (!parsed.ok) return { ok: false, error: parsed.error };
+  const dec = parsed.dec, amount = Number(m[1]);
+  if (m[2].trim() === '') return { ok: true, amount, dec };
   const u = parseUnit(m[2]);
-  return u.ok ? { ok: true, amount, terms: u.terms } : u;
+  return u.ok ? { ok: true, amount, dec, terms: u.terms } : u;
 }

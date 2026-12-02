@@ -536,7 +536,7 @@ for (const q of QUANTITIES) {
       'A few spellings fit two units: **cd** is the candela or a centiday, **au** an astronomical unit or an attodalton. The module that is reading decides, so 5cd is a candela in Luminous intensity and five centidays in Time.',
       'Prefix is case-sensitive: M is mega, m is milli; P is peta, p is pico. Write micro as μ or µ.',
       ...(q.id === 'length' ? ['**min** is a minute in Time but a milli-inch in Length, because the module that is reading decides. Send minutes to a Time module.'] : []),
-      'Amount is held to 12 significant digits; the SI value of a prefixed Celsius amount can’t be more exact than the 273.15 it’s added to.',
+      'Amount keeps every digit you type, however many, and the conversion is exact: a unit whose size is a decimal or a fraction (a foot is 0.3048 m, a degree Fahrenheit is 5/9 K) converts without losing a digit. A result that repeats is written with an ellipsis (0.3333...). Units that involve π (the degree of arc) and results that repeat over a very long block are worked out to 50 significant digits.',
     ],
     up: ['constant', 'random', 'wave', 'switch'], down: ['projector', 'text', 'compare', 'math', 'meter'],
     alias: `quantity unit prefix ${q.words} ${q.units.join(' ')}`,
@@ -572,7 +572,7 @@ GUIDE['qty-combined'] = {
   pitfalls: [
     'Two combined units convert into each other only when they measure the same thing: m/s and km/h do, m/s and m/s² don’t. The module names both when they don’t fit.',
     'Units written without a separator are read with as few units as possible: *ms* is a millisecond, not a metre-second (write m·s for that), and *mm* is a millimetre.',
-    'Powers are whole numbers, and the amount is held to 12 significant digits.',
+    'Powers are whole numbers, and the amount keeps every digit.',
     'Speed, Acceleration, Viscosity, Magnetic field strength and Exposure are not modules of their own any more: they are combined units. Programs saved with them open as a Combined Quantity.',
   ],
   up: ['constant', 'random', 'wave', 'switch'], down: ['projector', 'text', 'compare', 'math', 'meter'],

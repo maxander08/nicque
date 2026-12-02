@@ -4,13 +4,15 @@ import { addNode, connect, emptyGraph, flatten } from './graph';
 import { CATEGORIES, MODULES, PIN_SPACING, defaultParams, getDef, nodeSize, paramDefsOf, portPosition, resolveParams } from './registry';
 import { GROUPS, PREFIXES, QUANTITIES, UNITS, UNIT_BY_SYM, autoPrefix, fmtQuantity, fromBase, parseQuantity, readUnit, toBase } from './quantities';
 import type { Graph, Params } from './types';
+import { isDec, toNumber, toPlain, type Dec } from './decimal';
 import { LEGACY_GROUPS } from './modules/combinedkit';
 
 const SPEC_UNITS = 'm kg s A K mol cd rad sr Hz N Pa J W C V F Ω S Wb T H °C lm lx Bq Gy Sv kat min h d a t L eV u Da au pc Å bar atm cal dyn erg G Mx Oe St P Gal Ci R rem Torr mmHg kn mph rpm'.split(' ');
 const SPEC_PREFIXES = 'q r y z a f p n μ m c d da h k M G T P E Z Y R Q'.split(' ');
 
 /** Equal to 11 significant digits. */
-const near = (a: number, b: number) => Math.abs(a - b) <= 1e-11 * Math.max(Math.abs(a), Math.abs(b));
+const plain = (v: unknown): number => (isDec(v) ? toNumber(v) : (v as number));
+const near = (a: unknown, b: number) => { const x = plain(a); return Math.abs(x - b) <= 1e-11 * Math.max(Math.abs(x), Math.abs(b)); };
 
 /** One module per kind of quantity. The Combined Quantity module is made of units and has its own tests (combined.test.ts). */
 const qmods = MODULES.filter((m) => m.category === 'Quantities' && m.type !== 'qty-combined');
@@ -108,12 +110,13 @@ describe('quantities: reading <amount><unit>', () => {
     expect(parseQuantity('10\u2126')).toMatchObject({ ok: true, q: { unit: 'Ω' } });
     expect(parseQuantity('1\u212b')).toMatchObject({ ok: true, q: { unit: 'Å' } });
     expect(parseQuantity('21.5°C')).toMatchObject({ ok: true, q: { unit: '°C', base: 294.65 } });
-    expect(parseQuantity('7')).toEqual({ ok: true, amount: 7 });
+    expect(parseQuantity('7')).toMatchObject({ ok: true, amount: 7 });
   });
   it('rejects what isn’t a quantity', () => {
     expect(parseQuantity('km5').ok).toBe(false);
     expect(parseQuantity('5 parsnips').ok).toBe(false);
-    expect(parseQuantity('1e999m').ok).toBe(false);
+    // No amount is too big or too small: it is held digit for digit.
+    expect(parseQuantity('1e999m')).toMatchObject({ ok: true, q: { unit: 'm' } });
     expect(parseQuantity('').ok).toBe(false);
   });
   it('settles ambiguous spellings by the reading module, then by the shorter prefix', () => {
@@ -297,8 +300,9 @@ describe('quantities: Time is a duration you can say', () => {
     const e = t({ span: 1e40 });
     expect(e.out('t', 'quantity')).toBe('1e+40s');
     expect(e.out('t', 'base')).toBe(1e40);
-    expect([e.out('t', 'minute'), e.out('t', 'second'), e.out('t', 'millisecond')]).toEqual([0, 0, 0]);
-    expect(Number.isFinite(e.out('t', 'hour') as number)).toBe(true);
+    // Split exactly, with every digit: 10⁴⁰ s is 2 777 777 777 777 777 777 777 777 777 777 777 777 h 46 min 40 s.
+    expect([e.out('t', 'minute'), e.out('t', 'second'), e.out('t', 'millisecond')]).toEqual([46, 40, 0]);
+    expect(toPlain(e.out('t', 'hour') as Dec)).toBe('2777777777777777777777777777777777777');
   });
 
   it('feeds a time setting: Quantity text drives a Timer Duration pin (including SI prefixes)', () => {

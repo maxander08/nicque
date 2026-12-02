@@ -236,6 +236,9 @@ function piFixed(W: number): bigint {
   return pi;
 }
 
+/** π with `places` digits after the point (cut off, not rounded). */
+export const pi = (places: number): Dec => fromBig(piFixed(places), places);
+
 const ln2Cache = new Map<number, bigint>();
 const ln10Cache = new Map<number, bigint>();
 function atanhInvFixed(n: bigint, W: number): bigint {

@@ -9,6 +9,7 @@ import { ROUTES, SOURCE_KINDS, clearConversions, formatsOf, setRunner, subscribe
 import { projectView } from './modules/behavior';
 import * as F from './formats';
 import { CONV_GROUPS, cFromBase, cToBase, parseConv } from './units';
+import { isDec, toNumber } from './decimal';
 
 function build(spec: { nodes: [string, string, Params?][]; wires?: [string, string, string, string][] }) {
   let g: Graph = emptyGraph();
@@ -189,13 +190,20 @@ describe('Unit Converter', () => {
     expect(e.out('u', 'amount')).toBe(212);
     const k = conv({ group: 'temperature', amount: 0, from: '°F', to: 'K' });
     k.e.runFor(100);
-    expect(k.e.out('u', 'amount')).toBeCloseTo(255.372222, 5);
+    const kv = k.e.out('u', 'amount');
+    expect(isDec(kv) ? toNumber(kv) : (kv as number)).toBeCloseTo(255.372222, 5); // 0 °F is exactly 45967/180 K, a repeating number
   });
 
   it('reads a quantity from text and lets its unit replace the From unit', () => {
     const { e } = conv({ group: 'length', from: 'm', to: 'm', toPrefix: 'k' }, [['c', 'constant', { kind: 'text', value: '26.2mi' }]], [['c', 'out', 'u', 'in']]);
     e.runFor(100);
     expect(e.out('u', 'quantity')).toBe('42.1648128km');
+  });
+
+  it('honors a prefix typed with a non-prefixable source unit, without losing digits', () => {
+    const { e } = conv({ group: 'length', from: 'm', to: 'm' }, [['c', 'constant', { kind: 'text', value: '1.00000000000000000000001kft' }]], [['c', 'out', 'u', 'in']]);
+    e.runFor(100);
+    expect(e.out('u', 'quantity')).toBe('304.800000000000000000003048m');
   });
 
   it('takes a plain number as an amount in the From unit', () => {

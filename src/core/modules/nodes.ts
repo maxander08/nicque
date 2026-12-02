@@ -522,7 +522,7 @@ export const nodes: ModuleDef[] = [
       num('yMin', 'y min', -1, -1e6, 1e6, 0.1, 'The bottom edge of the graph when Auto y range is off.'),
       num('yMax', 'y max', 1, -1e6, 1e6, 0.1, 'The top edge of the graph when Auto y range is off.'),
       num('samples', 'Samples', 200, 20, 2000, 10, 'How many points to work out for each curve. More points make smoother curves.'),
-      num('x', 'Evaluate at x', 0, -1e6, 1e6, 0.1, 'The x used for the y(x) output when X isn’t connected.'),
+      dnum('x', 'Evaluate at x', 0, -1e6, 1e6, 0.1, 'The x used for the y(x) output when X isn’t connected.'),
     ],
     run(c) {
       const exprs = splitEquations(c.str('expr'));
@@ -536,11 +536,16 @@ export const nodes: ModuleDef[] = [
       const data: EquationData = { kind: 'equation', exprs, xMin: c.num('xMin'), xMax: c.num('xMax'), yMin: c.num('yMin'), yMax: c.num('yMax'), yAuto: c.bool('yAuto'), samples: c.num('samples'), t };
       c.emit('eq', data);
       c.emit('text', exprs.join('\n'));
-      const x = c.has('x') ? n(c.get('x')) : c.num('x');
-      const y = fns[0].fn({ x, t });
-      if (Number.isFinite(y)) c.emit('y', y);
+      // y(x) is worked out on exact decimals (every digit of x and of the answer is kept); the plot is sampled in doubles.
+      const xd = c.has('x') ? toDec(c.get('x')) ?? D.ZERO : c.dec('x');
+      const x = D.toNumber(xd);
+      let y: Dec | undefined;
+      try { y = fns[0].exact({ x: xd, t: usesT ? D.div(toDec(c.time) ?? D.ZERO, D.fromInt(1000)) : D.ZERO }); } catch (e) {
+        if (!(e instanceof DecError || e instanceof RangeError)) throw e;
+      }
+      if (y) c.emit('y', packDec(y));
       else { c.emit('y', undefined); c.warn(`y(${fmtNum(x)}) isn’t a finite number.`); }
-      c.view({ count: exprs.length, y: Number.isFinite(y) ? y : undefined });
+      c.view({ count: exprs.length, y: y ? D.toNumber(y) : undefined });
       if (usesT) c.wake(c.tickMs);
     },
     doc: {
