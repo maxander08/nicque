@@ -84,7 +84,8 @@ export const UNITS: UnitDef[] = [
 
 /**
  * Niche, historical and regional units, offered by the Quantities modules on top of the table above. They are kept apart from
- * UNITS because the Unit Converter and the Combined Quantity module are built from UNITS and keep exactly the units they had.
+ * UNITS because UNITS is the part every table shares; the Unit Converter and the Combined Quantity module (core/units.ts) append all of these
+ * as well, so every unit listed here converts there too.
  * Like every other unit they take every SI prefix (so 1 kgf is 1 k + gf, and 1 mmol/s is 1 m + mol/s); where a prefix on a
  * unit would spell another unit of the same kind (nmi, ct), the unit has a spelling that does not (NM, carat).
  */
@@ -260,7 +261,7 @@ export type ParseResult = { ok: true; amount: number; q?: ParsedQuantity } | { o
 
 const NUMBER = /^([+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)\s*(.*)$/;
 /** Typographic look-alikes: micro sign, ohm sign, angstrom sign, ℃, ℉, the masculine ordinal º used as a degree sign, and the plain-keyboard spellings of the subscripted symbols (H2O, a0, G0, Phi0). */
-const normalize = (s: string) => s.replace(/\u2212/g, '-').replace(/\u00b5/g, 'μ').replace(/\u2126/g, 'Ω').replace(/\u212b/g, 'Å').replace(/\u2103/g, '°C').replace(/\u2109/g, '°F').replace(/\u00ba(?=C|F|Ra|R[ée]|De|N|R[øo])/g, '°').replace(/H2O/g, 'H₂O').replace(/(?:Phi|Φ)0$/, 'Φ₀').replace(/([aG])0$/, '$1₀').normalize('NFC');
+export const normalizeQuantityText = (s: string) => s.replace(/\u2212/g, '-').replace(/\u00b5/g, 'μ').replace(/\u2126/g, 'Ω').replace(/\u212b/g, 'Å').replace(/\u2103/g, '°C').replace(/\u2109/g, '°F').replace(/\u00ba(?=C|F|Ra|R[ée]|De|N|R[øo])/g, '°').replace(/H2O/g, 'H₂O').replace(/(?:Phi|Φ)0$/, 'Φ₀').replace(/([aG])0$/, '$1₀').normalize('NFC');
 
 /** Every way the text can be read as prefix + unit. Prefixes and units are both case-sensitive. */
 export function readUnit(text: string): { prefix: string; unit: UnitDef }[] {
@@ -279,7 +280,7 @@ export function readUnit(text: string): { prefix: string; unit: UnitDef }[] {
  * one without a prefix. Text that is only a number has no unit: it is an amount in whatever unit the reader holds.
  */
 export function parseQuantity(input: string, prefer?: string): ParseResult {
-  const m = NUMBER.exec(normalize(input).trim());
+  const m = NUMBER.exec(normalizeQuantityText(input).trim());
   if (!m) return { ok: false, error: `“${input.trim().slice(0, 24)}” isn’t a quantity. Write an amount followed by a unit, like 2.5km.` };
   const amount = Number(m[1]);
   if (!Number.isFinite(amount)) return { ok: false, error: `“${m[1]}” isn’t a finite number.` };

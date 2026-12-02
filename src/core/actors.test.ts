@@ -228,7 +228,7 @@ describe('Unit Converter', () => {
   it('offers only the units of the chosen kind, and falls back when the kind changes', () => {
     const d = getDef('actor-unitconv')!;
     const units = (p: Params) => (paramDefsOf(d, p).find((x) => x.key === 'from') as any).options.map((o: any) => o.value);
-    expect(units({ group: 'temperature' })).toEqual(['°C', '°F', 'K']);
+    expect(units({ group: 'temperature' })).toEqual(['°C', '°F', 'K', '°Ra', '°Ré', '°De', '°N', '°Rø']);
     expect(units({ group: 'length' })).toContain('ft');
     expect(units({ group: 'length' })).not.toContain('kg');
     const r = resolveParams(d, { ...defaultParams(d), group: 'temperature', from: 'ft', to: 'mi' });

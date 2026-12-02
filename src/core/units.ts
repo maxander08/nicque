@@ -1,7 +1,8 @@
-// The Unit Converter and Combined Quantity keep their own table: core `UNITS` plus converter-specific conveniences in `EXTRA`.
-// `NICHE_UNITS` is not appended here, so adding a specialist unit to the Quantities modules does not expand either table. Some
-// everyday units (inches, pounds, °F, gallons …) occur independently in `EXTRA`; it also has converter-only units such as acres and bytes.
-import { GROUPS, PREFIXES, PREFIX_EXP, QUANTITIES, UNITS, tidy, type Group } from './quantities';
+// The Unit Converter and Combined Quantity share one table: core `UNITS`, the converter-specific conveniences in `EXTRA` (acres,
+// bytes, km/h …) and every specialist unit of `NICHE_UNITS` (Réaumur and the other temperature scales, fathoms, grains, statvolts …),
+// so each unit any Quantities module can offer can also be converted here and used as a term of a combined unit.
+// Some everyday units (inches, pounds, °F, gallons …) occur in both `EXTRA` and `NICHE_UNITS`: the `EXTRA` entry is the one kept.
+import { GROUPS, NICHE_UNITS, PREFIXES, PREFIX_EXP, QUANTITIES, UNITS, normalizeQuantityText, tidy, type Group } from './quantities';
 
 export interface ConvUnit {
   sym: string;
@@ -41,7 +42,23 @@ const NEW_GROUPS: (Group & { name: string })[] = [
   { id: 'data', base: 'B', baseName: 'byte', name: 'Digital information' },
 ];
 
-export const CONV_UNITS: ConvUnit[] = [...UNITS.map((u): ConvUnit => ({ ...u })), ...EXTRA];
+/**
+ * The niche units that take SI prefixes here: scientific, metric and CGS units, where a prefix is written in practice (mAh, kvar,
+ * marcsec, mgon, kWh, mmH₂O …). Every other niche unit is customary, imperial or historical (°Ré, fathom, grain, kip …): like ft and
+ * psi it takes no prefix, so the prefix setting is ignored for it. (Typed text such as 1kgf is still read: the prefix scales the unit.)
+ */
+const NICHE_PREFIXED = new Set([
+  'shake', 'tP', 'ls', 'a₀', 'lP', 'me', 'Msun', 'Bi', 'statA', 'ent', 'gon', 'arcmin', 'arcsec', 'sp', 'rps', 'rad/s', 'gf', 'sn', 'mH₂O', 'at', 'Ba', 'pz',
+  'Wh', 'Ha', 'Ry', 'toe', 'tTNT', 'cal/s', 'erg/s', 'VA', 'var', 'Ah', 'e', 'Fr', 'abC', 'statV', 'abV', 'abF', 'statF', 'abΩ', 'statΩ', 'RK', 'mho', 'abS',
+  'statS', 'G₀', 'Vs', 'line', 'Φ₀', 'Wb/m²', 'gamma', 'abH', 'statH', 'cd·sr', 'ph', 'nx', 'Rd', 'dpm', 'dps', 'rd', 'erg/g', 'J/kg', 'U', 'mol/s',
+]);
+/** `NM` (nautical mile) is the spelling of `nmi` that survives a prefix; the converter lists the unit once, as `nmi`, and reads both. */
+const ALIASES: Record<string, string> = { NM: 'nmi' };
+const EXTRA_SYMS = new Set(EXTRA.map((u) => u.sym));
+const CORE_SYMS = new Set(UNITS.map((u) => u.sym));
+const NICHE: ConvUnit[] = NICHE_UNITS.filter((u) => !EXTRA_SYMS.has(u.sym) && !CORE_SYMS.has(u.sym) && !(u.sym in ALIASES)).map((u) => X(u.sym, u.name, u.group, u.factor, !NICHE_PREFIXED.has(u.sym), u.offset));
+
+export const CONV_UNITS: ConvUnit[] = [...UNITS.map((u): ConvUnit => ({ ...u })), ...EXTRA, ...NICHE];
 export const CONV_BY_SYM = new Map(CONV_UNITS.map((u) => [u.sym, u]));
 
 export interface ConvGroup { id: string; name: string; base: string; baseName: string; units: string[] }
@@ -75,17 +92,19 @@ export const CONV_GROUP_BY_ID = new Map(CONV_GROUPS.map((g) => [g.id, g]));
 // ---- conversion ------------------------------------------------------------------------------------------------------------
 
 const POW = (e: number) => Number(`1e${e}`);
-const scale = (prefix: string, u: ConvUnit) => (u.noPrefix ? 1 : POW(PREFIX_EXP[prefix] ?? 0));
+// The prefix setting is cleared before a unit that takes none is converted (`ignoresPrefix`); a prefix that is still there came from
+// typed text (1kft), where it scales the unit exactly as it does in the Quantities modules.
+const scale = (prefix: string) => POW(PREFIX_EXP[prefix] ?? 0);
 
 /** The value of `amount` written with `prefix` and `sym`, in the coherent SI unit of the unit's group. */
 export function cToBase(amount: number, prefix: string, sym: string): number {
   const u = CONV_BY_SYM.get(sym);
-  return u ? amount * scale(prefix, u) * u.factor + (u.offset ?? 0) : NaN;
+  return u ? amount * scale(prefix) * u.factor + (u.offset ?? 0) : NaN;
 }
 /** The amount that, written with `prefix` and `sym`, equals `base`. */
 export function cFromBase(base: number, prefix: string, sym: string): number {
   const u = CONV_BY_SYM.get(sym);
-  return u ? (base - (u.offset ?? 0)) / (scale(prefix, u) * u.factor) : NaN;
+  return u ? (base - (u.offset ?? 0)) / (scale(prefix) * u.factor) : NaN;
 }
 /** Does this unit ignore the prefix setting? */
 export const ignoresPrefix = (sym: string) => !!CONV_BY_SYM.get(sym)?.noPrefix;
@@ -96,7 +115,7 @@ export interface ConvParsed { amount: number; prefix: string; unit: string; grou
 export type ConvParse = { ok: true; amount: number; q?: ConvParsed } | { ok: false; error: string };
 
 const NUMBER = /^([+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)\s*(.*)$/;
-const normalize = (s: string) => s.replace(/\u2212/g, '-').replace(/\u00b5/g, 'μ').replace(/\u2126/g, 'Ω').replace(/\u212b/g, 'Å').replace(/\u2103/g, '°C').replace(/\u2109/g, '°F').replace(/\u00ba(?=[CF])/g, '°');
+const normalize = (s: string) => normalizeQuantityText(s).replace(/NM/g, 'nmi');
 
 /** Read `<amount><unit>`. A spelling that fits two units (cd, au, min) is read as the one of `prefer`, the group being converted. */
 export function parseConv(input: string, prefer: string): ConvParse {
@@ -106,14 +125,16 @@ export function parseConv(input: string, prefer: string): ConvParse {
   if (!Number.isFinite(amount)) return { ok: false, error: `“${m[1]}” isn’t a finite number.` };
   const rest = m[2].trim();
   if (rest === '') return { ok: true, amount };
-  const cands: { prefix: string; unit: ConvUnit }[] = [];
+  // A prefix on a unit that takes none (kft, kgf) is how the Quantities modules write such a unit, so it is a reading: it ranks after
+  // the readings that need no such prefix, but a reading of the kind being converted (mft in a length converter) still ranks first.
+  const cands: { prefix: string; unit: ConvUnit; loose: boolean }[] = [];
   for (const p of ['', ...PREFIXES.map((x) => x.sym)]) {
     if (!rest.startsWith(p)) continue;
     const u = CONV_BY_SYM.get(rest.slice(p.length));
-    if (u && (p === '' || !u.noPrefix)) cands.push({ prefix: p, unit: u });
+    if (u) cands.push({ prefix: p, unit: u, loose: p !== '' && !!u.noPrefix });
   }
   if (!cands.length) return { ok: false, error: `“${rest.slice(0, 16)}” isn’t a known unit.` };
-  cands.sort((a, b) => Number(b.unit.group === prefer) - Number(a.unit.group === prefer) || a.prefix.length - b.prefix.length);
+  cands.sort((a, b) => Number(b.unit.group === prefer) - Number(a.unit.group === prefer) || Number(a.loose) - Number(b.loose) || a.prefix.length - b.prefix.length);
   const { prefix, unit } = cands[0];
   return { ok: true, amount, q: { amount, prefix, unit: unit.sym, group: unit.group, base: cToBase(amount, prefix, unit.sym) } };
 }

@@ -47,12 +47,17 @@ const sup = (n: number) => (n === 1 ? '' : String(n).replace(/\d/g, (d) => SUP[N
 
 // ---- units that can be a term --------------------------------------------------------------------------------------------------
 
-/** Units that already hold a power or a division in their name (m², ft³, km/h): they are built from the plain units here. */
-const isCompoundSymbol = (sym: string) => /[/²³]/.test(sym);
+/**
+ * Units that already hold a power or a division in their name (m², ft³, km/h, BTU/h, cd·sr): they are built from the plain units here.
+ * The square degree is the one exception: it is a solid angle (sr), which °² is not, so it is a term of its own.
+ */
+const isCompoundSymbol = (sym: string) => sym !== 'deg²' && /[/²³·]/.test(sym);
 
 /** Every unit a term can be, in the order the converter lists its groups. */
 export const TERM_UNITS: ConvUnit[] = CONV_UNITS.filter((u) => !isCompoundSymbol(u.sym));
-const BY_LENGTH = TERM_UNITS.map((u) => u.sym).sort((a, b) => b.length - a.length);
+/** The ways a unit is spelled in typed text, longest first: a superscript has become `^2` by the time the text is read. */
+const SPELLINGS: { spelling: string; sym: string }[] = TERM_UNITS.flatMap((u) => [{ spelling: u.sym, sym: u.sym }, ...(u.sym.includes('²') ? [{ spelling: u.sym.replace('²', '^2'), sym: u.sym }] : [])])
+  .sort((a, b) => b.spelling.length - a.spelling.length);
 
 const POW = (e: number) => Number(`1e${e}`);
 
@@ -83,8 +88,8 @@ export function siSymbol(dim: Dim): string {
   return NAMED_BY_DIM.get(dim.join(',')) ?? formatUnit(DIM_KEYS.map((unit, i) => ({ prefix: '', unit, exp: dim[i] })).filter((t) => t.exp !== 0));
 }
 
-/** Size of one `prefix` + `unit` in the unit's own base, with the prefix ignored for units that take none. */
-const termScale = (t: Term, u: ConvUnit) => (u.noPrefix ? 1 : POW(PREFIX_EXP[t.prefix] ?? 0)) * u.factor;
+/** Size of one `prefix` + `unit` in the unit's own base. The settings never put a prefix on a unit that takes none; typed text may (kft). */
+const termScale = (t: Term, u: ConvUnit) => POW(PREFIX_EXP[t.prefix] ?? 0) * u.factor;
 
 /**
  * A single unit with the power 1 keeps its offset (25 °C is 298.15 K). Inside a combination a temperature scale is a difference
@@ -113,7 +118,7 @@ export const sameKind = (a: Term[], b: Term[]) => dimension(a).join(',') === dim
 
 /** `1/s²`, `km/s²`, `N·m`, `kg·m/s²`, `mol/(L·s)`: the unit written the usual way. The empty combination is `1`. */
 export function formatUnit(terms: Term[]): string {
-  const one = (t: Term, e: number) => `${t.prefix}${t.unit}${sup(e)}`;
+  const one = (t: Term, e: number) => (e !== 1 && t.unit.includes('²') ? `(${t.prefix}${t.unit})${sup(e)}` : `${t.prefix}${t.unit}${sup(e)}`);
   const list = mergeTerms(terms);
   const top = list.filter((t) => t.exp > 0).map((t) => one(t, t.exp)).join('·');
   const bottom = list.filter((t) => t.exp < 0).map((t) => one(t, -t.exp));
@@ -155,12 +160,16 @@ const SUPERSCRIPT: Record<string, string> = { '⁰': '0', '¹': '1', '²': '2', 
 function normalize(input: string): string {
   return input
     .replace(/\u2212/g, '-').replace(/\u00b5/g, 'μ').replace(/\u2126/g, 'Ω').replace(/\u212b/g, 'Å').replace(/\u2103/g, '°C').replace(/\u2109/g, '°F')
-    .replace(/\u00ba(?=[CF])/g, '°').replace(/[⋅∙•×*]/g, '·').replace(/÷/g, '/').replace(/\s+per\s+/gi, '/')
+    .replace(/\u00ba(?=C|F|Ra|R[ée]|De|N|R[øo])/g, '°').replace(/NM/g, 'nmi').replace(/H2O/g, 'H₂O').replace(/(?:Phi|Φ)0(?![\d.])/g, 'Φ₀').replace(/([aG])0(?=$|[·/()\s*⋅∙•×÷])/g, '$1₀').replace(/[⋅∙•×*]/g, '·').replace(/÷/g, '/').replace(/\s+per\s+/gi, '/')
     .replace(/[⁻⁺]?[⁰¹²³⁴⁵⁶⁷⁸⁹]+/g, (s) => '^' + [...s].map((ch) => SUPERSCRIPT[ch]).join(''))
     .trim();
 }
 
-/** Split a run such as `Nm`, `kgm2s-2` or `m^2` (no separators) into units. The reading with the fewest units wins, then the fewest prefixes. */
+/**
+ * Split a run such as `Nm`, `kgm2s-2` or `m^2` (no separators) into units. The reading with the fewest units wins, then the fewest
+ * prefixes. A prefix on a unit that takes none (mft, kgf, k°Ré) is how the Quantities modules write such a unit, so it is a reading
+ * too: it beats two units (mft is a milli-foot, not a metre-foot) but not one (min is a minute, not a milli-inch).
+ */
 function readRun(run: string): Term[] | null {
   const memo = new Map<number, { cost: number; terms: Term[] } | null>();
   const best = (i: number): { cost: number; terms: Term[] } | null => {
@@ -169,15 +178,15 @@ function readRun(run: string): Term[] | null {
     let win: { cost: number; terms: Term[] } | null = null;
     for (const p of ['', ...PREFIXES.map((x) => x.sym)]) {
       if (!run.startsWith(p, i)) continue;
-      for (const sym of BY_LENGTH) {
-        if (!run.startsWith(sym, i + p.length)) continue;
-        if (p !== '' && CONV_BY_SYM.get(sym)!.noPrefix) continue;
-        let j = i + p.length + sym.length, exp = 1;
+      for (const { spelling, sym } of SPELLINGS) {
+        if (!run.startsWith(spelling, i + p.length)) continue;
+        const unprefixed = p !== '' && CONV_BY_SYM.get(sym)!.noPrefix;
+        let j = i + p.length + spelling.length, exp = 1;
         const m = /^\^?([+-]?\d+)/.exec(run.slice(j));
         if (m) { exp = Number(m[1]); j += m[0].length; }
         const rest = best(j);
         if (!rest) continue;
-        const cost = 100 + (p ? 1 : 0) + rest.cost;
+        const cost = 100 + (p ? 1 : 0) + (unprefixed ? 50 : 0) + rest.cost;
         if (!win || cost < win.cost) win = { cost, terms: [{ prefix: p, unit: sym, exp }, ...rest.terms] };
       }
     }

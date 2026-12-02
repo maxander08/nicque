@@ -45,13 +45,14 @@ describe('niche units: the table', () => {
     for (const u of NICHE_UNITS) expect(QUANTITIES.some((q) => q.units.includes(u.sym)), `${u.sym} is offered by no module`).toBe(true);
   });
 
-  it('keeps niche-only units out of the Unit Converter and Combined Quantity tables', () => {
-    for (const sym of ['°Ra', '°Ré', '°De', '°N', '°Rø', 'fn', 'mo', 'tP', 'NM', 'a₀', 'Bi', 'statA', 'lbmol', 'Φ₀']) {
-      expect(CONV_BY_SYM.has(sym), `Unit Converter/${sym}`).toBe(false);
-      expect(TERM_UNITS.some((u) => u.sym === sym), `Combined Quantity/${sym}`).toBe(false);
+  it('offers the niche units in the Unit Converter and Combined Quantity tables as well', () => {
+    for (const sym of ['°Ra', '°Ré', '°De', '°N', '°Rø', 'fn', 'mo', 'tP', 'a₀', 'Bi', 'statA', 'lbmol', 'Φ₀']) {
+      expect(CONV_BY_SYM.has(sym), `Unit Converter/${sym}`).toBe(true);
+      expect(TERM_UNITS.some((u) => u.sym === sym), `Combined Quantity/${sym}`).toBe(true);
     }
+    expect(CONV_BY_SYM.has('nmi')).toBe(true); // the nautical mile is listed once, as nmi; NM is read as the same unit
     expect(CONV_BY_SYM.has('°F')).toBe(true); // pre-existing converter unit
-    expect(TERM_UNITS.some((u) => u.sym === '°F')).toBe(true); // Combined Quantity still uses its own converter table
+    expect(TERM_UNITS.some((u) => u.sym === '°F')).toBe(true);
   });
 
   it('no prefix + unit spelling is read two ways inside one kind of quantity', () => {

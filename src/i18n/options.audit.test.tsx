@@ -36,6 +36,7 @@ for (const k of FILE_KINDS) DATA_FACES[k.type] = /^[.A-Z0-9\s]+$/;
 const UNIT_TOKEN = /^[A-Za-z°μΩÅ$€£¥/·²³₂‾⁰¹²³⁴⁵⁶⁷⁸⁹\s]{1,9}$/;
 const ROUTE = /^[A-Za-z0-9.·]{1,6}( → [A-Za-z0-9.·]{1,6})?$/;
 DATA_FACES['actor-unitconv'] = /^(?:[←→]\s*)?[-−+]?[\d.]/;
+DATA_FACES['qty-combined'] = /^[-−+\d.eE\s]*[A-Za-zμΩÅ°/·²³₂‾⁰¹²³⁴⁵⁶⁷⁸⁹()^]{1,24}$/; // <amount><units>: the unit symbols (arcmin/s, carat·s) are Latin in every language
 DATA_FACES['actor-fileconv'] = ROUTE;
 DATA_FACES['actor-numfmt'] = /^[-−+]?[\d.]/; // a formatted number: digits, a point, an exponent (1.235e+3)
 const SYMBOLS = /\b(Hz|UTC)\b/g;
