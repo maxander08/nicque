@@ -23,7 +23,7 @@ export function Rich({ x: en }: { x: string }) {
   );
 }
 
-export const TYPE_COLOR: Record<string, string> = { num: '#6fd3ee', bool: '#3ddc97', text: '#f7c52b', image: '#ff8a50', data: '#c08bff', any: '#a8a8a8' };
+export const TYPE_COLOR: Record<string, string> = { num: '#6fd3ee', bool: '#3ddc97', text: '#f7c52b', image: '#ff8a50', data: '#c08bff', equation: '#c08bff', any: '#a8a8a8' };
 
 import { tr, trFace } from '../../i18n';
 

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactElement } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactElement } from 'react';
 import type { CompoundDef, Edge, ModuleDef, NodeInst, ParamDef } from '../core/types';
 import { SETTING_PREFIX, getDef, isThirdParty, nodeTitle, paramDefsOf, portList } from '../core/registry';
 import { packageById } from '../core/packages';
@@ -21,6 +21,9 @@ import { PROVIDER_BY_TYPE, isThirdPartyType } from '../core/thirdparty';
 import { Checkbox, Combo, FilePick, RadioGroup, Select, Slider, Stepper } from './controls';
 import { ExactValuePanel, FileConverterPanel, ProjectorPanel, UnitConverterPanel } from './ActorPanel';
 import { CalculusPanel } from './EnginePanel';
+import { NesParam } from './NesParam';
+import { LinAlgPanel, LinAlgResult } from './LinAlgPanel';
+import { NesKeyboard } from '../nes/NesUI';
 import { FILE_KIND_BY_TYPE } from '../core/files';
 import { getLang, tr, trFace } from '../i18n';
 
@@ -139,7 +142,7 @@ function DurationField({ id, p, base, value, onChange }: { id?: string; p: Numbe
   );
 }
 
-function ParamRow({ p, value, onChange, onAction, onDisconnect, driven }: { p: ParamDef; value: unknown; onChange: (v: unknown) => void; onAction?: (c: string) => void; onDisconnect?: () => void; driven?: boolean }) {
+function ParamRow({ p, value, onChange, onAction, onDisconnect, driven, companion }: { p: ParamDef; value: unknown; onChange: (v: unknown) => void; onAction?: (c: string) => void; onDisconnect?: () => void; driven?: boolean; companion?: unknown }) {
   const id = `f-${p.key}`;
   let control: ReactElement;
   switch (p.kind) {
@@ -152,7 +155,7 @@ function ParamRow({ p, value, onChange, onAction, onDisconnect, driven }: { p: P
     case 'bool': control = (
       <button id={id} role="switch" aria-checked={!!value} className={`toggle ${value ? 'on' : ''}`} onClick={() => onChange(!value)}><i /><span className="sr">{p.label}</span></button>
     ); break;
-    case 'text': control = p.multiline ? (
+    case 'text': control = p.nesKey ? <NesParam p={p} value={value} companion={companion} onChange={onChange} check={p.nesMulti} /> : p.multiline ? (
       <textarea id={id} rows={3} value={String(value ?? '')} maxLength={p.maxLength} placeholder={p.placeholder} spellCheck={false} data-var-skip={p.noSuggest ? '' : undefined} onChange={(e) => onChange(e.target.value)} />
     ) : (
       p.suggest
@@ -430,6 +433,8 @@ function NodePanel({ id }: { id: string }) {
       {node.type === 'actor-unitconv' && <Section title={tr("Result")}><UnitConverterPanel node={node} /></Section>}
       {node.type === 'actor-numfmt' && <Section title={tr("Result")}><ExactValuePanel node={node} field="text" hint={tr('The full result, every digit. The node face only shows as much as fits.')} /></Section>}
       {node.type === 'engine-calculus' && <Section title={tr("Analysis")}><CalculusPanel node={node} /></Section>}
+      {node.type === 'engine-linalg' && <Section title={tr("Matrices and vectors")}><LinAlgPanel node={node} /></Section>}
+      {node.type === 'engine-linalg' && <Section title={tr("Result")}><LinAlgResult node={node} /></Section>}
       {node.type === 'decimal' && <Section title={tr("Exact value")}><ExactValuePanel node={node} field="chip" hint={tr('Every digit of the number, never rounded. Use a Number Formatter to round it.')} /></Section>}
       {isThirdPartyType(node.type) && <Section title={tr(PROVIDER_BY_TYPE.get(node.type)?.medium === 'video' ? "Video" : "Music")}><ThirdPartyPanel node={node} /></Section>}
       {FILE_KIND_BY_TYPE.has(node.type) && <Section title={tr("File")}><FileInspector node={node} kind={FILE_KIND_BY_TYPE.get(node.type)!} /></Section>}
@@ -441,7 +446,10 @@ function NodePanel({ id }: { id: string }) {
             const inputEdge = p.kind !== 'action' ? settingEdge(p.key) : undefined;
             const driven = !!inputEdge;
             const v = (driven && rt?.driven ? rt.live[p.key] : undefined) ?? node.params[p.key] ?? (p as any).default;
-            return <ParamRow key={p.key} p={p} value={v} driven={driven} onDisconnect={inputEdge ? () => st.removeEdge(inputEdge.id) : undefined} onChange={(val) => st.setNodeParams(id, { [p.key]: val }, p.key)} onAction={(c) => { engine.command(id, c); st.toast(tr("Done."), 'ok'); }} />;
+            const nesKey = p.kind === 'text' ? p.nesKey : undefined;
+            const row = <ParamRow key={p.key} p={p} value={v} driven={driven} companion={nesKey ? node.params[nesKey] : undefined} onDisconnect={inputEdge ? () => st.removeEdge(inputEdge.id) : undefined} onChange={(val) => (nesKey && val && typeof val === 'object' ? st.setNodeParams(id, { [p.key]: (val as { text: string }).text, [nesKey]: (val as { json: string }).json }, p.key) : st.setNodeParams(id, { [p.key]: val }, p.key))} onAction={(c) => { engine.command(id, c); st.toast(tr("Done."), 'ok'); }} />;
+            // the mathematical keyboard sits right under the first equation editor and types into whichever one has the focus
+            return nesKey && !driven && defs.find((q) => q.kind === 'text' && q.nesKey) === p ? <Fragment key={p.key}>{row}<NesKeyboard /></Fragment> : row;
           })}
         </Section>
       )}

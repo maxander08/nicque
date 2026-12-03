@@ -1,0 +1,228 @@
+// NES user interface: the expression view, the structured editor, the keyboard and the list-of-expressions field.
+// All glyphs come from the typesetter (Mono font + geometry); this file only turns its boxes into SVG.
+import { memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import './nes.css';
+import { tr } from '../i18n';
+import { useStore } from '../state/store';
+import { NesEditor, placeCaret } from './editor';
+import { ASC, DESC, MATH_FONT_FAMILY, typeset, type Box, type PathStep, type Stop } from './typeset';
+import { big, cases, cst, deriv, frac, fn, group, id, lim, matrix, num, op, pow, root, sub, type Row } from './model';
+
+void MATH_FONT_FAMILY;
+
+/** A spoken, translated label for structured math; the equation itself remains unchanged on screen. */
+function spokenRowText(row: Row): string {
+  return row.map((n) => {
+    switch (n.t) {
+      case 'frac': return tr('({numerator}) over ({denominator})', { numerator: spokenRowText(n.s?.n ?? []), denominator: spokenRowText(n.s?.d ?? []) });
+      case 'pow': return tr('{base} to the power {exponent}', { base: spokenRowText(n.s?.b ?? []), exponent: spokenRowText(n.s?.e ?? []) });
+      case 'sub': return tr('{base} sub {index}', { base: spokenRowText(n.s?.b ?? []), index: spokenRowText(n.s?.i ?? []) });
+      case 'root': return n.s?.n
+        ? tr('root {index} of {value}', { index: spokenRowText(n.s.n), value: spokenRowText(n.s.x ?? []) })
+        : tr('square root of {value}', { value: spokenRowText(n.s?.x ?? []) });
+      case 'group': return `(${spokenRowText(n.s?.x ?? [])})`;
+      case 'matrix': return tr('{rows} by {columns} matrix', { rows: Number(n.a?.r), columns: Number(n.a?.c) });
+      case 'big': {
+        const values = { expression: spokenRowText(n.s?.x ?? []), lower: spokenRowText(n.s?.lo ?? []), upper: spokenRowText(n.s?.hi ?? []) };
+        const phrases: Record<string, string> = {
+          sum: 'sum of {expression} from {lower} to {upper}', prod: 'product of {expression} from {lower} to {upper}',
+          int: 'integral of {expression} from {lower} to {upper}', iint: 'double integral of {expression} from {lower} to {upper}',
+          iiint: 'triple integral of {expression} from {lower} to {upper}', oint: 'contour integral of {expression} from {lower} to {upper}',
+        };
+        const phrase = phrases[n.v ?? ''];
+        return phrase ? tr(phrase, values) : n.v ?? 'operator';
+      }
+      case 'lim': return tr('limit of {expression} as {variable} approaches {value}', { expression: spokenRowText(n.s?.x ?? []), variable: spokenRowText(n.s?.v ?? []), value: spokenRowText(n.s?.to ?? []) });
+      case 'deriv': return tr('{kind} of {expression} with respect to {variable}', {
+        kind: tr(n.v === '∂' ? 'Partial derivative' : 'Derivative'), expression: spokenRowText(n.s?.f ?? []), variable: spokenRowText(n.s?.x ?? []),
+      });
+      case 'cases': return tr('piecewise expression with {count} cases', { count: Number(n.a?.n) || 0 });
+      default: return n.v ?? n.t;
+    }
+  }).join(' ');
+}
+
+function Items({ box }: { box: Box }) {
+  return (
+    <>
+      {box.items.map((it, k) => it.k === 't'
+        ? <text key={k} className="nes-t" x={it.x} y={it.y} fontSize={it.z} xmlSpace="preserve">{it.s}</text>
+        : it.k === 'p'
+          ? <path key={k} d={it.d} strokeWidth={it.w} />
+          : <rect key={k} className="nes-ph" x={it.x} y={it.y} width={it.w} height={it.h} rx={1} />)}
+    </>
+  );
+}
+
+/** A static, typeset expression. */
+export const NesView = memo(function NesView({ row, size = 14, label, className }: { row: Row; size?: number; label?: string; className?: string }) {
+  useStore((s) => s.settings.language); // refresh the accessible description after a language switch
+  const ts = useMemo(() => typeset(row, size), [row, size]);
+  const pad = Math.max(2, size * 0.12);
+  const { box } = ts;
+  const W = box.w + 2 * pad, H = box.a + box.d + 2 * pad;
+  return (
+    <svg className={`nes${className ? ` ${className}` : ''}`} width={W} height={H} viewBox={`${-pad} ${-box.a - pad} ${W} ${H}`} role="img" aria-label={label ?? spokenRowText(row)} data-missing={ts.missing.join('') || undefined}>
+      <Items box={box} />
+    </svg>
+  );
+});
+
+// ---- the active editor (the keyboard types into it) ----------------------------------------------------------------------------------
+interface Active { editor: NesEditor; focus: () => void }
+let active: Active | null = null;
+const activeSubs = new Set<() => void>();
+const setActive = (a: Active | null) => { active = a; activeSubs.forEach((f) => f()); };
+const useActive = () => useSyncExternalStore((f) => { activeSubs.add(f); return () => { activeSubs.delete(f); }; }, () => active);
+
+const samePath = (a: PathStep[], b: PathStep[]) => a.length === b.length && a.every((s, i) => s.i === b[i].i && s.slot === b[i].slot);
+const findStop = (stops: Stop[], path: PathStep[], index: number) => stops.find((s) => s.index === index && samePath(s.path, path));
+
+/** The structured editor for one expression. */
+export function NesEditorView({ editor, size = 18, label, onChange, invalid }: { editor: NesEditor; size?: number; label: string; onChange?: (row: Row) => void; invalid?: boolean }) {
+  useStore((s) => s.settings.language);
+  const state = useSyncExternalStore(editor.subscribe, editor.getState);
+  const ts = useMemo(() => typeset(state.root, size, { edit: true }), [state.root, size]);
+  const ref = useRef<HTMLDivElement>(null);
+  const [focused, setFocused] = useState(false);
+  const last = useRef(state.root);
+  useEffect(() => { if (state.root !== last.current) { last.current = state.root; onChange?.(state.root); } }, [state.root, onChange]);
+  const { box, } = ts;
+  const pad = 4;
+  const W = Math.max(box.w + 2 * pad, 24), H = box.a + box.d + 2 * pad;
+  const caret = findStop(box.stops, state.caret.path, state.caret.index);
+  const anchor = state.anchor !== null ? findStop(box.stops, state.caret.path, state.anchor) : undefined;
+
+  const pick = (e: React.PointerEvent<SVGSVGElement>, extend: boolean) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    const x = ((e.clientX - r.left) / r.width) * W - pad, y = ((e.clientY - r.top) / r.height) * H - box.a - pad;
+    let best: Stop | null = null, bs = Infinity;
+    for (const s of box.stops) {
+      const dy = y < s.y0 ? s.y0 - y : y > s.y1 ? y - s.y1 : 0;
+      const sc = (x - s.x) ** 2 + (dy * 3) ** 2 - s.path.length * 0.01;
+      if (sc < bs) { bs = sc; best = s; }
+    }
+    if (best) { const b = best; editor.apply((s) => placeCaret(s, b.path, b.index, extend)); }
+  };
+  const self = useMemo<Active>(() => ({ editor, focus: () => ref.current?.focus() }), [editor]);
+  useEffect(() => { if (focused) setActive(self); }, [focused, self]);
+  return (
+    <div ref={ref} className={`nes-ed${invalid ? ' bad' : ''}`} tabIndex={0} role="textbox" aria-multiline="false" aria-label={`${label}: ${spokenRowText(state.root) || tr('empty')}`} data-nes-editor
+      onFocus={() => { setFocused(true); setActive(self); }} onBlur={() => setFocused(false)}
+      onKeyDown={(e) => { if (editor.key(e)) { e.preventDefault(); e.stopPropagation(); } else e.stopPropagation(); }}>
+      <svg className="nes" width={W} height={H} viewBox={`${-pad} ${-box.a - pad} ${W} ${H}`} onPointerDown={(e) => { ref.current?.focus(); pick(e, e.shiftKey); }} aria-hidden="true" style={{ touchAction: 'none' }}>
+        {anchor && caret && <rect className="nes-sel" x={Math.min(anchor.x, caret.x)} y={-ASC * size} width={Math.abs(anchor.x - caret.x)} height={(ASC + DESC) * size} />}
+        <Items box={box} />
+        {caret && focused && <line className="nes-caret" x1={caret.x} x2={caret.x} y1={caret.y0} y2={caret.y1} />}
+      </svg>
+    </div>
+  );
+}
+
+// ---- keyboard ---------------------------------------------------------------------------------------------------------------------
+const X = (): Row => [id('x')];
+const KEY_FACES: Record<string, Row> = {
+  frac: [frac([], [])], pow: [pow(X(), [])], square: [pow(X(), [num('2')])], sub: [sub(X(), [])],
+  sqrt: [root([])], nroot: [root([], [])], paren: [group([])], bracket: [group([], '[', ']')], brace: [group([], '{', '}')], abs: [group([], '|', '|')], norm: [group([], '‖', '‖')],
+  sum: [big('sum')], prod: [big('prod')], int: [big('int')], iint: [big('iint')], iiint: [big('iiint')], oint: [big('oint')], lim: [lim([id('x')], [num('0')], [])],
+  deriv: [deriv('d', [id('f')], [id('x')])], partial: [deriv('∂', [id('f')], [id('x')])],
+  matrix2: [matrix(2, 2)], matrix3: [matrix(3, 3)], vector2: [matrix(2, 1)], vector3: [matrix(3, 1)], det2: [matrix(2, 2, undefined, '|')], cases2: [cases(2)],
+};
+const faceOf = (token: string): Row => {
+  if (KEY_FACES[token]) return KEY_FACES[token];
+  const [kind, ...rest] = token.split(':'), v = rest.join(':');
+  if (kind === 'fn') return [fn(v)];
+  if (kind === 'const') return [cst(v)];
+  if (kind === 'op') return [op(v)];
+  if (kind === 'id') return [id(v)];
+  if (kind === 'char') return /\d/.test(v) ? [num(v)] : [op(v)];
+  return /^\d$/.test(token) ? [num(token)] : /^\.$/.test(token) ? [op('.')] : [id(token)];
+};
+const GREEK_L = 'αβγδεζηθικλμνξορστυφχψω'.split('').map((g) => `id:${g}`);
+const GREEK_U = 'ΓΔΘΛΞΠΣΦΨΩ'.split('').map((g) => `id:${g}`);
+interface Tab { id: string; label: string; keys: string[] }
+export const KEY_TABS: Tab[] = [
+  { id: 'arith', label: 'Arithmetic', keys: ['7', '8', '9', 'op:÷', '4', '5', '6', 'op:×', '1', '2', '3', 'op:−', '0', 'char:.', 'op:,', 'op:+', 'op:·', 'op:±', 'op:!', 'op:%', 'paren', 'const:π', 'const:e', 'const:∞'] },
+  { id: 'rel', label: 'Relations', keys: ['op:=', 'op:≠', 'op:<', 'op:>', 'op:≤', 'op:≥', 'op:≈', 'op:→', 'op:⇒', 'op:∈', 'op:∉', 'op:⊂', 'op:⊆', 'op:∪', 'op:∩'] },
+  { id: 'frac', label: 'Fractions and powers', keys: ['frac', 'pow', 'square', 'sub'] },
+  { id: 'root', label: 'Roots and delimiters', keys: ['sqrt', 'nroot', 'paren', 'bracket', 'brace', 'abs', 'norm'] },
+  { id: 'sum', label: 'Sums and products', keys: ['sum', 'prod'] },
+  { id: 'int', label: 'Integrals and limits', keys: ['int', 'iint', 'iiint', 'oint', 'lim'] },
+  { id: 'der', label: 'Derivatives', keys: ['deriv', 'partial'] },
+  { id: 'fn', label: 'Functions', keys: ['sin', 'cos', 'tan', 'sec', 'csc', 'cot', 'asin', 'acos', 'atan', 'sinh', 'cosh', 'tanh', 'ln', 'log', 'exp', 'min', 'max', 'floor', 'ceil', 'sign'].map((f) => `fn:${f}`) },
+  { id: 'greek', label: 'Greek letters', keys: [...GREEK_L, ...GREEK_U] },
+  { id: 'mat', label: 'Matrices and vectors', keys: ['matrix2', 'matrix3', 'vector2', 'vector3', 'det2', 'cases2'] },
+];
+const KEY_NAMES: Record<string, string> = {
+  frac: 'Fraction', pow: 'Power', square: 'Square', sub: 'Subscript', sqrt: 'Square root', nroot: 'Root with an index', paren: 'Parentheses', bracket: 'Brackets', brace: 'Braces', abs: 'Absolute value', norm: 'Norm',
+  sum: 'Summation', prod: 'Product', int: 'Integral', iint: 'Double integral', iiint: 'Triple integral', oint: 'Contour integral', lim: 'Limit', deriv: 'Derivative', partial: 'Partial derivative',
+  matrix2: 'Matrix 2×2', matrix3: 'Matrix 3×3', vector2: 'Vector of 2', vector3: 'Vector of 3', det2: 'Determinant 2×2', cases2: 'Piecewise definition',
+};
+const Icon = ({ d }: { d: string }) => <svg className="nes-icon" viewBox="0 0 24 24" aria-hidden="true"><path d={d} /></svg>;
+const NAV: { token: string; label: string; d: string }[] = [
+  { token: 'left', label: 'Move left', d: 'M15 5l-7 7 7 7' }, { token: 'right', label: 'Move right', d: 'M9 5l7 7-7 7' },
+  { token: 'up', label: 'Move up', d: 'M5 15l7-7 7 7' }, { token: 'down', label: 'Move down', d: 'M5 9l7 7 7-7' },
+  { token: 'backspace', label: 'Delete backward', d: 'M21 5H9l-6 7 6 7h12zM12 9l6 6M18 9l-6 6' }, { token: 'delete', label: 'Delete forward', d: 'M3 5h12l6 7-6 7H3zM12 9l-6 6M6 9l6 6' },
+  { token: 'clear', label: 'Clear the expression', d: 'M6 6l12 12M18 6L6 18' },
+];
+
+export function NesKeyboard({ extraTabs }: { extraTabs?: Tab[] }) {
+  const act = useActive();
+  const [tab, setTab] = useState('arith');
+  const tabs = extraTabs ? [...KEY_TABS, ...extraTabs] : KEY_TABS;
+  const cur = tabs.find((t) => t.id === tab) ?? tabs[0];
+  const run = useCallback((token: string) => { if (!active) return; active.editor.token(token); active.focus(); }, []);
+  const noDown = (e: React.SyntheticEvent) => e.preventDefault();
+  const nameOf = (tk: string) => KEY_NAMES[tk] ? tr(KEY_NAMES[tk]) : tk.replace(/^\w+:/, '');
+  return (
+    <div className="nes-kb" role="group" aria-label={tr('Mathematical keyboard')}>
+      <div className="nes-tabs" role="tablist" aria-label={tr('Keyboard sections')}>
+        {tabs.map((t) => <button key={t.id} type="button" role="tab" className="btn sm" aria-pressed={t.id === cur.id} aria-selected={t.id === cur.id} onMouseDown={noDown} onClick={() => setTab(t.id)}>{tr(t.label)}</button>)}
+      </div>
+      <div className="nes-keys" role="tabpanel">
+        {cur.keys.map((tk) => <button key={tk} type="button" className="nes-key" disabled={!act} aria-label={nameOf(tk)} title={nameOf(tk)} onMouseDown={noDown} onClick={() => run(tk)}><NesView row={faceOf(tk)} size={tk in KEY_FACES ? 12 : 15} label={nameOf(tk)} /></button>)}
+      </div>
+      <div className="nes-nav">
+        {NAV.map((n) => <button key={n.token} type="button" className="nes-key" disabled={!act} aria-label={tr(n.label)} title={tr(n.label)} onMouseDown={noDown} onClick={() => run(n.token)}><Icon d={n.d} /></button>)}
+        <button type="button" className="nes-key" disabled={!act || !act.editor.canUndo()} aria-label={tr('Undo')} title={tr('Undo')} onMouseDown={noDown} onClick={() => { act?.editor.undo(); act?.focus(); }}><Icon d="M9 14L4 9l5-5M4 9h10a6 6 0 010 12h-3" /></button>
+        <button type="button" className="nes-key" disabled={!act || !act.editor.canRedo()} aria-label={tr('Redo')} title={tr('Redo')} onMouseDown={noDown} onClick={() => { act?.editor.redo(); act?.focus(); }}><Icon d="M15 14l5-5-5-5M20 9H10a6 6 0 000 12h3" /></button>
+      </div>
+    </div>
+  );
+}
+
+// ---- a list of expressions ---------------------------------------------------------------------------------------------------------------
+/**
+ * The field the inspector shows for an equation setting. `rows` is the stored structure; every change reports the new list.
+ * With `multi`, expressions can be added and removed without any limit.
+ */
+export function NesField({ rows, onChange, multi = false, label, errors }: { rows: Row[]; onChange: (rows: Row[]) => void; multi?: boolean; label: string; errors?: (string | undefined)[] }) {
+  const editors = useRef<NesEditor[]>([]);
+  const [, bump] = useState(0);
+  const lastEmitted = useRef<string>('');
+  // keep one editor per expression; rebuild when the stored structure changed from outside (undo of the whole app, a pin, another load)
+  const key = JSON.stringify(rows);
+  if (key !== lastEmitted.current) {
+    const ed = editors.current;
+    rows.forEach((r, i) => { if (!ed[i] || JSON.stringify(ed[i].state.root) !== JSON.stringify(r)) ed[i] = new NesEditor(r); });
+    ed.length = rows.length;
+  }
+  useEffect(() => { const e = editors.current[0]; if (e && !active) setActive({ editor: e, focus: () => {} }); }, []);
+  const emit = useCallback(() => { const next = editors.current.map((e) => e.state.root); lastEmitted.current = JSON.stringify(next); onChange(next); }, [onChange]);
+  const add = () => { editors.current.push(new NesEditor([])); emit(); bump((n) => n + 1); };
+  const remove = (i: number) => { editors.current.splice(i, 1); if (!editors.current.length) editors.current.push(new NesEditor([])); emit(); bump((n) => n + 1); };
+  return (
+    <div className="nes-field">
+      {editors.current.map((ed, i) => (
+        <div className="nes-item" key={i}>
+          {multi && <span className="nes-n" aria-hidden="true">{i + 1}</span>}
+          <NesEditorView editor={ed} label={multi ? `${label} ${i + 1}` : label} onChange={emit} invalid={!!errors?.[i]} />
+          {multi && editors.current.length > 1 && <button type="button" className="btn sm" aria-label={tr('Remove this expression')} title={tr('Remove this expression')} onClick={() => remove(i)}>−</button>}
+        </div>
+      ))}
+      {errors?.filter(Boolean).map((m, i) => <p key={i} className="nes-msg bad" role="alert">{m}</p>)}
+      {multi && <button type="button" className="btn sm" onClick={add}>{tr('Add an expression')}</button>}
+      {editors.current.every((e) => e.state.root.length === 0) && <p className="nes-msg">{tr('Type with the keyboard, or use the mathematical keyboard below.')}</p>}
+    </div>
+  );
+}

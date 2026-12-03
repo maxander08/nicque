@@ -1,7 +1,7 @@
 // Core data model for Nicque. Pure data, no browser objects.
 import type { Dec } from './decimal';
 
-export type PortType = 'num' | 'bool' | 'text' | 'image' | 'data' | 'any';
+export type PortType = 'num' | 'bool' | 'text' | 'image' | 'data' | 'equation' | 'any';
 export type Side = 'top' | 'bottom' | 'left' | 'right';
 
 export interface PortDef {
@@ -47,7 +47,7 @@ interface ParamBase {
 export type ParamDef =
   | (ParamBase & { kind: 'number'; min: number; max: number; step: number; default: number; unit?: string; /** A duration: shown and typed as “2 h 40 min”, held as a plain number in this unit (seconds or milliseconds). */ time?: 's' | 'ms'; /** The setting may hold any number of digits (kept as text when a double cannot hold them). Read it with ctx.dec(). */ exact?: boolean })
   | (ParamBase & { kind: 'select'; options: SelectOption[]; default: string })
-  | (ParamBase & { kind: 'text'; default: string; multiline?: boolean; maxLength?: number; placeholder?: string; /** Autocomplete suggestions offered by the inspector. The value is still free text. */ suggest?: () => string[] })
+  | (ParamBase & { kind: 'text'; default: string; /** This text is an equation edited with NES; the key names the hidden setting that stores its structure. */ nesKey?: string; /** The setting holds a list of expressions, one per line. */ nesMulti?: boolean; multiline?: boolean; maxLength?: number; placeholder?: string; /** Autocomplete suggestions offered by the inspector. The value is still free text. */ suggest?: () => string[] })
   | (ParamBase & { kind: 'bool'; default: boolean })
   | (ParamBase & { kind: 'action'; command: string });
 

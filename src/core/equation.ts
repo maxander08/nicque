@@ -2,6 +2,7 @@
 // sampler used by the Equation node and the Meter's graph view. Pure logic, testable in Node.
 
 import { exactAlgebra, type ExactFn } from './equationexact';
+import type { Row } from '../nes/model';
 
 // ---- evaluation -----------------------------------------------------------------------------------------------
 
@@ -256,6 +257,8 @@ export interface EquationData {
   kind: 'equation';
   /** One expression per curve, exactly as typed (a leading "y =" is allowed). */
   exprs: string[];
+  /** The same expressions as canonical NES structure (the source of truth; `exprs` is derived from it). Absent on equations made before NES. */
+  nes?: Row[];
   xMin: number;
   xMax: number;
   /** Fixed y range, used when yAuto is false. */

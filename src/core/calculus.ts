@@ -9,8 +9,8 @@ import {
 import { tr } from '../i18n';
 
 export type Fn = (x: number) => number;
-export type CalcMode = 'derivative' | 'integral' | 'limit' | 'series' | 'curve';
-export const CALC_MODES: CalcMode[] = ['derivative', 'integral', 'limit', 'series', 'curve'];
+export type CalcMode = 'derivative' | 'integral' | 'limit' | 'series' | 'curve' | 'multivar';
+export const CALC_MODES: CalcMode[] = ['derivative', 'integral', 'limit', 'series', 'curve', 'multivar'];
 
 // ---- numeric tools ---------------------------------------------------------------------------------------------------------
 

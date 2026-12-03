@@ -2,6 +2,7 @@ import type { Plot } from '../core/equation';
 import { tr } from '../i18n';
 import { niceTicks } from '../core/equation';
 import { fmtNum } from '../core/util';
+import '../nes/nes.css';
 
 /** Curve colours: the first is the Meter's white, the rest are the environment's family accents. */
 export const CURVE_COLORS = ['#ffffff', '#2fd9cf', '#ffc933', '#ff8a50', '#a259ff', '#3ddc97', '#6fd3ee', '#ff5f8f'];
@@ -51,8 +52,8 @@ export function EquationPlot({ plot, detail = false, className }: { plot: Plot; 
       <title>{title}</title>
       <defs><clipPath id={clipId}><rect x={pad.l} y={pad.t} width={iw} height={ih} /></clipPath></defs>
       {detail && <rect x={pad.l} y={pad.t} width={iw} height={ih} fill="none" stroke={AXIS} strokeOpacity={0.18} />}
-      {detail && xt.map((v) => <g key={`x${v}`}><line x1={X(v)} x2={X(v)} y1={pad.t + ih} y2={pad.t + ih + 4} {...axisProps} /><text x={X(v)} y={pad.t + ih + 18} fontSize={fs} fill={AXIS} textAnchor="middle" opacity={0.85}>{fmtNum(v, 2)}</text></g>)}
-      {detail && yt.map((v) => <g key={`y${v}`}><line x1={pad.l - 4} x2={pad.l} y1={Y(v)} y2={Y(v)} {...axisProps} /><text x={pad.l - 8} y={Y(v) + 4} fontSize={fs} fill={AXIS} textAnchor="end" opacity={0.85}>{fmtNum(v, 2)}</text></g>)}
+      {detail && xt.map((v) => <g key={`x${v}`}><line x1={X(v)} x2={X(v)} y1={pad.t + ih} y2={pad.t + ih + 4} {...axisProps} /><text className="nes-t" x={X(v)} y={pad.t + ih + 18} fontSize={fs} fill={AXIS} textAnchor="middle" opacity={0.85}>{fmtNum(v, 2)}</text></g>)}
+      {detail && yt.map((v) => <g key={`y${v}`}><line x1={pad.l - 4} x2={pad.l} y1={Y(v)} y2={Y(v)} {...axisProps} /><text className="nes-t" x={pad.l - 8} y={Y(v) + 4} fontSize={fs} fill={AXIS} textAnchor="end" opacity={0.85}>{fmtNum(v, 2)}</text></g>)}
       {xAxis && <line className="eq-axis" x1={pad.l} x2={pad.l + iw} y1={Y(0)} y2={Y(0)} {...axisProps} />}
       {yAxis && <line className="eq-axis" x1={X(0)} x2={X(0)} y1={pad.t} y2={pad.t + ih} {...axisProps} />}
       <g clipPath={`url(#${clipId})`}>

@@ -23,7 +23,13 @@ const words: Record<string, string> = {
   'face:browser': '浏览器', 'face:abs': '绝对值', 'face:sqrt': '平方根',
   'face:am': '上午', 'face:pm': '下午',
   // port types
-  'face:any': '任意', 'face:num': '数值', 'face:text': '文本', 'face:image': '图像', 'face:data': '数据',
+  'face:any': '任意', 'face:num': '数值', 'face:text': '文本', 'face:image': '图像', 'face:data': '数据', 'face:equation': '方程',
+  // Compact labels shown by the Linear Algebra Engine on node faces.
+  'face:det': '行列式', 'face:inv': '逆矩阵', 'face:rank': '秩', 'face:tr': '迹', 'face:trans': '转置',
+  'face:ref': '行阶梯', 'face:rref': '简化行阶梯', 'face:rowop': '行变换', 'face:col': '列空间', 'face:row': '行空间',
+  'face:indep': '线性无关', 'face:dep': '线性相关', 'face:charp': '特征多项式', 'face:eig': '特征值', 'face:diag': '对角化',
+  'face:lu': '三角分解', 'face:qr': '正交三角分解', 'face:svd': '奇异值分解', 'face:lsq': '最小二乘', 'face:gs': '正交化', 'face:proj': '投影',
+  'face:none': '无解', 'face:inf': '无穷多解',
 };
 
 const text: Record<string, string> = {

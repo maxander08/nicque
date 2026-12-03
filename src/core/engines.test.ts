@@ -31,15 +31,15 @@ describe('Engines in the library', () => {
   it('has its own section after the Actors, with the Calculus module in it', () => {
     expect(CATEGORIES).toContain('Engines');
     expect(CATEGORIES.indexOf('Engines')).toBe(CATEGORIES.indexOf('Actors') + 1);
-    expect(MODULES.filter((m) => m.category === 'Engines').map((m) => m.type)).toEqual(['engine-calculus']);
+    expect(MODULES.filter((m) => m.category === 'Engines').map((m) => m.type)).toEqual(['engine-calculus', 'engine-linalg']);
     expect(MODULES.find((m) => m.type === 'engine-calculus')!.family).toBe('engine');
   });
   it('is a Meter-sized module with an Equation input and a graph output', () => {
     const d = getDef('engine-calculus')!;
     expect(d.size).toBe('square');
-    expect(d.inputs[0]).toMatchObject({ id: 'eq', type: 'data', optional: true });
+    expect(d.inputs[0]).toMatchObject({ id: 'eq', type: 'equation', optional: true });
     expect(d.outputs.map((o) => o.id)).toEqual(['eq', 'value', 'values', 'report', 'result']);
-    expect(d.outputs.map((o) => o.type)).toEqual(['data', 'num', 'data', 'text', 'text']);
+    expect(d.outputs.map((o) => o.type)).toEqual(['equation', 'num', 'data', 'text', 'text']);
   });
 });
 
@@ -132,9 +132,9 @@ describe('running in the graph', () => {
     expect(eq.exprs).toEqual(['sin(x)', 'cos(x)', 'x^2', '2*x']);
     expect([eq.xMin, eq.xMax]).toEqual([-3, 3]);
   });
-  it('takes each expression pin from an Equation (data), not from text', () => {
+  it('takes each expression pin from an Equation (equation), not from text', () => {
     const d = getDef('engine-calculus', undefined, { fn: 3 })!;
-    for (const k of [1, 2, 3]) expect(d.inputs.find((q) => q.id === `p:f${k}`)).toMatchObject({ type: 'data', param: `f${k}` });
+    for (const k of [1, 2, 3]) expect(d.inputs.find((q) => q.id === `p:f${k}`)).toMatchObject({ type: 'equation', param: `f${k}` });
     const { e } = build({ nodes: [['q', 'equation', { expr: 'x^2' }], ['c', 'engine-calculus', { mode: 'derivative', fn: 2, f1: '', f2: '', at: 3 }]], wires: [['q', 'eq', 'c', 'p:f1']] });
     e.runFor(200);
     expect(e.out('c', 'result')).toBe('2*x');
@@ -142,7 +142,7 @@ describe('running in the graph', () => {
   });
   it('the Equation node gives its equation as text on a second output pin beside Equation', () => {
     const d = getDef('equation')!;
-    expect(d.outputs.filter((o) => (o.side ?? 'bottom') === 'bottom').map((o) => [o.id, o.label, o.type])).toEqual([['eq', 'Equation', 'data'], ['text', 'Equation text', 'text']]);
+    expect(d.outputs.filter((o) => (o.side ?? 'bottom') === 'bottom').map((o) => [o.id, o.label, o.type])).toEqual([['eq', 'Equation', 'equation'], ['text', 'Equation text', 'text']]);
     const { e } = build({ nodes: [['q', 'equation', { expr: 'y = x^2' }], ['c', 'engine-calculus', { mode: 'derivative', fn: 1, f1: '', at: 3 }]], wires: [['q', 'text', 'c', 'p:f1']] });
     e.runFor(200);
     expect(e.out('q', 'text')).toBe('y = x^2');

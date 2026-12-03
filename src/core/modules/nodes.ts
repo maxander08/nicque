@@ -1,9 +1,11 @@
-import type { Ctx, ModuleDef } from '../types';
+import type { Ctx, ModuleDef, ParamDef } from '../types';
 import { clamp, fmtNum, toBool, toNum, toText } from '../util';
 import { exactText, leadExp, packDec, sameValue, toPlain, type Dec } from '../decimal';
 import * as D from '../decmath';
 import { DEFAULT_PRECISION, MAX_PRECISION, DecError, needDec, toDec } from '../decmath';
 import { FUNCTION_NAMES, compileExpr, splitEquations, type EquationData } from '../equation';
+import { fromPlain } from '../../nes/convert';
+import { decodeRows } from '../../nes/store';
 import { readNumber } from '../basedata';
 import { bol, dnum, inp, num, out, sel, txt } from './kit';
 import { formatBase } from '../duration';
@@ -513,9 +515,10 @@ export const nodes: ModuleDef[] = [
   {
     category: 'Node', family: 'node', type: 'equation', name: 'Equation', caption: 'Equation', glyph: 'f(x)', size: 'small', source: true, keywords: 'formula function graph plot curve expression sin cos math store',
     inputs: [inp('x', 'X', 'num', 'Evaluate the first equation at this x for the y(x) output. Optional: the “Evaluate at x” setting is used when it isn’t connected.', 'top', true)],
-    outputs: [out('eq', 'Equation', 'data', 'The equation stored as data (expressions, plot range, time). Route it to a Meter to see its graph.'), out('text', 'Equation text', 'text', 'The equation as text: the expressions as typed, one per line.'), out('y', 'y(x)', 'num', 'Value of the first equation at x.', 'right')],
+    outputs: [out('eq', 'Equation', 'equation', 'The equation as a structured NES expression (fractions, powers, roots … kept as structure) with the plot range and time. Route it to a Meter to see its graph, or to a Calculus Engine to work on it.'), out('text', 'Equation text', 'text', 'The equation as text: the expressions as typed, one per line.'), out('y', 'y(x)', 'num', 'Value of the first equation at x.', 'right')],
     params: [
-      { ...(txt('expr', 'Equation', 'sin(x)', `Any expression in x (and t, the simulation time in seconds). Put one equation on each line, or split them with “;”, to graph several curves. A leading “y =” is fine. Functions: ${FUNCTION_NAMES.join(', ')}. Constants: pi, e, tau, phi. Operators: + − * / ^ %, and you can leave out the multiplication sign in things like 2x or 3sin(x).`, { multiline: true, maxLength: 600, placeholder: 'y = sin(x)' })), noVars: ['x', 't'] },
+      { ...(txt('expr', 'Equation', 'sin(x)', `Any expression in x (and t, the simulation time in seconds). Put one equation on each line, or split them with “;”, to graph several curves. A leading “y =” is fine. Functions: ${FUNCTION_NAMES.join(', ')}. Constants: pi, e, tau, phi. Operators: + − * / ^ %, and you can leave out the multiplication sign in things like 2x or 3sin(x).`, { multiline: true, maxLength: 600, placeholder: 'y = sin(x)' })), noVars: ['x', 't'], nesKey: 'nes', nesMulti: true } as ParamDef,
+      { ...txt('nes', 'Equation structure', '', 'The structured form (NES) of the equations, kept next to the text so a saved project remembers fractions, powers and roots exactly. Only used while it agrees with the text.', { maxLength: 400000 }), hidden: true },
       num('xMin', 'x min', -10, -1e6, 1e6, 0.1, 'The left edge of the graph.'),
       num('xMax', 'x max', 10, -1e6, 1e6, 0.1, 'The right edge of the graph. It has to be greater than x min.'),
       bol('yAuto', 'Auto y range', true, 'Fits the vertical range to the curves (ignoring asymptotes). Off uses y min and y max instead.'),
@@ -526,6 +529,9 @@ export const nodes: ModuleDef[] = [
     ],
     run(c) {
       const exprs = splitEquations(c.str('expr'));
+      // The structure (NES) is the truth when the text still agrees with it; otherwise the text is read into structure.
+      const stored = decodeRows(c.str('expr'), c.str('nes')).filter((r) => r.length > 0);
+      const nes = stored.length === exprs.length ? stored : exprs.map((e) => fromPlain(e).row);
       if (!exprs.length) return c.fail('Enter an equation, for example sin(x).');
       const compiled = exprs.map((e) => compileExpr(e));
       for (let i = 0; i < compiled.length; i++) { const r = compiled[i]; if (!r.ok) return c.fail(`“${exprs[i]}”: ${r.error}`); }
@@ -533,7 +539,7 @@ export const nodes: ModuleDef[] = [
       const fns = compiled.map((r) => (r.ok ? r : undefined)!);
       const usesT = fns.some((f) => f.usesT);
       const t = usesT ? c.time / 1000 : 0;
-      const data: EquationData = { kind: 'equation', exprs, xMin: c.num('xMin'), xMax: c.num('xMax'), yMin: c.num('yMin'), yMax: c.num('yMax'), yAuto: c.bool('yAuto'), samples: c.num('samples'), t };
+      const data: EquationData = { kind: 'equation', exprs, nes, xMin: c.num('xMin'), xMax: c.num('xMax'), yMin: c.num('yMin'), yMax: c.num('yMax'), yAuto: c.bool('yAuto'), samples: c.num('samples'), t };
       c.emit('eq', data);
       c.emit('text', exprs.join('\n'));
       // y(x) is worked out on exact decimals (every digit of x and of the answer is kept); the plot is sampled in doubles.

@@ -2,6 +2,13 @@ import type { ModuleDef, ParamDef, Params } from '../types';
 import { compileExpr, isEquation, samplePlot, type EquationData } from '../equation';
 import { CALC_MODES, SUB, analyze, rowText, type CalcMode, type CalcSpec } from '../calculus';
 import { bol, inp, num, out, sel, txt } from './kit';
+import { fromPlain } from '../../nes/convert';
+import { decodeRows } from '../../nes/store';
+import { MV_OPS, analyzeMulti, buildSurfaces, type MvOp, type Source } from '../multivar';
+import { LA_OPS, defaultItem, itemFromData, readItem, runLinAlg, writeItem, type Item, type LaOp } from '../linalgop';
+import { toPlain } from '../../nes/convert';
+
+const MV_OPTIONS: [string, string][] = [['gradient', 'Gradient'], ['partial', 'Partial derivatives'], ['hessian', 'Hessian matrix'], ['jacobian', 'Jacobian matrix'], ['laplacian', 'Laplacian'], ['divergence', 'Divergence'], ['curl', 'Curl'], ['directional', 'Directional derivative'], ['tangent', 'Tangent plane'], ['double', 'Double integral']];
 
 // The Engines section: modules that carry out a whole field of mathematics. They look like a Meter (a graph on the face, the
 // latest number in the title row) and take their settings from the inspector or, one pin per setting, from signals.
@@ -33,16 +40,19 @@ function calculusParams(p: Params, all = false): ParamDef[] {
   const mode = calcMode(p);
   const kind = ['sum', 'taylor', 'fourier'].includes(String(p.kind)) ? String(p.kind) : 'sum';
   const nf = calcExprCount(p), np = calcParamCount(p);
+  const dim3 = p.dim === '3d';
+  const mvOp = MV_OPS.includes(p.mv as MvOp) ? (p.mv as MvOp) : 'gradient';
   const when = (on: boolean, d: ParamDef): ParamDef => (all || on ? d : { ...d, hidden: true });
   const m = (...modes: CalcMode[]) => modes.includes(mode);
   const list: ParamDef[] = [
-    sel('mode', 'Analysis', 'derivative', [['derivative', 'Derivative'], ['integral', 'Integral'], ['limit', 'Function limit'], ['series', 'Series'], ['curve', 'Curve analysis']],
-      'What to work out: a derivative, an integral, a limit, a series (a sum, a Taylor series or a Fourier series) or a full curve analysis. Each choice has its own settings, and the settings of the others are kept, just hidden.'),
+    sel('mode', 'Analysis', 'derivative', [['derivative', 'Derivative'], ['integral', 'Integral'], ['limit', 'Function limit'], ['series', 'Series'], ['curve', 'Curve analysis'], ['multivar', 'Multivariable']],
+      'What to work out: a derivative, an integral, a limit, a series (a sum, a Taylor series or a Fourier series), a full curve analysis, or a multivariable operation (partial derivatives, gradient, Hessian, Jacobian, divergence, curl, a double integral …). Each choice has its own settings, and the settings of the others are kept, just hidden.'),
     { ...num('fn', 'Expressions', 1, 1, Infinity, 1, 'How many expressions the module holds: any number, 1 or more. Each one gets its own pin (ƒ₁, ƒ₂ …). Use the + and − buttons on the module or type a number here. Removing an expression removes its pin and its text.'), pin: false, hideRange: true },
   ];
   for (let k = 1; k <= nf; k++) {
-    // The pin of each expression takes an Equation (data), not text.
-    list.push({ ...txt(`f${k}`, `ƒ${SUB(k)}(x)`, k === 1 ? 'x^3 - 3x' : '', `Expression ƒ${SUB(k)}. ${FN_DOC}`, { maxLength: 400, placeholder: 'y = sin(x)' }), pinType: 'data' });
+    // The pin of each expression takes an Equation (type equation), not text.
+    list.push({ ...txt(`f${k}`, `ƒ${SUB(k)}(x)`, k === 1 ? 'x^3 - 3x' : '', `Expression ƒ${SUB(k)}. ${FN_DOC}`, { maxLength: 400, placeholder: 'y = sin(x)' }), pinType: 'equation', nesKey: `nf${k}` } as ParamDef);
+    list.push({ ...txt(`nf${k}`, `ƒ${SUB(k)} structure`, '', 'The structured form (NES) of this expression, kept next to the text. Only used while it agrees with the text.', { maxLength: 100000 }), hidden: true });
   }
   list.push({ ...num('pn', 'Parameters', 0, 0, Infinity, 1, 'How many named parameters the module holds: any number, 0 or more. A parameter is a number with a name (a, b, c …) that every expression can use and that a signal can change while the program runs. Use the “p” buttons on the module or type a number here. Removing a parameter removes its pins.'), pin: false, hideRange: true });
   for (let k = 1; k <= np; k++) {
@@ -50,6 +60,14 @@ function calculusParams(p: Params, all = false): ParamDef[] {
     list.push(num(`pv${k}`, `Value of parameter ${k}`, 1, -1e9, 1e9, 0.1, `The number that parameter ${k} stands for in every expression.`));
   }
   list.push(
+    // the 2D / 3D view: set by the 2D/3D button on the module, kept with the module, never a pin of its own
+    { ...sel('dim', 'Graph', '2d', [['2d', '2D'], ['3d', '3D']], 'Whether the graph is drawn flat (2D, y against x) or as surfaces z = ƒ(x, y) (3D). Changed with the 2D/3D button on the module; the expressions and settings are kept when you switch.'), hidden: true },
+    when(dim3, num('res', 'Grid resolution', 40, 8, 200, 4, 'How many grid lines the 3D surfaces have in each direction. More is smoother and slower.')),
+    when(m('multivar'), sel('mv', 'Operation', 'gradient', MV_OPTIONS, 'The multivariable operation. The expressions ƒ₁, ƒ₂ … are functions of the variables below; for the divergence and the curl they are the components of a vector field, for the Jacobian they are the components of a vector function.')),
+    when(m('multivar'), txt('mvars', 'Variables', 'x, y', 'The names of the variables, in order, separated by commas: x, y or x, y, z. Parameters can’t share their names.', { maxLength: 60 })),
+    when(m('multivar'), txt('pt', 'Point', '1, 1', 'The point where results are evaluated: one number per variable, for example 1, 2.', { maxLength: 80 })),
+    when(m('multivar') && mvOp === 'directional', txt('dir', 'Direction', '1, 1', 'The direction of the derivative: one number per variable. It is scaled to length 1.', { maxLength: 80 })),
+    when(m('multivar') && mvOp === 'partial', txt('mwrt', 'Differentiate by', 'x, y', 'The variables to differentiate by, in order: x, y is the mixed partial derivative ∂²ƒ/∂x∂y; x, x, y is ∂³ƒ/∂x²∂y.', { maxLength: 80 })),
     when(m('derivative', 'integral', 'series'), sel('show', 'Draw', 'both', [['both', 'Function and result'], ['result', 'Result only'], ['function', 'Function only']],
       'What goes on the graph: the function and its result, only the result, or only the function. Pick “Result only” if you want another Calculus Engine or a Meter to work with just the result.')),
     num('xMin', 'x min', -4, -1e6, 1e6, 0.1, 'The left edge of the graph, and the stretch of x the curve analysis looks at. If an Equation is connected, its range is used instead.'),
@@ -111,9 +129,9 @@ function specOf(c: { str(k: string): string; num(k: string): number; bool(k: str
 const calculus: ModuleDef = {
   type: 'engine-calculus', name: 'Calculus', caption: 'Calculus Engine', category: 'Engines', family: 'engine', glyph: 'f′', size: 'square', squarable: true, source: true,
   keywords: 'calculus derivative differentiate slope tangent integral antiderivative area limit series sum taylor maclaurin fourier convergence curve analysis extrema maxima minima inflection asymptote roots equation expression parameter math engine',
-  inputs: [inp('eq', 'Equation', 'data', 'An Equation: the Equation output of an Equation node, or of another Calculus Engine. While it’s connected, its expressions and its x and y range replace the ones set here.', 'top', true)],
+  inputs: [inp('eq', 'Equation', 'equation', 'An Equation: the Equation output of an Equation node, or of another Calculus Engine. While it’s connected, its expressions and its x and y range replace the ones set here.', 'top', true)],
   outputs: [
-    out('eq', 'Equation', 'data', 'The functions and their results as an Equation (the expressions, the plot range and the time). Connect it to a Meter to draw the graph, or to another Calculus Engine to keep working on it.', 'bottom'),
+    out('eq', 'Equation', 'equation', 'The functions and their results as an Equation (the expressions, the plot range and the time). Connect it to a Meter to draw the graph, or to another Calculus Engine to keep working on it.', 'bottom'),
     out('value', 'Value', 'num', 'The number the analysis finds for the Output expression: the derivative at the point, the definite integral, the limit, the sum or the series’ value, or the curve’s value at the point. If there’s no such number (a limit that doesn’t exist, a series that diverges), nothing is sent.', 'right'),
     out('values', 'Values', 'data', 'The same number for every expression, as a list in the same order as the expressions. If an expression has no such number, you get null.', 'right'),
     out('report', 'Report', 'text', 'The whole analysis written out line by line: the result for every expression, including what the curve analysis finds (intercepts, extrema, inflection points, asymptotes, intervals).', 'right'),
@@ -127,25 +145,48 @@ const calculus: ModuleDef = {
     const eq = raw as EquationData | undefined;
     const spec = specOf(c, eq, (k) => c.has('p:' + k));
     spec.t = eq ? eq.t : c.time / 1000;
-    const r = analyze(spec);
-    if (r.error) { c.view({}); return c.fail(r.error); }
+    const dim3 = c.str('dim') === '3d';
+    const sources: Source[] = eq
+      ? eq.exprs.map((src, i) => ({ src, nes: eq.nes?.[i] }))
+      : Array.from({ length: calcExprCount(c.params) }, (_, k) => ({ src: c.str(`f${k + 1}`), nes: decodeRows(c.str(`f${k + 1}`), c.str(`nf${k + 1}`))[0] }));
+    const yAuto0 = eq && !c.has('p:yAuto') ? eq.yAuto : c.bool('yAuto');
+    const win = { xMin: spec.xMin, xMax: spec.xMax, yMin: yAuto0 ? spec.xMin : (eq && !c.has('p:yMin') ? eq.yMin : c.num('yMin')), yMax: yAuto0 ? spec.xMax : (eq && !c.has('p:yMax') ? eq.yMax : c.num('yMax')) };
+    let r: ReturnType<typeof analyze>;
+    if (spec.mode === 'multivar') {
+      try {
+        const mv = analyzeMulti({ op: MV_OPS.includes(c.str('mv') as MvOp) ? (c.str('mv') as MvOp) : 'gradient', sources, params: spec.params, vars: c.str('mvars'), point: c.str('pt'), dir: c.str('dir'), wrt: c.str('mwrt'), t: spec.t, window: win });
+        r = { curves: [], values: mv.values, value: mv.value, exprs: mv.exprs, rows: mv.rows, usesT: false, short: mv.short };
+      } catch (e) { c.view({}); return c.fail(e instanceof Error ? e.message : String(e)); }
+    } else {
+      r = analyze(spec);
+      // In 3D the surfaces are the point: an analysis that is written for a single variable may fail without stopping them.
+      if (r.error && dim3) { c.warn(r.error); r = { curves: [], values: [], value: null, exprs: [], rows: [], usesT: false, short: '' }; }
+      else if (r.error) { c.view({}); return c.fail(r.error); }
+    }
+    let surf: ReturnType<typeof buildSurfaces> | undefined;
+    if (dim3) {
+      try { surf = buildSurfaces(sources, spec.params, win, c.num('res'), spec.t); } catch (e) { c.view({}); return c.fail(e instanceof Error ? e.message : String(e)); }
+      if (surf.invalid > 0) c.warn('Parts of the surface are undefined or run off to infinity; they are left as gaps.');
+    }
     // The Meter reads equations with the Equation node's parser, which has no n! and no parameters: results it cannot read stay off the graph.
     const sumMode = spec.mode === 'series' && spec.kind === 'sum';
-    const drawn = r.curves.map((s) => (sumMode ? s.replace(/\bn\b/g, 'x') : s)).filter((s) => compileExpr(s).ok);
-    if (drawn.length < r.curves.length) c.warn('Some results can’t be drawn on a graph, but they’re still in the Report and Result outputs.');
+    const drawn0 = r.curves.map((s) => (sumMode ? s.replace(/\bn\b/g, 'x') : s)).filter((s) => compileExpr(s).ok);
+    // In 3D and in the multivariable mode the Equation output carries the functions themselves.
+    const drawn = drawn0.length || !(dim3 || spec.mode === 'multivar') ? drawn0 : sources.map((x) => x.src).filter((x) => x.trim() !== '');
+    if (drawn0.length < r.curves.length) c.warn('Some results can’t be drawn on a graph, but they’re still in the Report and Result outputs.');
     const yAuto = eq && !c.has('p:yAuto') ? eq.yAuto : c.bool('yAuto');
     const data: EquationData | undefined = drawn.length ? {
-      kind: 'equation', exprs: drawn, xMin: spec.xMin, xMax: spec.xMax,
+      kind: 'equation', exprs: drawn, nes: drawn.map((s) => fromPlain(s).row), xMin: spec.xMin, xMax: spec.xMax,
       yMin: eq && !c.has('p:yMin') ? eq.yMin : c.num('yMin'), yMax: eq && !c.has('p:yMax') ? eq.yMax : c.num('yMax'), yAuto,
       samples: spec.samples, t: spec.t,
     } : undefined;
-    const plot = data ? samplePlot(data) : undefined;
+    const plot = data && !dim3 && spec.mode !== 'multivar' ? samplePlot(data) : undefined;
     c.emit('eq', data);
     c.emit('value', r.value ?? undefined);
     c.emit('values', r.values);
     c.emit('report', r.rows.map((row) => { const t = rowText(row); return t.label ? `${t.label}: ${t.value}` : t.value; }).join('\n'));
     c.emit('result', r.exprs.filter(Boolean).join('\n') || undefined);
-    c.view({ plot: plot && plot.ok ? plot.plot : undefined, short: r.short, rows: r.rows, mode: spec.mode, count: r.values.length });
+    c.view({ plot: plot && plot.ok ? plot.plot : undefined, surf, dim: dim3 ? '3d' : '2d', short: r.short, rows: r.rows, mode: spec.mode, count: r.values.length });
     if (r.usesT) c.wake(c.tickMs);
   },
   doc: {
@@ -162,4 +203,76 @@ const calculus: ModuleDef = {
   },
 };
 
-export const engines: ModuleDef[] = [calculus];
+// ---- Linear Algebra Engine ------------------------------------------------------------------------------------------------------------------------
+// Holds any number of named matrices and vectors (each one a setting that is edited with NES cells), applies one operation to them, and
+// reports the result exactly (rational arithmetic) or, where it has to, approximately. It has no shape button: it is not squarable.
+
+export const laItemCount = (p: Params) => clampCount(p.mn, 1, Infinity, 2);
+export const laItems = (p: Params): Item[] => Array.from({ length: laItemCount(p) }, (_, k) => readItem(p[`m${k + 1}`]) ?? defaultItem(k + 1));
+export const laOp = (p: Params): LaOp => (LA_OPS.some(([v]) => v === p.op) ? (p.op as LaOp) : 'det');
+const NEEDS_B = ['add', 'subtract', 'multiply', 'solve', 'leastsquares', 'projection', 'changebasis'];
+
+function linalgParams(p: Params, all = false): ParamDef[] {
+  const items = laItems(p), names = items.map((i) => i.name);
+  const op = laOp(p);
+  const when = (on: boolean, d: ParamDef): ParamDef => (all || on ? d : { ...d, hidden: true });
+  const opts = (): [string, string][] => names.map((n) => [n, n]);
+  const list: ParamDef[] = [
+    sel('op', 'Operation', 'det', LA_OPS.map(([v, l]) => [v, l] as [string, string]), 'What to work out. Each operation says in its result whether it was computed exactly (rational numbers, no rounding) or approximately (floating point).'),
+    { ...num('mn', 'Matrices and vectors', 2, 1, Infinity, 1, 'How many matrices and vectors the module holds: any number, 1 or more. Add, remove, resize and edit them in the Matrices and vectors section of the inspector.'), hideRange: true },
+  ];
+  items.forEach((it, k) => list.push({ ...txt(`m${k + 1}`, `Matrix ${k + 1}`, writeItem(defaultItem(k + 1)), `The entries of ${it.name}: every entry is an NES expression (a number, a fraction, √2, π …).`, { maxLength: 4000000 }), hidden: true } as ParamDef));
+  list.push(
+    sel('a', 'Operand A', names[0], opts(), 'The matrix or vector the operation works on (the first operand). A connected A pin replaces its entries.'),
+    when(NEEDS_B.includes(op), sel('b', 'Operand B', names[1] ?? names[0], opts(), 'The second operand: the matrix to add, subtract or multiply by, the right-hand side b of A x = b, the vector to project, or the vector to express in the basis A. A connected B pin replaces its entries.')),
+    when(op === 'scalar', txt('s', 'Scalar', '2', 'The number to multiply by: an integer, a fraction like 1/3, a decimal, or an expression.', { maxLength: 60 })),
+    when(op === 'rowop', txt('rowops', 'Row operations', 'swap 1 2\nadd 2 1 -3', 'One operation per line, applied in order to operand A, with exact numbers: “swap 1 2” exchanges rows 1 and 2; “scale 2 1/3” multiplies row 2 by 1/3; “add 2 1 -3” adds −3 times row 1 to row 2.', { multiline: true, maxLength: 4000 })),
+    bol('exact', 'Exact arithmetic', true, 'On: entries that are rational numbers are computed with exact fractions (no rounding). Entries such as π or √2 always make the operation approximate. Off: everything is computed in floating point.'),
+  );
+  return list;
+}
+
+const linalg: ModuleDef = {
+  type: 'engine-linalg', name: 'Linear Algebra', caption: 'Linear Algebra Engine', category: 'Engines', family: 'engine', glyph: 'A·x', size: 'square', source: true,
+  keywords: 'linear algebra matrix vector determinant inverse rank rref echelon gauss eigenvalue eigenvector decomposition svd lu qr least squares null space span basis projection gram schmidt transpose',
+  inputs: [
+    inp('a', 'Matrix A', 'data', 'A Matrix or Vector from the Base Data section (a list of rows of numbers, or a list of numbers). It replaces the entries of the matrix chosen as operand A.', 'top', true),
+    inp('b', 'Matrix B', 'data', 'A Matrix or Vector from the Base Data section. It replaces the entries of the matrix chosen as operand B.', 'top', true),
+  ],
+  outputs: [
+    out('result', 'Result', 'data', 'The result as a Matrix or Vector of the Base Data section (a list of rows of numbers, or a list of numbers). Exact fractions become the nearest double here.', 'bottom'),
+    out('eq', 'Equation', 'equation', 'The result as a structured NES expression (a matrix, a vector or a number). Exact results keep their fractions.', 'bottom'),
+    out('value', 'Value', 'num', 'The number the operation produces: the determinant, trace, rank, the dimension of a space, or the largest singular value.', 'right'),
+    out('report', 'Report', 'text', 'The whole result written out line by line, in plain text.', 'right'),
+  ],
+  params: linalgParams({}, true),
+  dynamicParams: (p) => linalgParams(p),
+  run(c) {
+    const list = laItems(c.params).slice();
+    const put = (pin: string, key: string) => {
+      if (!c.has(pin)) return true;
+      const want = c.str(key);
+      const it = itemFromData(want, c.get(pin));
+      if (!it) { c.fail(`The ${pin.toUpperCase()} pin needs a Matrix or Vector (a list of rows of numbers, or a list of numbers).`); return false; }
+      const k = list.findIndex((x) => x.name === want);
+      if (k >= 0) list[k] = it; else list.push(it);
+      return true;
+    };
+    if (!put('a', 'a') || !put('b', 'b')) { c.view({}); return; }
+    const r = runLinAlg({ op: laOp(c.params), items: list, a: c.str('a'), b: c.str('b'), scalar: c.str('s'), rowops: c.str('rowops'), exact: c.bool('exact') });
+    if (r.error) { c.view({}); return c.fail(r.error); }
+    c.emit('result', r.data);
+    c.emit('eq', r.main ? { kind: 'equation', exprs: [], nes: [r.main], xMin: -10, xMax: 10, yMin: -1, yMax: 1, yAuto: true, samples: 200, t: 0 } satisfies EquationData : undefined);
+    c.emit('value', r.value ?? undefined);
+    c.emit('report', r.lines.map((l) => `${l.k ? `${l.k}: ` : ''}${l.row ? toPlain(l.row) : (l.text ?? '')}`).join('\n'));
+    c.view({ main: r.main, lines: r.lines, short: r.short, approx: r.approx });
+  },
+  doc: {
+    summary: 'Matrices, vectors and linear algebra: arithmetic, determinants, inverses, rank, row reduction, linear systems, vector spaces, eigenvalues and decompositions, exact wherever the numbers allow it.',
+    runtime: 'The module holds any number of named matrices and vectors; every entry is an NES expression, so fractions, roots and π are written the way you would on paper. Choose an operation and the operands A and B. Entries that are rational numbers are computed with exact fractions (arbitrary size, no rounding), so determinants, inverses, RREF, null spaces, characteristic polynomials, LU factorisations, exact eigenvalues and eigenvectors, projections and least squares come out as exact fractions. QR, singular value decomposition, orthonormal bases and irrational or complex eigenvalues need square roots or iteration, so they are computed in floating point and labelled approximate. Every result is checked against its defining identity (A·A⁻¹ = I, P·A = L·U, Q·R = A, A = P·D·P⁻¹ …) and the check is reported. Connect Matrix or Vector modules to the A and B pins to feed it, and take the result as a Matrix, as an Equation (a structured matrix) or as a Value. Symbolic entries (a letter with no value) can be typed and are drawn, but are not computed. Matrices of up to 40,000 entries are accepted.',
+    errors: ['A size mismatch (for example multiplying a 2×3 by a 2×3 matrix) names both sizes.', 'The inverse of a singular matrix, or the determinant or eigenvalues of a non-square one, say why they do not exist.', 'A system with no solution, or with infinitely many, is classified and (for infinitely many) given as a general solution.', 'A defective matrix is reported as not diagonalizable, with its algebraic and geometric multiplicities.'],
+    examples: ['A = [[4, 1], [2, 3]] with Eigenvalues: λ = 2 and λ = 5, with eigenvectors.', 'A = [[1, 2], [3, 4]] with Inverse: [[−2, 1], [3/2, −1/2]], exactly.', 'A = [[1, 1], [0, 1]] with Diagonalization: not diagonalizable (a repeated eigenvalue with one eigenvector).', 'A = [[1, 0], [1, 1], [1, 2]] and b = (6, 0, 0) with Least squares: x = (5, −3).'],
+  },
+};
+
+export const engines: ModuleDef[] = [calculus, linalg];

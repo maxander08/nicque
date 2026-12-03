@@ -79,7 +79,7 @@ function settingPin(p: ParamDef): PortDef | null {
     : p.kind === 'number' ? tr('A number from {min} to {max}{unit}. Anything outside that range is clamped.', { min: fmtBound(p.min), max: fmtBound(p.max), unit: p.unit ? ' ' + p.unit : '' })
     : p.kind === 'bool' ? tr('True or false.')
     : p.kind === 'select' ? tr('Text, one of: {list}.', { list: p.options.map((o) => o.value).join(', ') })
-    : p.kind === 'text' && p.pinType === 'data' ? tr('An Equation (the Equation output of an Equation node): its first expression is used. Text is read as the expression itself.')
+    : p.kind === 'text' && (p.pinType === 'data' || p.pinType === 'equation') ? tr('An Equation (the Equation output of an Equation node): its first expression is used. Text is read as the expression itself.')
     : '';
   return {
     id: SETTING_PREFIX + p.key, label: p.label, type: pinType(p), optional: true, param: p.key,
@@ -246,7 +246,7 @@ export function resolveParams(def: ModuleDef, rawParams: Params): Params {
       case 'text':
         // A number sent to a text setting keeps every digit (it is not tidied), so a Decimal Value never loses any.
         // A setting whose pin takes an Equation reads the first expression of the Equation that arrives.
-        out[p.key] = p.pinType === 'data' && isEquation(v) ? (v.exprs[0] ?? p.default).slice(0, p.maxLength ?? 2000) : typeof v === 'string' ? v.slice(0, p.maxLength ?? 2000) : typeof v === 'number' && Number.isFinite(v) ? numText(v).slice(0, p.maxLength ?? 2000) : isDec(v) ? toPlain(v).slice(0, p.maxLength ?? 2000) : p.default;
+        out[p.key] = (p.pinType === 'data' || p.pinType === 'equation') && isEquation(v) ? (v.exprs[0] ?? p.default).slice(0, p.maxLength ?? 2000) : typeof v === 'string' ? v.slice(0, p.maxLength ?? 2000) : typeof v === 'number' && Number.isFinite(v) ? numText(v).slice(0, p.maxLength ?? 2000) : isDec(v) ? toPlain(v).slice(0, p.maxLength ?? 2000) : p.default;
         break;
       case 'bool':
         out[p.key] = typeof v === 'boolean' ? v : p.default;

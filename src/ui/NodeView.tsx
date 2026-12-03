@@ -1,4 +1,10 @@
 import { memo, useEffect, useLayoutEffect, useRef, type ReactElement } from 'react';
+import { NesView } from '../nes/NesUI';
+import { Surface3D } from './Surface3D';
+import { fromPlain } from '../nes/convert';
+import { matrix, num } from '../nes/model';
+import { liveRows } from '../nes/store';
+import { Markdown, MarkdownLogo, looksLikeMarkdown } from './Markdown';
 import type { ModuleDef, NodeInst } from '../core/types';
 import { SIZES } from '../core/types';
 import { localizeDuration } from '../core/duration';
@@ -328,7 +334,7 @@ function NodeViewImpl({ node, def, selected, conn, prefix, ro }: Props) {
     }
     case 'device': body = <div className="dim-text clamp1">{trFace(String(out('name') ?? ''))}</div>; break;
     case 'keys': body = <div className="dim-text clamp1">{String(out('key') ?? '')}</div>; break;
-    case 'text': body = <div className="text-body pre clamp4">{view.text ?? ''}</div>; break;
+    case 'text': body = typeof view.text === 'string' && looksLikeMarkdown(view.text) ? <div className="text-body clamp4"><Markdown source={view.text} /></div> : <div className="text-body pre clamp4">{view.text ?? ''}</div>; break;
     case 'image':
       body = (
         <div className="proj-wrap">
@@ -377,16 +383,24 @@ function NodeViewImpl({ node, def, selected, conn, prefix, ro }: Props) {
     case 'engine-calculus':
       body = (
         <div className="meter-wrap">
-          {view.plot ? <EquationPlot plot={view.plot} /> : <svg className="art meter" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><polyline points="0,30 18,25 36,13 50,9 64,13 82,25 100,30" fill="none" stroke="currentColor" strokeWidth="1.4" vectorEffect="non-scaling-stroke" strokeLinejoin="round" opacity=".45" /></svg>}
+          {view.surf ? <Surface3D surf={view.surf} /> : view.plot ? <EquationPlot plot={view.plot} /> : <svg className="art meter" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><polyline points="0,30 18,25 36,13 50,9 64,13 82,25 100,30" fill="none" stroke="currentColor" strokeWidth="1.4" vectorEffect="non-scaling-stroke" strokeLinejoin="round" opacity=".45" /></svg>}
           {!ro && <EngineSteps node={node} />}
+          {!ro && <button type="button" className={`expand dim${params.dim === '3d' ? ' on' : ''}`} data-interactive aria-pressed={params.dim === '3d'} aria-label={params.dim === '3d' ? tr("Show the graph in 2D") : tr("Show the graph in 3D")} title={params.dim === '3d' ? tr("Show the graph in 2D") : tr("Show the graph in 3D")} onClick={() => useStore.getState().setNodeParams(node.id, { dim: params.dim === '3d' ? '2d' : '3d' }, 'dim')}><span className="dim-label" aria-hidden="true">{params.dim === '3d' ? '3D' : '2D'}</span></button>}
           {!ro && <button className={`expand shape${sq ? ' on' : ''}`} data-interactive aria-pressed={sq} aria-label={sq ? tr("Return to the default shape") : tr("Make the module square")} title={sq ? tr("Return to the default shape") : tr("Make the module square")} onClick={() => useStore.getState().toggleSquare(node.id)}><Icon key={sq ? 'tall' : 'sq'} name={sq ? 'shapeTall' : 'shapeSquare'} /></button>}
           {!ro && <button className="expand" data-interactive aria-label={tr("Open graph full size")} title={tr("Open graph full size")} onClick={() => useStore.getState().openDialog('meter', rid)}><Icon name="expand" /></button>}
         </div>
       );
       break;
-    case 'equation':
-      body = <div className="text-body eq pre clamp2">{String(params.expr ?? '') || <span className="ph">{"y = sin(x)"}</span>}</div>;
+    case 'engine-linalg':
+      // No shape button here: this module keeps one shape.
+      body = <div className="meter-wrap la-face">{view.main ? <div className="la-main"><NesView row={view.main} size={13} /></div> : <div className="la-main ph"><NesView row={LA_PLACEHOLDER} size={13} /></div>}</div>;
       break;
+    case 'equation': {
+      // The equation is drawn from its structure (fractions, powers, roots) with the Mono glyphs, never as a raw string.
+      const rows = liveRows(String(params.expr ?? ''), params.nes).rows;
+      body = <div className="text-body eq nes-face">{rows.length ? rows.slice(0, 2).map((r, i) => <NesView key={i} row={r} size={13} />) : <span className="ph"><NesView row={EQ_PLACEHOLDER} size={13} /></span>}</div>;
+      break;
+    }
     case 'audio': body = <Art kind="audio" level={view.mute ? 0 : (view.amp ?? 0) * (rt?.evals ? 1 : 0)} />; break;
     case 'haptic': body = <Art kind="haptic" />; break;
     case 'vital': {
@@ -468,7 +482,8 @@ function NodeViewImpl({ node, def, selected, conn, prefix, ro }: Props) {
     ? (view.series.shape === 'wave' && view.series.span ? fmtDuration(view.series.span) : view.series.note ? tr(String(view.series.note).replace(/^\d+\s/, '') === 'lines' ? '{n} lines' : String(view.series.note).replace(/^\d+\s/, '') === 'files' ? '{n} files' : '{n} values', { n: String(view.series.note).split(' ')[0] }) : '')
     : def.type === 'meter' && !view.plot && params.showNumber !== false
     ? (view.lastText !== undefined ? String(view.lastText) : view.last !== undefined ? String(view.last) : '')
-    : def.type === 'engine-calculus' ? String(view.short ?? '') : '';
+    : def.type === 'engine-calculus' ? String(view.short ?? '')
+    : def.type === 'engine-linalg' ? trFace(String(view.short ?? '')) : '';
 
   // Base Data chips show the value they last emitted, so a converted Input shows as what it became.
   const chipText = (def.family === 'data' && typeof view.chip === 'string' ? view.chip : def.chip?.(params)) ?? '';
@@ -524,6 +539,9 @@ export const NodeView = memo(NodeViewImpl);
 export { toText };
 
 
+const LA_PLACEHOLDER = [matrix(2, 2, ['1', '0', '0', '1'].map((v) => [num(v)]))];
+const EQ_PLACEHOLDER = fromPlain('y = sin(x)').row;
+const EQ_CHIP = fromPlain('y=x').row;
 const PREVIEW_ART: Record<string, string> = { sense: 'radial', knowledge: 'triangle', imagination: 'lens', attention: 'frame', fear: 'cross', memory: 'dots', emotion: 'quad', reward: 'circle', decision: 'fork', state: 'cycle', compound: 'grid', audio: 'audio', haptic: 'haptic', light: 'light', notify: 'notify' };
 
 /** Static miniature of a module for the library and drag ghost. */
@@ -541,14 +559,15 @@ export function PreviewNode({ def, scale = 0.78, fillH }: { def: ModuleDef; scal
   else if (def.type === 'switch') body = <span className="sw" />;
   else if (def.type === 'info') body = <div className="text-body pre">hello</div>;
   else if (def.type === 'setlanguage') body = <div className="lang-face"><b lang={getLang() === 'zh-Hant' ? 'zh-Hant' : 'zh-Hans'}>文A</b><span>EN · <span lang="zh-Hans">简</span> · <span lang="zh-Hant">繁</span></span></div>;
-  else if (def.type === 'equation') body = <div className="text-body eq pre">{"y = sin(x)"}</div>;
-  else if (def.type === 'text') body = <div className="text-body">{"Hello World"}</div>;
+  else if (def.type === 'equation') body = <div className="text-body eq nes-face"><NesView row={EQ_PLACEHOLDER} size={13} /></div>;
+  else if (def.type === 'text') body = <div className="text-body">{"Hello World"}<span className="md-logo"><MarkdownLogo /></span></div>;
   else if (def.type === 'color') body = <div className="hsv"><div><span>H</span><span>S</span><span>V</span></div><i style={{ background: '#0a7aff' }} /></div>;
   else if (def.type === 'projector') body = <i className="grad" />;
   else if (def.type === 'actor-fileconv') body = <ConverterFace route="IMG → PDF" name="photo.png" state="done" size={48210} />;
   else if (def.type === 'actor-unitconv') body = <QuantityFace text="3.28084ft" sub="" hideSub />;
   else if (def.type === 'actor-numfmt') body = <QuantityFace text="1.235e+3" sub="" hideSub />;
   else if (def.type === 'actor-baseconv') body = <QuantityFace text="FF" sub="" hideSub plain />;
+  else if (def.type === 'engine-linalg') body = <div className="la-main"><NesView row={LA_PLACEHOLDER} size={12} /></div>;
   else if (def.type === 'engine-calculus') body = <svg className="art meter" viewBox="0 0 100 40" preserveAspectRatio="none"><polyline points="0,30 14,27 28,15 40,8 52,13 66,27 80,33 100,24" fill="none" stroke="currentColor" strokeWidth="1.4" vectorEffect="non-scaling-stroke" /><polyline points="0,36 18,32 36,22 52,20 68,22 86,12 100,4" fill="none" stroke="#e6c48a" strokeWidth="1.4" vectorEffect="non-scaling-stroke" /></svg>;
   else if (def.type === 'meter') body = <svg className="art meter" viewBox="0 0 100 40" preserveAspectRatio="none"><polyline points="0,22 20,22 30,8 38,34 46,22 60,18 100,22" fill="none" stroke="currentColor" strokeWidth="1.4" vectorEffect="non-scaling-stroke" /></svg>;
   else if (def.type === 'map') body = <svg className="art" viewBox="0 0 100 70" aria-hidden="true"><g fill="none" stroke="currentColor" strokeWidth="1.2" opacity=".75"><path d="M6 14l30-6 28 8 30-6v46l-30 6-28-8-30 6zM36 8v46M64 16v46" /></g><path d="M50 40c-6-8-9-12-9-16a9 9 0 1 1 18 0c0 4-3 8-9 16z" fill="#fff" /><circle cx="50" cy="24" r="3.2" fill="#000" /></svg>;
@@ -569,7 +588,7 @@ export function PreviewNode({ def, scale = 0.78, fillH }: { def: ModuleDef; scal
     <div className="pv-wrap" style={{ width: size.w * scale, height: size.h * scale }}>
       <div className={`node preview f-${def.family} ${chip ? 'chip' : ''} sz-${eqChip ? 'chip' : def.size}`} style={{ width: size.w, height: size.h, transform: `scale(${scale})`, ['--c' as string]: col } as React.CSSProperties}>
         {chip ? (
-          <div className="chip-row"><span className="chip-glyph">{eqChip ? trFace('EQU') : def.glyph}</span>{eqChip && <span className="chip-val chip-val-near">y=x</span>}</div>
+          <div className="chip-row"><span className="chip-glyph">{eqChip ? trFace('EQU') : def.glyph}</span>{eqChip && <span className="chip-val chip-val-near"><NesView row={EQ_CHIP} size={12} /></span>}</div>
         ) : (
           <>
             <div className="node-title">{(def.type === 'vision' || def.type === 'hearing') && <span className="dot live" />}{PROVIDER_BY_TYPE.has(def.type) ? <span className="t brand"><BrandLogo id={PROVIDER_BY_TYPE.get(def.type)!.id} /></span> : <span className="t">{faceName(def) ?? def.name}</span>}</div>

@@ -1,4 +1,5 @@
 import type { ImageSig, PortType } from './types';
+import { fromPlain } from '../nes/convert';
 import { exactText, isDec, isZero, jsonText, packDec, parseDec, toNumber, toPlain } from './decimal';
 
 export const clamp = (v: number, lo: number, hi: number) => (v < lo ? lo : v > hi ? hi : v);
@@ -105,11 +106,15 @@ export function describe(v: unknown): string {
   return toText(v);
 }
 
+/** An Equation value: the structured NES expressions with the plot range. Distinct from text and from other data. */
+export const isEquationValue = (v: unknown): v is { kind: 'equation'; exprs: string[] } => !!v && typeof v === 'object' && (v as { kind?: unknown }).kind === 'equation' && Array.isArray((v as { exprs?: unknown }).exprs);
+
 export function typeOfValue(v: unknown): PortType {
   if (typeof v === 'number' || isDec(v)) return 'num';
   if (typeof v === 'boolean') return 'bool';
   if (typeof v === 'string') return 'text';
   if (isImage(v)) return 'image';
+  if (isEquationValue(v)) return 'equation';
   return 'data';
 }
 
@@ -118,7 +123,7 @@ export function compatibility(from: PortType, to: PortType): { ok: boolean; coer
   if (from === to) return { ok: true, coerce: false };
   if (from === 'any' || to === 'any') return { ok: true, coerce: false };
   const pair = `${from}>${to}`;
-  const coerce = ['num>bool', 'bool>num', 'data>num', 'data>bool', 'data>image', 'num>text', 'bool>text', 'data>text', 'text>data', 'num>data', 'bool>data', 'image>data'];
+  const coerce = ['num>bool', 'bool>num', 'data>num', 'data>bool', 'data>image', 'num>text', 'bool>text', 'data>text', 'text>data', 'num>data', 'bool>data', 'image>data', 'equation>data', 'data>equation', 'equation>text', 'text>equation'];
   if (coerce.includes(pair)) return { ok: true, coerce: true };
   return { ok: false, coerce: false, reason: `${from} signals can’t drive a ${to} input` };
 }
@@ -142,11 +147,18 @@ export function coerceTo(v: unknown, to: PortType): unknown {
     case 'bool':
       return toBool(v);
     case 'text':
-      return toExactText(v);
+      return isEquationValue(v) ? v.exprs.join('\n') : toExactText(v);
     case 'image':
       return isImage(v) ? v : undefined;
     case 'data':
       return v;
+    case 'equation': {
+      if (isEquationValue(v)) return v;
+      if (typeof v !== 'string' || v.trim() === '') return undefined;
+      // Text becomes an Equation: each line is read into NES structure, with a default plot window.
+      const exprs = v.split(/[\n;]/).map((l) => l.replace(/\/\/.*$/, '').trim()).filter(Boolean);
+      return exprs.length ? { kind: 'equation', exprs, nes: exprs.map((e) => fromPlain(e).row), xMin: -10, xMax: 10, yMin: -1, yMax: 1, yAuto: true, samples: 200, t: 0 } : undefined;
+    }
   }
 }
 
