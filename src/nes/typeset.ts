@@ -265,8 +265,10 @@ function layoutNode(n: Node, i: number, ctx: Ctx): Box {
       const a = Math.max(cb.a, ASC * s) + 0.04 * s, d = Math.max(cb.d, DESC * s) + 0.04 * s;
       const lb = delimBox(o, true, a, d, ctx), rb = delimBox(c, false, a, d, ctx);
       const out = empty();
-      put(out, lb, 0, 0); put(out, cb, lb.w, 0); put(out, rb, lb.w + cb.w, 0);
-      out.a = Math.max(out.a, a); out.d = Math.max(out.d, d); out.w = lb.w + cb.w + rb.w;
+      // A group that wraps a single matrix, det( [..] ), keeps a little clearance so its round delimiters do not touch the matrix's own brackets.
+      const lone = (n.s?.x?.length === 1 && n.s.x[0].t === 'matrix') ? 0.14 * s : 0;
+      put(out, lb, 0, 0); put(out, cb, lb.w + lone, 0); put(out, rb, lb.w + cb.w + 2 * lone, 0);
+      out.a = Math.max(out.a, a); out.d = Math.max(out.d, d); out.w = lb.w + cb.w + rb.w + 2 * lone;
       return out;
     }
     case 'big': return bigOperator(n, i, ctx);
@@ -361,7 +363,8 @@ function matrixBox(n: Node, i: number, ctx: Ctx): Box {
   const innerW = colW.reduce((a, b) => a + b, 0) + gx * (C - 1);
   const innerH = rowA.reduce((a, b) => a + b, 0) + rowD.reduce((a, b) => a + b, 0) + gy * (R - 1);
   const inner: Box = { w: innerW, a: 0, d: 0, items: [], stops: [] };
-  let y = -(innerH / 2) + AXIS * s;
+  // The matrix is centred on the maths axis (the line a fraction bar and an "=" sit on, AXIS above the baseline), like the fraction above.
+  let y = -(innerH / 2) - AXIS * s;
   for (let r = 0; r < R; r++) {
     const base = y + rowA[r];
     let x = 0;

@@ -141,19 +141,23 @@ const faceOf = (token: string): Row => {
 };
 const GREEK_L = 'αβγδεζηθικλμνξορστυφχψω'.split('').map((g) => `id:${g}`);
 const GREEK_U = 'ΓΔΘΛΞΠΣΦΨΩ'.split('').map((g) => `id:${g}`);
-interface Tab { id: string; label: string; keys: string[] }
+/** A keyboard section. `cols` is the number of key columns of its grid (default 4: one column per operator of the number pad, so the cells keep
+ *  their width from one section to the next); `pad` is how many leading keys form a primary group (the number pad), the rest being drawn as a
+ *  second group under it on the same grid. Sections whose keys are single glyphs use the dense variants, chosen so the last row is complete. */
+interface Tab { id: string; label: string; keys: string[]; cols?: number; pad?: number }
+const DEFAULT_COLS = 4;
 export const KEY_TABS: Tab[] = [
-  { id: 'arith', label: 'Arithmetic', keys: ['7', '8', '9', 'op:÷', '4', '5', '6', 'op:×', '1', '2', '3', 'op:−', '0', 'char:.', 'op:,', 'op:+', 'op:·', 'op:±', 'op:!', 'op:%', 'paren', 'const:π', 'const:e', 'const:∞'] },
-  { id: 'rel', label: 'Relations', keys: ['op:=', 'op:≠', 'op:<', 'op:>', 'op:≤', 'op:≥', 'op:≈', 'op:→', 'op:⇒', 'op:∈', 'op:∉', 'op:⊂', 'op:⊆', 'op:∪', 'op:∩'] },
+  { id: 'arith', label: 'Arithmetic', pad: 16, keys: ['7', '8', '9', 'op:÷', '4', '5', '6', 'op:×', '1', '2', '3', 'op:−', '0', 'char:.', 'op:,', 'op:+', 'op:·', 'op:±', 'op:!', 'op:%', 'paren', 'const:π', 'const:e', 'const:∞'] },
+  { id: 'rel', label: 'Relations', cols: 5, keys: ['op:=', 'op:≠', 'op:<', 'op:>', 'op:≤', 'op:≥', 'op:≈', 'op:→', 'op:⇒', 'op:∈', 'op:∉', 'op:⊂', 'op:⊆', 'op:∪', 'op:∩'] },
   { id: 'frac', label: 'Fractions and powers', keys: ['frac', 'pow', 'square', 'sub'] },
   { id: 'root', label: 'Roots and delimiters', keys: ['sqrt', 'nroot', 'paren', 'bracket', 'brace', 'abs', 'norm'] },
   { id: 'sum', label: 'Sums and products', keys: ['sum', 'prod'] },
-  { id: 'int', label: 'Integrals and limits', keys: ['int', 'iint', 'iiint', 'oint', 'lim'] },
+  { id: 'int', label: 'Integrals and limits', cols: 5, keys: ['int', 'iint', 'iiint', 'oint', 'lim'] },
   { id: 'der', label: 'Derivatives', keys: ['deriv', 'partial'] },
   { id: 'fn', label: 'Functions', keys: ['sin', 'cos', 'tan', 'sec', 'csc', 'cot', 'asin', 'acos', 'atan', 'sinh', 'cosh', 'tanh', 'ln', 'log', 'exp', 'min', 'max', 'floor', 'ceil', 'sign'].map((f) => `fn:${f}`) },
-  { id: 'greek', label: 'Greek letters', keys: [...GREEK_L, ...GREEK_U] },
+  { id: 'greek', label: 'Greek letters', cols: 6, pad: GREEK_L.length, keys: [...GREEK_L, ...GREEK_U] },
   { id: 'acc', label: 'Bars and arrows', keys: ['bar', 'vec'] },
-  { id: 'mat', label: 'Matrices and vectors', keys: ['matrix2', 'matrix3', 'vector2', 'vector3', 'det2', 'cases2'] },
+  { id: 'mat', label: 'Matrices and vectors', cols: 3, keys: ['matrix2', 'matrix3', 'vector2', 'vector3', 'det2', 'cases2'] },
 ];
 const KEY_NAMES: Record<string, string> = {
   bar: 'Overbar', vec: 'Vector arrow',
@@ -169,6 +173,12 @@ const NAV: { token: string; label: string; d: string }[] = [
   { token: 'clear', label: 'Clear the expression', d: 'M6 6l12 12M18 6L6 18' },
 ];
 
+/** The four arithmetic operators of the number pad: tinted so they are easy to find among the digits. */
+const PAD_OPERATORS = new Set(['op:÷', 'op:×', 'op:−', 'op:+']);
+/** The editing controls, in three clusters: where the caret goes, what is deleted, and the history. */
+const NAV_CURSOR = NAV.filter((n) => ['left', 'right', 'up', 'down'].includes(n.token));
+const NAV_DELETE = NAV.filter((n) => ['backspace', 'delete', 'clear'].includes(n.token));
+
 export function NesKeyboard({ extraTabs }: { extraTabs?: Tab[] }) {
   const act = useActive();
   const [tab, setTab] = useState('arith');
@@ -177,18 +187,35 @@ export function NesKeyboard({ extraTabs }: { extraTabs?: Tab[] }) {
   const run = useCallback((token: string) => { if (!active) return; active.editor.token(token); active.focus(); }, []);
   const noDown = (e: React.SyntheticEvent) => e.preventDefault();
   const nameOf = (tk: string) => KEY_NAMES[tk] ? tr(KEY_NAMES[tk]) : tk.replace(/^\w+:/, '');
+  const cols = cur.cols ?? DEFAULT_COLS;
+  const groups = cur.pad && cur.pad < cur.keys.length ? [cur.keys.slice(0, cur.pad), cur.keys.slice(cur.pad)] : [cur.keys];
+  const navKey = (n: { token: string; label: string; d: string }) => <button key={n.token} type="button" className="nes-key" disabled={!act} aria-label={tr(n.label)} title={tr(n.label)} onMouseDown={noDown} onClick={() => run(n.token)}><Icon d={n.d} /></button>;
   return (
     <div className="nes-kb" role="group" aria-label={tr('Mathematical keyboard')}>
       <div className="nes-tabs" role="tablist" aria-label={tr('Keyboard sections')}>
         {tabs.map((t) => <button key={t.id} type="button" role="tab" className="btn sm" aria-pressed={t.id === cur.id} aria-selected={t.id === cur.id} onMouseDown={noDown} onClick={() => setTab(t.id)}>{tr(t.label)}</button>)}
       </div>
-      <div className="nes-keys" role="tabpanel">
-        {cur.keys.map((tk) => <button key={tk} type="button" className="nes-key" disabled={!act} aria-label={nameOf(tk)} title={nameOf(tk)} onMouseDown={noDown} onClick={() => run(tk)}><NesView row={faceOf(tk)} size={tk in KEY_FACES ? 12 : 15} label={nameOf(tk)} /></button>)}
+      <div className="nes-panel" role="tabpanel">
+        {groups.map((keys, g) => (
+          <div key={g} className={`nes-keys${cur.id === 'arith' && g === 0 ? ' nes-pad' : ''}`} style={{ '--cols': cols } as React.CSSProperties}>
+            {keys.map((tk) => {
+              const digit = cur.id === 'arith' && g === 0 && /^\d$/.test(tk);
+              return (
+                <button key={tk} type="button" className={`nes-key${PAD_OPERATORS.has(tk) && g === 0 && cur.id === 'arith' ? ' opr' : ''}`} disabled={!act} aria-label={nameOf(tk)} title={nameOf(tk)} onMouseDown={noDown} onClick={() => run(tk)}>
+                  <NesView row={faceOf(tk)} size={tk in KEY_FACES ? 12 : digit ? 17 : 15} label={nameOf(tk)} />
+                </button>
+              );
+            })}
+          </div>
+        ))}
       </div>
       <div className="nes-nav">
-        {NAV.map((n) => <button key={n.token} type="button" className="nes-key" disabled={!act} aria-label={tr(n.label)} title={tr(n.label)} onMouseDown={noDown} onClick={() => run(n.token)}><Icon d={n.d} /></button>)}
-        <button type="button" className="nes-key" disabled={!act || !act.editor.canUndo()} aria-label={tr('Undo')} title={tr('Undo')} onMouseDown={noDown} onClick={() => { act?.editor.undo(); act?.focus(); }}><Icon d="M9 14L4 9l5-5M4 9h10a6 6 0 010 12h-3" /></button>
-        <button type="button" className="nes-key" disabled={!act || !act.editor.canRedo()} aria-label={tr('Redo')} title={tr('Redo')} onMouseDown={noDown} onClick={() => { act?.editor.redo(); act?.focus(); }}><Icon d="M15 14l5-5-5-5M20 9H10a6 6 0 000 12h3" /></button>
+        <div className="nes-cluster" style={{ '--n': NAV_CURSOR.length } as React.CSSProperties}>{NAV_CURSOR.map(navKey)}</div>
+        <div className="nes-cluster" style={{ '--n': NAV_DELETE.length } as React.CSSProperties}>{NAV_DELETE.map(navKey)}</div>
+        <div className="nes-cluster" style={{ '--n': 2 } as React.CSSProperties}>
+          <button type="button" className="nes-key" disabled={!act || !act.editor.canUndo()} aria-label={tr('Undo')} title={tr('Undo')} onMouseDown={noDown} onClick={() => { act?.editor.undo(); act?.focus(); }}><Icon d="M9 14L4 9l5-5M4 9h10a6 6 0 010 12h-3" /></button>
+          <button type="button" className="nes-key" disabled={!act || !act.editor.canRedo()} aria-label={tr('Redo')} title={tr('Redo')} onMouseDown={noDown} onClick={() => { act?.editor.redo(); act?.focus(); }}><Icon d="M15 14l5-5-5-5M20 9H10a6 6 0 000 12h3" /></button>
+        </div>
       </div>
     </div>
   );

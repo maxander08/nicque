@@ -412,7 +412,7 @@ function NodeViewImpl({ node, def, selected, conn, prefix, ro }: Props) {
       const pickItem = (k: unknown, d: number) => items.find((x) => x.name === k) ?? items[d] ?? items[0];
       const opName: LaOp = LA_OPS.some(([v]) => v === laOp(params)) ? laOp(params) : 'det';
       const show = (view.show ?? laShow(opName, pickItem(params.a, 0), pickItem(params.b, 1), String(params.s ?? ''), undefined)) as ReturnType<typeof laShow>;
-      body = <LaFace node={node} show={show} hasResult={!!view.main} vectors={view.vectors} dim={view.dim === '3d' ? '3d' : '2d'} ro={ro} width={size.w} steps={<LinAlgSteps node={node} />} />;
+      body = <LaFace node={node} show={show} hasResult={!!view.main} vectors={view.vectors} dim={view.dim === '3d' ? '3d' : '2d'} ro={ro} width={size.w} height={size.h} steps={<LinAlgSteps node={node} />} />;
       break;
     }
     case 'matrix': case 'vector': {

@@ -6,7 +6,7 @@ import { MONO_RANGES } from './fontcoverage.generated';
 import { astToNes, fromLatex, fromMathJSON, fromPlain, nesToAst, NesUnsupported, toLatex, toMathJSON, toMathML, toPlain } from './convert';
 import { NesEditor, backspace, initialState, insertScript, move, runToken, typeChar } from './editor';
 import { big, cases, frac, group, id, matrix, num, op, pow, readDoc, root, sub, validate, writeDoc, walk, type Row } from './model';
-import { covered, glyphChars, typeset, ADV } from './typeset';
+import { covered, glyphChars, typeset, ADV, AXIS, ASC, DESC } from './typeset';
 import { compile } from '../core/calcexpr';
 import { decodeRows, encodeRows, liveRows } from './store';
 
@@ -79,6 +79,18 @@ describe('NES · typesetting hands the Mono font only characters it holds', () =
     expect(r.a + r.d).toBeGreaterThan(flat.a + flat.d);
     const tall = typeset([group([frac([num('1')], [frac([num('1')], [num('2')])])])], 20).box;
     expect(tall.items.filter((i) => i.k === 'p').length).toBeGreaterThanOrEqual(3); // drawn parentheses, not glyphs
+  });
+  it('centres matrix entries on the maths axis and leaves air between nested matrix delimiters', () => {
+    const size = 20;
+    const m = matrix(1, 1, [[id('x')]]);
+    const bare = typeset([m], size).box;
+    const x = bare.items.find((item) => item.k === 't' && item.s === 'x');
+    if (x?.k !== 't') throw new Error('matrix entry was not typeset');
+    // The midpoint of the Mono line box sits on the same horizontal axis as a fraction bar.
+    expect(x.y + (DESC - ASC) * size / 2).toBeCloseTo(-AXIS * size, 3);
+    const wrapped = typeset([group([m])], size).box;
+    // Two outer round brackets plus two deliberate 0.14em clearances around the matrix's own square brackets.
+    expect(wrapped.w - bare.w).toBeCloseTo((2 * 0.34 + 2 * 0.14) * size, 2);
   });
   it('keeps an empty edit caret within the dashed placeholder height', () => {
     const { box } = typeset([], 20, { edit: true });

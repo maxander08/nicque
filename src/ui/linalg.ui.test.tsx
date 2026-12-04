@@ -9,7 +9,9 @@ import { laItems } from '../core/modules/engines';
 import { engine } from '../runtime/session';
 import { useStore } from '../state/store';
 import { toPlain } from '../nes/convert';
+import { id, num, op } from '../nes/model';
 import { withNewItem, lastOfKind } from './laItems';
+import { LaLines } from './LaFace';
 import { laOpRow } from './laOpLabel';
 import { NodeView } from './NodeView';
 
@@ -46,6 +48,34 @@ describe('Linear Algebra Engine node controls', () => {
       expect(r.host.querySelectorAll('.la-face .eng-step')).toHaveLength(2);
       expect([...r.host.querySelectorAll<HTMLElement>('.la-face .eng-step')].map((g) => g.getAttribute('aria-label'))).toEqual(['Matrices', 'Vectors']);
     } finally { await r.unmount(); }
+  });
+
+  it('keeps equations inline when they fit, stacks at the largest readable size, and shrinks to the face height', async () => {
+    const show = { lhs: [id('x'), op('+'), id('y')], rhs: [num('2')], join: true };
+    const host = document.createElement('div');
+    document.body.appendChild(host);
+    const root = createRoot(host);
+    const render = async (avail: number, availH: number) => act(async () => {
+      root.render(<LaLines show={show} avail={avail} availH={availH} />);
+    });
+    try {
+      await render(45, 60);
+      expect(host.querySelector('.la-eq')?.classList.contains('inline')).toBe(false);
+      expect((host.querySelector('.la-eq') as HTMLElement).style.gap).toBe('8px');
+
+      await render(100, 60);
+      expect(host.querySelector('.la-eq')?.classList.contains('inline')).toBe(true);
+
+      await render(100, 14);
+      expect(host.querySelector('.la-eq')?.classList.contains('inline')).toBe(true);
+      const heights = [...host.querySelectorAll<SVGSVGElement>('.la-eq svg.nes')].map((svg) => Number(svg.getAttribute('height')));
+      expect(heights).toHaveLength(2);
+      expect(Math.max(...heights)).toBeLessThanOrEqual(14);
+      expect(Math.max(...heights)).toBeGreaterThan(10); // half-point sizing below the default ladder, without clipping the math
+    } finally {
+      await act(async () => root.unmount());
+      host.remove();
+    }
   });
 
   it('adds unique matrices/vectors and removes only the last item of a chosen kind', () => {

@@ -35,20 +35,37 @@ svg.nes .nes-sel { fill: var(--k-accent, #ff5a1f); fill-opacity: .28; stroke: no
 .nes-msg { margin: 0; font-size: 11px; line-height: 1.4; color: var(--k-ink-3, #999); overflow-wrap: anywhere; }
 .nes-msg.bad { color: #ff8a8a; }
 
-/* The keyboard */
-.nes-kb { display: flex; flex-direction: column; gap: var(--s-2, 8px); min-width: 0; }
-.nes-tabs { display: flex; flex-wrap: wrap; gap: var(--s-1, 4px); }
-.nes-tabs .btn { min-height: var(--ctl-sm, 24px); max-width: 100%; white-space: normal; text-align: center; line-height: 1.2; }
-.nes-tabs .btn[aria-pressed="true"] { background: var(--k-3, #333); color: var(--k-ink, #fff); border-color: var(--k-accent, #ff5a1f); }
-.nes-keys { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: var(--s-1, 4px); }
-.nes-key { height: 40px; min-width: 0; padding: 2px; display: grid; place-items: center; overflow: hidden; background: var(--k-2, #1a1a1a); border: 1px solid var(--k-rule-2, #444); border-radius: var(--k-r, 2px); color: var(--k-ink, #fff); cursor: pointer; }
+/* The keyboard: four groups, separated by space rather than by decoration.
+     1. section tabs   2. the keys of the section (the number pad and its extras, or one symbol grid)   3. cursor / delete / history.
+   Every key of a group has one size; the key height is --nes-key-h (taller on touch). Key grids are CSS grids whose column count is the section's
+   own (see Tab.cols in NesUI.tsx), so a section never gets a ragged last row of different-width keys, and nothing is positioned per key. */
+.nes-kb { --nes-key-h: 40px; display: flex; flex-direction: column; gap: var(--s-3, 12px); min-width: 0; container-type: inline-size; }
+@media (pointer: coarse) { .nes-kb { --nes-key-h: 44px; } }
+
+/* 1. Section tabs: two columns (three once the keyboard is wide), every tab as tall as the tallest, a label that is too long wraps inside its tab. */
+.nes-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 1fr; gap: var(--s-1, 4px); }
+.nes-tabs .btn.sm { display: flex; align-items: center; justify-content: center; height: auto; min-width: 0; min-height: max(var(--ctl, 28px), var(--ctl-sm, 24px)); padding: var(--s-1, 4px) var(--s-2, 8px); white-space: normal; overflow-wrap: anywhere; text-align: center; line-height: 1.2; }
+.nes-tabs .btn.sm[aria-pressed="true"] { background: var(--k-3, #333); color: var(--k-ink, #fff); border-color: var(--k-accent, #ff5a1f); }
+@container (max-width: 419px) { .nes-tabs .btn.sm:last-child:nth-child(odd) { grid-column: 1 / -1; } }
+@container (min-width: 420px) { .nes-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+
+/* 2. The keys of the section. The groups of one section (number pad, then extras) are one grid size apart. */
+.nes-panel { display: flex; flex-direction: column; gap: var(--s-2, 8px); min-width: 0; }
+.nes-keys { display: grid; grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr)); gap: var(--s-1, 4px); }
+.nes-key { height: var(--nes-key-h, 40px); min-width: 0; padding: 2px; display: grid; place-items: center; overflow: hidden; background: var(--k-2, #1a1a1a); border: 1px solid var(--k-rule-2, #444); border-radius: var(--k-r, 2px); color: var(--k-ink, #fff); cursor: pointer; }
+.nes-key.opr { background: color-mix(in srgb, var(--k-3, #333) 55%, var(--k-2, #1a1a1a)); }
 .nes-key:hover:not(:disabled) { border-color: var(--k-ink-3, #999); background: var(--k-3, #333); }
 .nes-key:focus-visible { outline: 0; box-shadow: 0 0 0 1px var(--k-accent, #ff5a1f); border-color: var(--k-accent, #ff5a1f); }
 .nes-key:disabled { opacity: .4; cursor: not-allowed; }
-.nes-key svg.nes { max-height: 32px; max-width: 100%; width: auto; height: auto; }
+.nes-key svg.nes { max-height: calc(var(--nes-key-h, 40px) - 8px); max-width: 100%; width: auto; height: auto; }
 .nes-key svg.nes-icon { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-.nes-nav { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: var(--s-1, 4px); padding-top: var(--s-2, 8px); border-top: 1px solid var(--k-rule-2, #444); }
-@media (pointer: coarse) { .nes-key { height: 44px; } }
+
+/* 3. Editing: cursor keys, deletion and history, each cluster as wide as its key count. Narrow: the cursor row on its own, then deletion and
+   history side by side; wide: all three on one row. Keys are the same width in the rows below the first. */
+.nes-nav { display: flex; flex-wrap: wrap; gap: var(--s-2, 8px) var(--s-3, 12px); padding-top: var(--s-3, 12px); border-top: 1px solid var(--k-rule-2, #444); }
+.nes-cluster { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: var(--s-1, 4px); min-width: 0;
+  flex: var(--n) 1 calc(var(--n) * 40px + (var(--n) - 1) * var(--s-1, 4px)); }
+@container (max-width: 419px) { .nes-cluster:first-child { flex-basis: 100%; } }
 
 /* Text Display Markdown (see src/ui/Markdown.tsx). Only inside a Text Display node and its preview. */
 .md { white-space: normal; overflow-wrap: anywhere; }
@@ -82,8 +99,14 @@ svg.nes .nes-sel { fill: var(--k-accent, #ff5a1f); fill-opacity: .28; stroke: no
 .la-face { display: flex; flex-direction: column; width: 100%; height: 100%; min-height: 0; padding-bottom: 24px; color: #fff; }
 .la-body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 4px 2px 0; overflow: hidden; }
 .la-eq { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; max-width: 100%; min-width: 0; }
-.la-eq.inline { flex-direction: row; align-items: flex-start; gap: 10px; }
+.la-eq.inline { flex-direction: row; align-items: flex-start; gap: 0; }
 .la-eq svg.nes { max-width: 100%; }
+/* The expression's region: the face between the header and the node's bottom edge, as three rows. The expression takes the middle row, so it
+   is centred in that region (not in the node less a permanent strip), while the bottom spacer never gets thinner than the row the hover
+   steppers use: a tall expression is pushed up off them instead of under them. LaLines sizes the expression to fit this region. */
+.la-face:not(.plot) { padding-bottom: 0; }
+.la-face:not(.plot) .la-body { display: grid; grid-template-rows: minmax(4px, 1fr) auto minmax(24px, 1fr); justify-items: center; align-items: center; gap: 0; padding: 0 2px; }
+.la-face:not(.plot) .la-eq { grid-row: 2; }
 .la-lhs { display: flex; min-width: 0; color: var(--c, #fff); }
 .la-rhs { display: flex; min-width: 0; color: #fff; }
 .la-rhs.ph { opacity: .5; }
