@@ -37,7 +37,7 @@ svg.nes .nes-sel { fill: var(--k-accent, #ff5a1f); fill-opacity: .28; stroke: no
 /* The keyboard */
 .nes-kb { display: flex; flex-direction: column; gap: var(--s-2, 8px); min-width: 0; }
 .nes-tabs { display: flex; flex-wrap: wrap; gap: var(--s-1, 4px); }
-.nes-tabs .btn { min-height: 28px; max-width: 100%; white-space: normal; text-align: center; line-height: 1.2; }
+.nes-tabs .btn { min-height: var(--ctl-sm, 24px); max-width: 100%; white-space: normal; text-align: center; line-height: 1.2; }
 .nes-tabs .btn[aria-pressed="true"] { background: var(--k-3, #333); color: var(--k-ink, #fff); border-color: var(--k-accent, #ff5a1f); }
 .nes-keys { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: var(--s-1, 4px); }
 .nes-key { height: 40px; min-width: 0; padding: 2px; display: grid; place-items: center; overflow: hidden; background: var(--k-2, #1a1a1a); border: 1px solid var(--k-rule-2, #444); border-radius: var(--k-r, 2px); color: var(--k-ink, #fff); cursor: pointer; }
@@ -76,8 +76,24 @@ svg.nes .nes-sel { fill: var(--k-accent, #ff5a1f); fill-opacity: .28; stroke: no
 .la-main.ph { opacity: .45; }
 .la-panel { display: flex; flex-direction: column; gap: var(--s-3, 12px); min-width: 0; }
 .la-item { margin: 0; padding: var(--s-2, 8px); min-width: 0; border: 1px solid var(--k-rule-2, #444); border-radius: var(--k-r, 2px); display: flex; flex-direction: column; gap: var(--s-2, 8px); }
-.la-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2, 8px); }
-.la-name { width: 72px; min-height: var(--k-h, 28px); }
+/* Matrix header: name and remove button share the first row, the two size steppers the second — the same at any width or language. */
+.la-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "name del" "dims dims"; align-items: center; gap: var(--gap-ctl, 8px); }
+.la-head > .la-name { grid-area: name; }
+.la-head > .btn { grid-area: del; width: var(--field-h, 28px); height: var(--field-h, 28px); padding: 0; }
+.la-dims { grid-area: dims; display: flex; flex-wrap: wrap; gap: var(--gap-ctl, 8px); min-width: 0; }
+.la-name { min-width: 0; height: var(--field-h, 28px); padding: 0 var(--pad-field-x, 8px); font-size: var(--fs-input, 12px); background: var(--k-2, #1a1a1a); border: 1px solid var(--k-rule-2, #444); border-radius: var(--k-r, 2px); color: var(--k-ink, #fff); outline: 0; transition: border-color var(--dur-micro) var(--ease); }
+.la-name:hover { border-color: var(--k-ink-3, #999); }
+.la-name:focus { border-color: var(--k-accent, #ff5a1f); background: var(--k-0, #111); }
+.la-name:focus-visible { box-shadow: 0 0 0 1px var(--k-accent, #ff5a1f); }
+/* The size steppers reuse the node's pin-stepper markup. Inside the Inspector they take the form-stepper skin (see .kst in controls.css):
+   one field high, flush segments, hairline dividers. Scoped to .la-dims, so the pin steppers on the node face are untouched. */
+.la-dims .eng-step { height: var(--field-h, 28px); padding: 0 0 0 var(--s-2, 8px); gap: var(--s-1, 4px); border: 1px solid var(--k-rule-2, #444); border-radius: var(--k-r, 2px); background: var(--k-2, #1a1a1a); color: var(--k-ink, #fff); font-size: var(--fs-input, 12px); overflow: hidden; }
+.la-dims .eng-g { width: auto; min-width: 1em; color: var(--k-ink-3, #999); font-style: normal; opacity: 1; }
+.la-dims .eng-n { min-width: 2ch; }
+.la-dims .eng-b { width: var(--stepper-w, 32px); height: 100%; border-radius: 0; border-left: 1px solid var(--k-rule-2, #444); font-size: var(--fs-md, 13px); color: var(--k-ink-2, #ccc); transition: background var(--dur-micro) var(--ease), color var(--dur-micro) var(--ease); }
+.la-dims .eng-b:first-of-type { margin-left: var(--s-1, 4px); }
+.la-dims .eng-b:hover:not(:disabled) { background: var(--k-3, #333); color: var(--k-ink, #fff); }
+.la-dims .eng-b:focus-visible { outline: var(--focus-w, 2px) solid var(--k-accent, #ff5a1f); outline-offset: -2px; }
 .la-grid { display: grid; gap: var(--s-1, 4px); overflow-x: auto; }
 .la-grid .nes-ed { min-height: 32px; padding: 4px 6px; }
 .la-lines { display: flex; flex-direction: column; gap: var(--s-2, 8px); min-width: 0; }

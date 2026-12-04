@@ -26,6 +26,19 @@
      window gutter           --pad-win     (S5; S4 at ≤ 520px)
      panel gutter            --pad-panel   (S3)
 
+   Settings-control anatomy (label → value/control → helper → next control)
+     label ↔ control         --gap-label   (S1)   the label belongs to the control under it
+     control ↔ helper text   --gap-desc    (S2)   helper text is read with its control, one step looser than the label
+     control ↔ control       --gap-stack   (S1)   controls that make ONE setting (slider + number box)
+     setting ↔ setting       --gap-field   (S4)   the parent stack owns this; a field never adds its own margin-top
+     field height            --field-h     (= --ctl)  text field · select · number box · pop-up button · name field
+     owner rule              .field owns margin-bottom; label owns margin-bottom; .doc owns margin-top. Nothing else.
+
+   Motion (defined in index.css, listed so there is one place to read them)
+     --dur-instant 80ms   press feedback      · --dur-micro 140ms  hover, focus, toggles, menus, popovers
+     --dur-panel  240ms   side panels         · --dur-major 260ms  dialogs
+     --ease / --ease-io   entrances / symmetric moves · html.rm collapses all four (Reduce Motion)
+
    Documented exceptions
      · 1px hairlines and 1.5px focus/active rules are borders, not spacing.
      · The Docs reading column keeps its own measure (max-width) and body line-height.
@@ -61,6 +74,17 @@
   --pad-bar-y: var(--s-2);
   --pad-panel: var(--s-3);
   --pad-win: var(--s-5);
+  --gap-label: var(--s-1);
+  --gap-desc: var(--s-2);
+  --gap-stack: var(--s-1);
+  --field-h: var(--ctl);
+  --stepper-w: calc(var(--s) * 8);   /* 32 · 44 touch */
+  --box-size: calc(var(--s) * 4);    /* checkbox 16 · 22 touch */
+  --slider-thumb-w: calc(var(--s) * 2);
+  --slider-thumb-h: calc(var(--s) * 4 + 2px);
+  --pad-field-x: var(--s-2);          /* text inside any single-line field */
+  --fs-input: var(--fs-sm);           /* text typed or chosen in a field; 14px on touch */
+  --focus-w: 2px;                    /* focus ring thickness for discrete controls; fields use border + 1px ring */
   --tb-h: calc(var(--ctl) + 2 * var(--pad-bar-y)); /* 44 desktop · 56 touch */
 
   /* type scale (sizes / line heights / tracking only) */
@@ -89,6 +113,12 @@
     --ctl-lg: calc(var(--s) * 11);  /* 44 */
     --tab-h: calc(var(--s) * 11);   /* 44 */
     --menu-row: calc(var(--s) * 11);/* 44 */
+    --field-h: var(--ctl-lg);          /* 44: fields, sliders, steppers and pop-up buttons share it */
+    --fs-input: 14px;
+    --slider-thumb-w: 10px;
+    --slider-thumb-h: 26px;
+    --stepper-w: calc(var(--s) * 11);
+    --box-size: calc(var(--s) * 5.5);
   }
 }
 

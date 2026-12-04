@@ -19,10 +19,12 @@
 .btn-row.end { margin-top: var(--s-4); }
 .icon-btn { width: var(--ctl); height: var(--ctl); }
 .icon-btn.sm { width: var(--ctl-sm); height: var(--ctl-sm); }
-.dur-field { gap: var(--s-2); }
-.dur-field .dur-chips { gap: var(--s-2); }
+.dur-field { gap: var(--gap-stack); }
+.dur-field > .dur-msg, .dur-field > .dur-chips { margin-top: var(--gap-stack); } /* stack gap + this = --gap-desc between the readout, the chips and the box */
+.dur-field .dur-chips { gap: var(--gap-ctl); margin-bottom: 0; }
 .dur-field .dur-chips .btn.sm { padding: 0 var(--s-2); }
-.dur-field .num-box input[type="text"] { padding: var(--s-1) var(--s-2) !important; } /* beats an existing !important */
+.dur-field .num-box { height: var(--field-h); }
+.dur-field .num-box input[type="text"] { height: 100%; min-height: 0 !important; padding: 0 var(--pad-field-x) !important; font-size: var(--fs-input); } /* beats the existing !important in index.css */
 .dur-field .dur-msg { font-size: var(--fs-xs); line-height: var(--lh-ui); }
 
 /* ── Toolbar ─────────────────────────────────────────────────────────────── */
@@ -90,18 +92,31 @@
 .swatch { width: var(--s-2); height: var(--s-2); }
 .ihead p { margin-left: calc(var(--s-2) + var(--s-2)); } /* sits under the title text: swatch + gap */
 .ihead .btn-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(calc(var(--s) * 24), 1fr)); margin: var(--s-3) 0 var(--s-2); } /* even rows instead of an orphaned last button */
-.isec p.doc, .isec p.muted { font-size: var(--fs-xs); line-height: var(--lh-ui); margin: 0; }
-.isec p.doc + p, .isec p.muted + p { margin-top: var(--s-2); }
+/* Loose paragraphs of a section. A helper text that belongs to a .field is excluded: .field owns that relationship (below). The
+   earlier unscoped rule out-ranked `.field .doc` and pinned every helper text against its control (0px instead of --gap-desc). */
+.isec p.doc:not(.field > .doc, .port-row > .doc), .isec p.muted { font-size: var(--fs-xs); line-height: var(--lh-ui); margin: 0; }
+.isec p.doc + p, .isec p.muted + p { margin-top: var(--s-2); } /* paragraphs that follow each other, wherever they sit */
+/* Connections and signals: one row per pin, same anatomy as a field — title ↔ value (label gap), value ↔ control, control ↔ helper. */
+.port-row { padding: var(--s-3) 0; }
+.port-row .pval { margin: var(--gap-label) 0 var(--s-2); }
+.port-row > .doc { margin: var(--gap-desc) 0 0; }
+.port-row .kselect { min-height: var(--field-h); }
 .imeta { gap: var(--s-2); margin: var(--s-2) 0 var(--s-3); }
 .imeta code { font-size: var(--fs-xs); }
 .isec { margin-top: var(--s-4); }
 .sec-toggle { padding: var(--s-3) var(--pad-panel); font-size: var(--fs-2xs); line-height: var(--lh-ui); }
 .field { margin: 0 0 var(--gap-field); }
-.field > label { margin-bottom: var(--s-1); font-size: var(--fs-xs); line-height: var(--lh-ui); }
+.field > label { margin-bottom: var(--gap-label); font-size: var(--fs-xs); line-height: var(--lh-ui); }
 .field.inline { column-gap: var(--s-3); }
+/* A button row inside a field is part of the field: the field's own gaps apply, the row adds none. */
+.field > .btn-row { margin: 0; }
 .field.inline > label { font-size: var(--fs-sm); }
-.field .doc, .field > .doc { margin: var(--s-2) 0 0; font-size: var(--fs-xs); line-height: var(--lh-ui); }
-.field input[type="text"], .field select, .field textarea, .field input[type="file"] { min-height: var(--ctl); padding: var(--s-1) var(--s-2); font-size: var(--fs-sm); }
+.field .doc, .field > .doc { margin: var(--gap-desc) 0 0; font-size: var(--fs-xs); line-height: var(--lh-ui); }
+.field input[type="text"]:not(.num-box input), .field select, .field input[type="file"] { height: var(--field-h); min-height: 0; padding: 0 var(--pad-field-x); font-size: var(--fs-input); line-height: var(--lh-ui); }
+.field textarea { display: block; min-height: calc(var(--field-h) * 2); padding: var(--s-2) var(--pad-field-x); font-size: var(--fs-input); line-height: var(--lh-ui); }
+.field input[type="file"] { padding: 0; line-height: var(--field-h); }
+/* the inline-edit rows of a compound pair a name field with a button: both are one field high */
+.field.inline-edit input[type="text"] { min-width: 0; }
 .doc { font-size: var(--fs-xs); }
 .callout, .status-line { gap: var(--s-2); margin: var(--s-2) var(--pad-panel); padding: var(--s-1) 0 var(--s-1) var(--s-3); font-size: var(--fs-sm); line-height: var(--lh-ui); }
 .callouts { margin-top: var(--s-2); }
@@ -186,6 +201,15 @@
 .g-send { width: calc(var(--s) * 9); height: calc(var(--s) * 9); }
 .g-foot { padding: 0 0 var(--s-2); font-size: var(--fs-xs); }
 .g-btn { height: var(--ctl); padding: 0 var(--s-4); }
+
+/* Gosling voice settings: the same label ↔ control ↔ field ↔ section rhythm as the Inspector. Prefixed with .g-panel to rank over gosling.css. */
+.g-panel .g-settings p, .g-panel .g-voice-set p { margin: 0 0 var(--s-3); }
+.g-panel .g-voice-set { margin-top: var(--gap-sec); padding-top: var(--s-4); }
+.g-panel .g-voice-set h3 { margin: 0 0 var(--s-2); }
+.g-panel .g-check { gap: var(--gap-icon); margin: var(--s-3) 0 var(--s-2); }
+.g-panel .g-fields { gap: var(--gap-field); }
+.g-panel .g-fields label { gap: var(--gap-label); font-size: var(--fs-xs); line-height: var(--lh-ui); }
+.g-panel .g-set-actions { gap: var(--gap-ctl); margin: var(--s-4) 0 var(--s-3); }
 
 @media (pointer: coarse) {
   .g-mic, .g-send { width: var(--ctl-lg); height: var(--ctl-lg); }
