@@ -10,7 +10,8 @@
 
 svg.nes { display: block; overflow: visible; max-width: 100%; height: auto; color: inherit; }
 svg.nes text.nes-t, svg text.nes-t, .nes-mono { font-family: "Nicque Math Mono" !important; font-weight: 400 !important; font-style: normal !important; font-synthesis: none; font-variant-ligatures: none; font-feature-settings: "liga" 0, "calt" 0; font-kerning: none; letter-spacing: 0; fill: currentColor; white-space: pre; }
-svg.nes path { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }
+/* Roots, integrals, brackets, fraction bars and the other drawn strokes end square and meet in sharp corners, like the stems of the Mono font. */
+svg.nes path { fill: none; stroke: currentColor; stroke-linecap: butt; stroke-linejoin: miter; stroke-miterlimit: 6; }
 svg.nes .nes-ph { fill: none; stroke: currentColor; stroke-opacity: .45; stroke-dasharray: 2 2; stroke-width: 1; }
 svg.nes .nes-caret { stroke: var(--k-accent, #ff5a1f); stroke-width: 1.5; animation: nes-blink 1.1s steps(2, start) infinite; }
 svg.nes .nes-sel { fill: var(--k-accent, #ff5a1f); fill-opacity: .28; stroke: none; }
@@ -66,6 +67,9 @@ svg.nes .nes-sel { fill: var(--k-accent, #ff5a1f); fill-opacity: .28; stroke: no
 .md th, .md td { padding: 1px 6px; border: 1px solid #ffffff33; text-align: left; }
 .md-logo { display: block; width: 100%; margin-top: 6px; }
 .md-logo svg { display: block; width: 28px; height: auto; margin: 0 auto; color: #ffffff66; }
+/* In the title row the mark sits right after the module's name, one text-height tall (the title is 11.5px on a 16px line). */
+.node-title .md-logo { flex: none; display: flex; align-items: center; width: auto; height: 100%; margin: 0; }
+.node-title .md-logo svg { width: 19px; height: 12px; margin: 0; }
 
 .nes-face { overflow: hidden; max-height: 100%; }
 .nes-face svg.nes { margin-bottom: 2px; }
@@ -74,6 +78,16 @@ svg.nes .nes-sel { fill: var(--k-accent, #ff5a1f); fill-opacity: .28; stroke: no
 /* Linear Algebra Engine */
 .la-face, .la-main { overflow: hidden; display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; min-height: 40px; color: #fff; }
 .la-main.ph { opacity: .45; }
+/* The operation (det(A), A + B …) is written at the top of the face, the result is centred in the space below it. */
+.la-face { flex-direction: column; align-items: stretch; justify-content: flex-start; padding-bottom: 20px; }
+.la-face > .la-op { flex: none; display: flex; justify-content: center; min-width: 0; padding-top: var(--s-1, 4px); overflow: hidden; color: var(--c, #fff); opacity: .9; }
+.la-face > .la-main { flex: 1 1 auto; height: auto; min-height: 0; }
+/* Keep the quick matrix/vector controls in one reserved footer row, clear of the calculated result. */
+.la-face > .eng-steps { flex-direction: row; gap: 2px; }
+.la-face > .eng-steps .eng-step { padding: 0 0 0 1px; gap: 0; }
+.la-face > .eng-steps .eng-g { width: 10px; }
+.la-face > .eng-steps .eng-n { min-width: 10px; }
+.la-face > .eng-steps .eng-b { width: 15px; }
 .la-panel { display: flex; flex-direction: column; gap: var(--s-3, 12px); min-width: 0; }
 .la-item { margin: 0; padding: var(--s-2, 8px); min-width: 0; border: 1px solid var(--k-rule-2, #444); border-radius: var(--k-r, 2px); display: flex; flex-direction: column; gap: var(--s-2, 8px); }
 /* Matrix header: name and remove button share the first row, the two size steppers the second — the same at any width or language. */

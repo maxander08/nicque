@@ -39,7 +39,7 @@ export const nesHant: Record<string, string> = {
   'Parts of the surface are undefined or run off to infinity; they are left as gaps.': '曲面的部分區域無定義或趨於無窮，已留作空隙。',
   'Linear Algebra': '線性代數', 'Linear Algebra Engine': '線性代數引擎', 'Operand A': '運算元 A', 'Operand B': '運算元 B', 'Matrix A': '矩陣 A', 'Matrix B': '矩陣 B', 'Matrix 1': '矩陣 1', 'Matrix 2': '矩陣 2',
   'Scalar': '標量', 'Row operations': '行運算', 'Exact arithmetic': '精確運算', 'Name': '名稱', 'Rows': '行', 'Columns': '列', 'Remove a row': '刪除一行', 'Add a row': '新增一行', 'Remove a column': '刪除一列', 'Add a column': '新增一列',
-  'Add a matrix': '新增矩陣', 'Add a vector': '新增向量', 'Remove {name}': '刪除 {name}', 'Entries of {name}': '{name} 的元素', 'Press Run to see the result.': '按「執行」檢視結果。',
+  'Add a matrix': '新增矩陣', 'Add a vector': '新增向量', 'Matrices': '矩陣', 'Vectors': '向量', 'Remove the last matrix': '刪除最後一個矩陣', 'Remove the last vector': '刪除最後一個向量', 'Remove {name}': '刪除 {name}', 'Entries of {name}': '{name} 的元素', 'Press Run to see the result.': '按「執行」檢視結果。',
   'Add (A + B)': '加法 (A + B)', 'Subtract (A − B)': '減法 (A − B)', 'Multiply (A · B)': '乘法 (A · B)', 'Scalar multiple (s · A)': '數乘 (s · A)', 'Transpose': '轉置', 'Determinant': '行列式', 'Inverse': '逆矩陣', 'Rank': '秩', 'Trace': '跡',
   'Row echelon form (REF)': '行階梯形 (REF)', 'Reduced row echelon form (RREF)': '簡化行階梯形 (RREF)', 'Elementary row operations': '初等行變換', 'Solve A x = b': '求解 A x = b', 'Null space (kernel)': '零空間（核）',
   'Column space (image)': '列空間（像）', 'Row space': '行空間', 'Linear independence, span, basis': '線性無關、張成、基', 'Eigenvalues and eigenvectors': '特徵值與特徵向量', 'Characteristic polynomial': '特徵多項式',

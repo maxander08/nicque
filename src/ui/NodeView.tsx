@@ -22,7 +22,8 @@ import { SeriesPlot } from './SeriesPlot';
 import { BRAND_NAME, BrandLogo } from './brandlogos';
 import { Cover, ThirdPartyFace, ThirdPartyPreview, videoTitle } from './ThirdParty';
 import { PROVIDER_BY_TYPE, type MusicItem, type VideoItem } from '../core/thirdparty';
-import { EngineSteps } from './EngineSteps';
+import { EngineSteps, LinAlgSteps } from './EngineSteps';
+import { laOpRow } from './laOpLabel';
 import { LogicFace, LogicPreview } from './LogicFace';
 import { GlobeView, MapView } from './PlaceViews';
 import { fmtCoords, placeLabel, type Place } from '../core/geo';
@@ -392,8 +393,14 @@ function NodeViewImpl({ node, def, selected, conn, prefix, ro }: Props) {
       );
       break;
     case 'engine-linalg':
-      // No shape button here: this module keeps one shape.
-      body = <div className="meter-wrap la-face">{view.main ? <div className="la-main"><NesView row={view.main} size={13} /></div> : <div className="la-main ph"><NesView row={LA_PLACEHOLDER} size={13} /></div>}</div>;
+      // No shape button here: this module keeps one shape. The operation being done is written at the top of the face, the result below it.
+      body = (
+        <div className="meter-wrap la-face">
+          <div className="la-op" aria-hidden="true" data-i18n-exempt="math"><NesView row={laOpRow(params)} size={12} /></div>
+          {view.main ? <div className="la-main"><NesView row={view.main} size={13} /></div> : <div className="la-main ph"><NesView row={LA_PLACEHOLDER} size={13} /></div>}
+          {!ro && <LinAlgSteps node={node} />}
+        </div>
+      );
       break;
     case 'equation': {
       // The equation is drawn from its structure (fractions, powers, roots) with the Mono glyphs, never as a raw string.
@@ -560,7 +567,7 @@ export function PreviewNode({ def, scale = 0.78, fillH }: { def: ModuleDef; scal
   else if (def.type === 'info') body = <div className="text-body pre">hello</div>;
   else if (def.type === 'setlanguage') body = <div className="lang-face"><b lang={getLang() === 'zh-Hant' ? 'zh-Hant' : 'zh-Hans'}>文A</b><span>EN · <span lang="zh-Hans">简</span> · <span lang="zh-Hant">繁</span></span></div>;
   else if (def.type === 'equation') body = <div className="text-body eq nes-face"><NesView row={EQ_PLACEHOLDER} size={13} /></div>;
-  else if (def.type === 'text') body = <div className="text-body">{"Hello World"}<span className="md-logo"><MarkdownLogo /></span></div>;
+  else if (def.type === 'text') body = <div className="text-body">{"Hello World"}</div>;
   else if (def.type === 'color') body = <div className="hsv"><div><span>H</span><span>S</span><span>V</span></div><i style={{ background: '#0a7aff' }} /></div>;
   else if (def.type === 'projector') body = <i className="grad" />;
   else if (def.type === 'actor-fileconv') body = <ConverterFace route="IMG → PDF" name="photo.png" state="done" size={48210} />;
@@ -591,7 +598,7 @@ export function PreviewNode({ def, scale = 0.78, fillH }: { def: ModuleDef; scal
           <div className="chip-row"><span className="chip-glyph">{eqChip ? trFace('EQU') : def.glyph}</span>{eqChip && <span className="chip-val chip-val-near"><NesView row={EQ_CHIP} size={12} /></span>}</div>
         ) : (
           <>
-            <div className="node-title">{(def.type === 'vision' || def.type === 'hearing') && <span className="dot live" />}{PROVIDER_BY_TYPE.has(def.type) ? <span className="t brand"><BrandLogo id={PROVIDER_BY_TYPE.get(def.type)!.id} /></span> : <span className="t">{faceName(def) ?? def.name}</span>}</div>
+            <div className="node-title">{(def.type === 'vision' || def.type === 'hearing') && <span className="dot live" />}{PROVIDER_BY_TYPE.has(def.type) ? <span className="t brand"><BrandLogo id={PROVIDER_BY_TYPE.get(def.type)!.id} /></span> : <span className="t">{faceName(def) ?? def.name}</span>}{def.type === 'text' && <span className="md-logo"><MarkdownLogo /></span>}</div>
             <div className="node-body">{body}</div>
           </>
         )}

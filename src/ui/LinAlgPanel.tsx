@@ -3,14 +3,14 @@
 import { useCallback, useRef } from 'react';
 import type { NodeInst } from '../core/types';
 import { laItems } from '../core/modules/engines';
-import { defaultItem, itemName, MAX_CELLS, writeItem, type Item, type LaLine } from '../core/linalgop';
+import { MAX_CELLS, type Item, type LaLine } from '../core/linalgop';
 import { engine, useNodeVer } from '../runtime/session';
-import { useStore } from '../state/store';
 import { NesEditor, } from '../nes/editor';
 import { NesEditorView, NesKeyboard, NesView } from '../nes/NesUI';
 import type { Row } from '../nes/model';
 import { tr } from '../i18n';
 import { Stepper } from './EngineSteps';
+import { commitItems, withNewItem } from './laItems';
 
 function NesCell({ row, onChange, label }: { row: Row; onChange: (r: Row) => void; label: string }) {
   const ref = useRef<{ ed: NesEditor; sent: string } | null>(null);
@@ -29,17 +29,10 @@ function resize(it: Item, rows: number, cols: number): Item {
 export function LinAlgPanel({ node }: { node: NodeInst }) {
   useNodeVer(node.id);
   const items = laItems(node.params);
-  const set = (next: Item[]) => {
-    const patch: Record<string, unknown> = { mn: next.length };
-    next.forEach((it, k) => { patch[`m${k + 1}`] = writeItem(it); });
-    useStore.getState().setNodeParams(node.id, patch, 'mn');
-  };
+  const set = (next: Item[]) => commitItems(node.id, next);
   const edit = (k: number, it: Item) => set(items.map((x, i) => (i === k ? it : x)));
   const taken = items.map((i) => i.name);
-  const add = (vec: boolean) => {
-    const name = itemName(items.length + 1, vec, taken);
-    set([...items, vec ? { name, rows: 2, cols: 1, vec: true, cells: [[], []] } : { ...defaultItem(3), name, rows: 2, cols: 2, cells: ['1', '0', '0', '1'].map((s) => [{ t: 'num', v: s }]) }]);
-  };
+  const add = (vec: boolean) => set(withNewItem(items, vec));
   return (
     <div className="la-panel">
       {items.map((it, k) => (

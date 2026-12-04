@@ -40,7 +40,7 @@ export const nes: Record<string, string> = {
   'Parts of the surface are undefined or run off to infinity; they are left as gaps.': '曲面的部分区域无定义或趋于无穷，已留作空隙。',
   'Linear Algebra': '线性代数', 'Linear Algebra Engine': '线性代数引擎', 'Operand A': '操作数 A', 'Operand B': '操作数 B', 'Matrix A': '矩阵 A', 'Matrix B': '矩阵 B', 'Matrix 1': '矩阵 1', 'Matrix 2': '矩阵 2',
   'Scalar': '标量', 'Row operations': '行运算', 'Exact arithmetic': '精确运算', 'Name': '名称', 'Rows': '行', 'Columns': '列', 'Remove a row': '删除一行', 'Add a row': '添加一行', 'Remove a column': '删除一列', 'Add a column': '添加一列',
-  'Add a matrix': '添加矩阵', 'Add a vector': '添加向量', 'Remove {name}': '删除 {name}', 'Entries of {name}': '{name} 的元素', 'Press Run to see the result.': '按「运行」查看结果。',
+  'Add a matrix': '添加矩阵', 'Add a vector': '添加向量', 'Matrices': '矩阵', 'Vectors': '向量', 'Remove the last matrix': '删除最后一个矩阵', 'Remove the last vector': '删除最后一个向量', 'Remove {name}': '删除 {name}', 'Entries of {name}': '{name} 的元素', 'Press Run to see the result.': '按「运行」查看结果。',
   'Add (A + B)': '加法 (A + B)', 'Subtract (A − B)': '减法 (A − B)', 'Multiply (A · B)': '乘法 (A · B)', 'Scalar multiple (s · A)': '数乘 (s · A)', 'Transpose': '转置', 'Determinant': '行列式', 'Inverse': '逆矩阵', 'Rank': '秩', 'Trace': '迹',
   'Row echelon form (REF)': '行阶梯形 (REF)', 'Reduced row echelon form (RREF)': '简化行阶梯形 (RREF)', 'Elementary row operations': '初等行变换', 'Solve A x = b': '求解 A x = b', 'Null space (kernel)': '零空间（核）',
   'Column space (image)': '列空间（像）', 'Row space': '行空间', 'Linear independence, span, basis': '线性无关、张成、基', 'Eigenvalues and eigenvectors': '特征值与特征向量', 'Characteristic polynomial': '特征多项式',

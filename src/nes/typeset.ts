@@ -170,13 +170,14 @@ export function layoutRow(row: Row, ctx: Ctx, forcePh = true): Box {
   if (!ctx.path && !ctx.edit && row.length) { const hit = cache.get(row)?.get(key); if (hit) { void hit; /* cached boxes carry no stops, safe to reuse */ return hit; } }
   const s = ctx.size;
   const b: Box = { w: 0, a: ASC * s, d: DESC * s, items: [], stops: [] };
-  const stop = (index: number, x: number) => { if (ctx.path) b.stops.push({ path: ctx.path, index, x, y0: -ASC * s, y1: DESC * s }); };
+  const stop = (index: number, x: number, y0 = -ASC * s, y1 = DESC * s) => { if (ctx.path) b.stops.push({ path: ctx.path, index, x, y0, y1 }); };
   if (row.length === 0) {
     if (forcePh || ctx.edit) {
       b.w = 0.55 * s;
       b.items.push({ k: 'r', x: 0.04 * s, y: -CAP * s, w: 0.47 * s, h: CAP * s, dashed: true });
     }
-    stop(0, b.w / 2);
+    // an empty slot is a box one cap-height tall: its caret is that tall (a little over), centred in the box, not a full text line
+    stop(0, b.w / 2, -(CAP + 0.08) * s, 0.08 * s);
     return b;
   }
   let x = 0;
@@ -240,13 +241,15 @@ function layoutNode(n: Node, i: number, ctx: Ctx): Box {
       const hasN = !!n.s?.n;
       const nb = hasN ? layoutRow(slot(n, 'n'), { ...sub1(ctx, i, 'n'), size: s * 0.5 }) : empty();
       const top = -(cb.a + 0.14 * s), bot = cb.d + 0.04 * s, H = bot - top;
+      const pl = 0.06 * s; // breathing room between the sign and whatever comes before it
       const lead = Math.max(0.58 * s, hasN ? nb.w + 0.2 * s : 0);
-      const w = lead + cb.w + 0.12 * s;
+      const w = pl + lead + cb.w + 0.08 * s;
       const out: Box = { w, a: cb.a + 0.14 * s + STEM * s, d: bot, items: [], stops: [] };
-      const tx = lead - 0.58 * s;
+      const tx = pl + lead - 0.58 * s;
       out.items.push({ k: 'p', d: `M ${f(tx)} ${f(top + 0.58 * H)} L ${f(tx + 0.12 * s)} ${f(top + 0.52 * H)} L ${f(tx + 0.3 * s)} ${f(bot)} L ${f(tx + 0.58 * s)} ${f(top)} L ${f(w)} ${f(top)}`, w: STEM * s });
-      put(out, cb, lead, 0);
-      if (hasN) put(out, nb, Math.max(0, lead - 0.58 * s - 0.0), top + 0.45 * H - nb.d - 0.02 * s);
+      put(out, cb, pl + lead, 0);
+      // the index sits above the sign's tick, its right edge clear of the rising stroke
+      if (hasN) put(out, nb, pl + Math.max(0, lead - 0.58 * s + 0.4 * s - nb.w), top + 0.45 * H - nb.d - 0.02 * s);
       return out;
     }
     case 'group': {
@@ -305,7 +308,7 @@ function layoutNode(n: Node, i: number, ctx: Ctx): Box {
       const inner = empty();
       rows.forEach((r, k) => {
         const base = y + Math.max(r.v.a, r.c.a) + 0.1 * s;
-        put(inner, r.v, 0, base); put(inner, textBox('if', ctx), vw + 0.6 * s, base); put(inner, r.c, vw + gapx + 0.6 * s, base);
+        put(inner, r.v, 0, base); put(inner, textBox('if', ctx), vw + 0.6 * s, base); put(inner, r.c, vw + gapx + 0.9 * s, base);
         y += hs[k];
       });
       const brace = delimBox('{', true, inner.a + 0.04 * s, inner.d + 0.04 * s, ctx);
@@ -378,18 +381,23 @@ function bigOperator(n: Node, i: number, ctx: Ctx): Box {
   } else {
     const count = INT_KINDS[kind] ?? 1;
     const H = 2.0 * s, wI = 0.46 * s;
+    const pl = 0.06 * s; // breathing room between the sign and whatever comes before it (a dx, a letter)
     const top = -(axis + H / 2 - 0.04 * s) , bot = top + H;
     // The integral sign: a slanted S drawn with one cubic stroke (a glyph the Mono font does not have), repeated for double / triple.
     for (let k = 0; k < count; k++) {
-      const x0 = k * 0.3 * s;
+      const x0 = pl + k * 0.3 * s;
       out.items.push({ k: 'p', d: `M ${f(x0 + 0.02 * wI)} ${f(bot - 0.1 * H * 0.5)} C ${f(x0 + 0.1 * wI)} ${f(bot + 0.01 * H)} ${f(x0 + 0.42 * wI)} ${f(bot + 0.01 * H)} ${f(x0 + 0.46 * wI)} ${f(bot - 0.18 * H)} L ${f(x0 + 0.74 * wI)} ${f(top + 0.18 * H)} C ${f(x0 + 0.78 * wI)} ${f(top - 0.01 * H)} ${f(x0 + 1.1 * wI)} ${f(top - 0.01 * H)} ${f(x0 + 1.18 * wI)} ${f(top + 0.05 * H)}`, w: STEM * s });
     }
-    if (kind === 'oint') out.items.push({ k: 'p', d: `M ${f(0.9 * wI)} ${f(-axis)} A ${f(0.42 * wI)} ${f(0.22 * s)} 0 1 0 ${f(0.06 * wI)} ${f(-axis)} A ${f(0.42 * wI)} ${f(0.22 * s)} 0 1 0 ${f(0.9 * wI)} ${f(-axis)}`, w: STEM * s * 0.7 });
-    const symW = (count - 1) * 0.3 * s + 1.18 * wI;
+    if (kind === 'oint') out.items.push({ k: 'p', d: `M ${f(pl + 0.9 * wI)} ${f(-axis)} A ${f(0.42 * wI)} ${f(0.22 * s)} 0 1 0 ${f(pl + 0.06 * wI)} ${f(-axis)} A ${f(0.42 * wI)} ${f(0.22 * s)} 0 1 0 ${f(pl + 0.9 * wI)} ${f(-axis)}`, w: STEM * s * 0.7 });
+    const lastX = pl + (count - 1) * 0.3 * s, symW = lastX + 1.18 * wI;
     out.a = Math.max(out.a, -top); out.d = Math.max(out.d, bot); out.w = symW;
-    if (showBounds(slot(n, 'hi'))) put(out, hi, symW * 0.75, top + 0.02 * s - 0.0 + 0.0);
-    if (showBounds(slot(n, 'lo'))) put(out, lo, symW * 0.35, bot + 0.0 * s);
-    x = symW + Math.max(showBounds(slot(n, 'hi')) ? hi.w * 0.6 : 0, showBounds(slot(n, 'lo')) ? lo.w * 0.9 : 0) + 0.1 * s;
+    // The limits sit beside the sign like scripts and never touch its strokes: the upper one to the right of the top hook with its top
+    // level with the top of the sign, the lower one to the right of the bottom hook (clear of the stem) with its bottom level with the sign's.
+    const hiOn = showBounds(slot(n, 'hi')), loOn = showBounds(slot(n, 'lo'));
+    const hiX = symW + 0.05 * s, loX = lastX + 0.46 * wI + 0.12 * s;
+    if (hiOn) put(out, hi, hiX, top + hi.a);
+    if (loOn) put(out, lo, loX, bot - lo.d);
+    x = Math.max(symW, hiOn ? hiX + hi.w : 0, loOn ? loX + lo.w : 0) + 0.1 * s;
   }
   put(out, body, x, 0);
   x += body.w;

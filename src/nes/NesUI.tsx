@@ -49,7 +49,7 @@ function Items({ box }: { box: Box }) {
         ? <text key={k} className="nes-t" x={it.x} y={it.y} fontSize={it.z} xmlSpace="preserve">{it.s}</text>
         : it.k === 'p'
           ? <path key={k} d={it.d} strokeWidth={it.w} />
-          : <rect key={k} className="nes-ph" x={it.x} y={it.y} width={it.w} height={it.h} rx={1} />)}
+          : <rect key={k} className="nes-ph" x={it.x} y={it.y} width={it.w} height={it.h} />)}
     </>
   );
 }

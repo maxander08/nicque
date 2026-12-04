@@ -80,6 +80,14 @@ describe('NES · typesetting hands the Mono font only characters it holds', () =
     const tall = typeset([group([frac([num('1')], [frac([num('1')], [num('2')])])])], 20).box;
     expect(tall.items.filter((i) => i.k === 'p').length).toBeGreaterThanOrEqual(3); // drawn parentheses, not glyphs
   });
+  it('keeps an empty edit caret within the dashed placeholder height', () => {
+    const { box } = typeset([], 20, { edit: true });
+    expect(box.stops).toHaveLength(1);
+    const stop = box.stops[0];
+    expect(stop.y0).toBeLessThan(0);
+    expect(stop.y1).toBeGreaterThan(0);
+    expect(stop.y1 - stop.y0).toBeLessThan(19);
+  });
   it('large expressions lay out quickly', () => {
     let row: Row = [num('1')];
     for (let i = 0; i < 2000; i++) row = [...row, op('+'), frac([id('x')], [num(String(i))])];

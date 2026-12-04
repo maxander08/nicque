@@ -65,16 +65,23 @@ it.each(['zh-Hans', 'zh-Hant'] as const)('%s: every node face on the canvas is t
     host.querySelectorAll('.node:not(.preview)').forEach((n) => {
       scanned++;
       const id = (n as HTMLElement).dataset.node!;
-      const texts: string[] = [];
+      const texts: { value: string; math: boolean }[] = [];
       const w = document.createTreeWalker(n, NodeFilter.SHOW_TEXT);
       let t: Node | null;
-      while ((t = w.nextNode())) { const s = (t.textContent ?? '').trim(); if (s) texts.push(s); }
-      n.querySelectorAll('[aria-label],[title]').forEach((e) => texts.push(e.getAttribute('aria-label') ?? '', e.getAttribute('title') ?? ''));
+      while ((t = w.nextNode())) {
+        const value = (t.textContent ?? '').trim();
+        if (value) texts.push({ value, math: !!(t.parentElement?.closest('[data-i18n-exempt="math"]')) });
+      }
+      n.querySelectorAll('[aria-label],[title]').forEach((e) => {
+        const math = !!e.closest('[data-i18n-exempt="math"]');
+        for (const value of [e.getAttribute('aria-label') ?? '', e.getAttribute('title') ?? '']) if (value) texts.push({ value, math });
+      });
       const mt = meta.get(id) ?? '';
       const qty = mt.startsWith('qty-');
       const data = DATA_FACES[mt.split(':')[0]];
       const actor = mt.startsWith('actor-');
-      for (const s of new Set(texts)) if (/[A-Za-z]{2,}/.test(s.replace(SYMBOLS, '')) && !(qty && (OK_QTY.test(s) || !/[A-Za-z]{6,}/.test(s))) && !(actor && isUnitOrAmount(s)) && !data?.test(s)) (found.get(s) ?? found.set(s, new Set()).get(s)!).add(meta.get(id) ?? id);
+      // The Linear Algebra face's operation is mathematical notation (det(A), A⁻¹, A + B, …), not localized prose.
+      for (const { value: s, math } of texts) if (!math && /[A-Za-z]{2,}/.test(s.replace(SYMBOLS, '')) && !(qty && (OK_QTY.test(s) || !/[A-Za-z]{6,}/.test(s))) && !(actor && isUnitOrAmount(s)) && !data?.test(s)) (found.get(s) ?? found.set(s, new Set()).get(s)!).add(meta.get(id) ?? id);
     });
   }
   stop();

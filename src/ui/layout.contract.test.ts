@@ -87,6 +87,13 @@ describe('Linear Algebra matrix header', () => {
     expect(nes).toMatch(/\.la-dims \.eng-step \{/);
     expect(nes).not.toMatch(/(^|\n)\.eng-step \{/); // the node-face rule stays in index.css
   });
+  it('reserves a compact footer row so node-face steppers do not cover the result', () => {
+    expect(rule(nes, '.la-face')).toContain('padding-bottom: 20px');
+    expect(rule(nes, '.la-face > .eng-steps')).toContain('flex-direction: row');
+    expect(rule(nes, '.la-face > .eng-steps .eng-step')).toContain('gap: 0');
+    expect(rule(nes, '.la-face > .eng-steps .eng-g')).toContain('width: 10px');
+    expect(rule(nes, '.la-face > .eng-steps .eng-n')).toContain('min-width: 10px');
+  });
 });
 
 describe('fonts stay out of the layout layers', () => {

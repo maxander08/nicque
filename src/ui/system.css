@@ -106,6 +106,10 @@
 .isec { margin-top: var(--s-4); }
 .sec-toggle { padding: var(--s-3) var(--pad-panel); font-size: var(--fs-2xs); line-height: var(--lh-ui); }
 .field { margin: 0 0 var(--gap-field); }
+/* The math keyboard is a block of the inspector like a .field: the same field ↔ field gap (S4) below it as above it. Without this rule the
+   field after it (x min …) sat 0px from the last key row while every other field pair is S4 apart. */
+.isec-body > .nes-kb { margin: 0 0 var(--gap-field); }
+.isec-body > .nes-kb:last-child { margin-bottom: 0; }
 .field > label { margin-bottom: var(--gap-label); font-size: var(--fs-xs); line-height: var(--lh-ui); }
 .field.inline { column-gap: var(--s-3); }
 /* A button row inside a field is part of the field: the field's own gaps apply, the row adds none. */
