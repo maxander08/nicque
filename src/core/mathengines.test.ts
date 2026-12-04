@@ -28,14 +28,14 @@ const mv = (o: Partial<MvSpec>) => analyzeMulti({ op: 'gradient', sources: [{ sr
 describe('Equation type contract', () => {
   it('the Equation node outputs Equation (equation) and carries structure', () => {
     const d = getDef('equation')!;
-    expect(d.outputs[0]).toMatchObject({ id: 'eq', label: 'Equation', type: 'equation' });
+    expect(d.outputs[0]).toMatchObject({ id: 'eq', label: 'Equation', type: 'nes' });
     const { e } = build([['q', 'equation', { expr: '(sin(x))^2' }]]);
     e.runFor(100);
     const eq = e.out('q', 'eq') as { nes: unknown[]; exprs: string[] };
     expect(isEquation(eq)).toBe(true);
     expect(eq.exprs).toEqual(['(sin(x))^2']);
     expect(eq.nes[0]).toMatchObject([{ t: 'pow' }]);
-    expect(typeOfValue(eq)).toBe('equation');
+    expect(typeOfValue(eq)).toBe('nes');
   });
   it('propagates Equation → Calculus Engine → Equation, and equation pins are not plain text or numbers', () => {
     const { e } = build([['q', 'equation', { expr: 'x^3' }], ['c', 'engine-calculus', { mode: 'derivative', at: 2 }]], [['q', 'eq', 'c', 'eq']]);
@@ -44,10 +44,10 @@ describe('Equation type contract', () => {
     const out = e.out('c', 'eq') as { exprs: string[]; nes: unknown[] };
     expect(out.exprs).toContain('3*x^2');
     expect(out.nes.length).toBe(out.exprs.length);
-    expect(compatibility('equation', 'num').ok).toBe(false);
-    expect(compatibility('num', 'equation').ok).toBe(false);
-    expect(compatibility('equation', 'equation')).toEqual({ ok: true, coerce: false });
-    expect(coerceTo('x^2 + 1', 'equation')).toMatchObject({ kind: 'equation', exprs: ['x^2 + 1'] });
+    expect(compatibility('nes', 'num').ok).toBe(false);
+    expect(compatibility('num', 'nes').ok).toBe(false);
+    expect(compatibility('nes', 'nes')).toEqual({ ok: true, coerce: false });
+    expect(coerceTo('x^2 + 1', 'nes')).toMatchObject({ kind: 'nes', exprs: ['x^2 + 1'] });
     expect(coerceTo({ kind: 'equation', exprs: ['x'] }, 'text')).toBe('x');
   });
   it('legacy projects (text only, no structure) keep their meaning', () => {
@@ -126,8 +126,8 @@ describe('Linear Algebra Engine · registration and shape', () => {
     const d = MODULES.find((m) => m.type === 'engine-linalg')!;
     expect(d.family).toBe('engine'); expect(d.squarable).toBeFalsy();
     expect(MODULES.find((m) => m.type === 'engine-calculus')!.squarable).toBe(true);
-    expect(getDef('engine-linalg')!.inputs.filter((p) => !p.id.startsWith('p:')).map((p) => p.type)).toEqual(['data', 'data']);
-    expect(getDef('engine-linalg')!.outputs.find((p) => p.id === 'eq')!.type).toBe('equation');
+    expect(getDef('engine-linalg')!.inputs.filter((p) => !p.id.startsWith('p:')).map((p) => p.type)).toEqual(['nes', 'nes']);
+    expect(getDef('engine-linalg')!.outputs.find((p) => p.id === 'eq')!.type).toBe('nes');
     expect(LA_OPS.length).toBeGreaterThanOrEqual(27);
   });
   it('runs in a graph, fed by Base Data Matrix modules, with any number of matrices', () => {
@@ -142,6 +142,10 @@ describe('Linear Algebra Engine · registration and shape', () => {
     bad.e.runFor(100);
     expect(bad.e.nodes.get('l')!.status.level).toBe('error');
     expect(bad.e.nodes.get('l')!.status.message).toMatch(/singular/);
+  });
+  it('keeps one-column matrices distinct from vector results', () => {
+    expect(la('rref', [item('A', [['1'], ['2']])]).data).toEqual([[1], [0]]);
+    expect(la('solve', [item('A', [['1']]), item('b', [['5']], true)]).data).toEqual([5]);
   });
 });
 

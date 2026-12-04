@@ -32,14 +32,14 @@ describe('Base Data section', () => {
     for (const m of list) { expect(m.family).toBe('data'); expect(m.source).toBe(true); }
   });
 
-  it('looks like the yellow utility chips, with a colour of its own', async () => {
+  it('uses the yellow utility-chip size except for structured Vector and Matrix nodes, with a colour of its own', async () => {
     vi.stubGlobal('requestAnimationFrame', () => 0); // the UI module starts the runtime session on import
     const { FAMILY_VAR } = await import('../ui/NodeView');
     vi.unstubAllGlobals();
     const yellow = MODULES.find((m) => m.type === 'constant')!;
     for (const t of TYPES) {
       const m = MODULES.find((x) => x.type === t)!;
-      expect(m.size).toBe(yellow.size);
+      expect(m.size).toBe(t === 'vector' || t === 'matrix' ? 'small' : yellow.size);
       expect(typeof m.chip).toBe('function');
     }
     const used = new Set(Object.entries(FAMILY_VAR).filter(([k]) => k !== 'data').map(([, v]) => v.toLowerCase()));
@@ -48,25 +48,30 @@ describe('Base Data section', () => {
     expect(FAMILY_VAR.data).not.toBe(FAMILY_VAR.node);
   });
 
-  it('every setting has a setting pin on the top edge, and the node keeps its one-row chip size', () => {
+  it('places setting pins on the available edge and grows the node to fit them', () => {
     for (const t of TYPES) {
       const m = MODULES.find((x) => x.type === t)!;
       const d = getDef(t, undefined, defaultParams(m))!;
       const defs = paramDefsOf(m, defaultParams(m));
+      const chip = m.size === 'chip';
       expect(d.paramPins).toHaveLength(defs.length);
       for (const p of defs) {
         const pin = d.inputs.find((q) => q.id === `p:${p.key}`)!;
         expect(pin, `${t}.${p.key}`).toBeDefined();
-        expect(pin.side).toBe('top');
+        expect(pin.side).toBe(chip ? 'top' : 'left');
         expect(pin.optional).toBe(true);
       }
-      expect(nodeSize(d)).toEqual(SIZES.chip);
-      // pins keep their distance
+      const size = nodeSize(d), min = SIZES[m.size];
+      expect(size.w).toBeGreaterThanOrEqual(min.w);
+      expect(size.h).toBeGreaterThanOrEqual(min.h);
       const node = { id: 'n', type: t, x: 0, y: 0, params: {} };
-      const xs = d.inputs.filter((p) => p.side === 'top').map((p) => portPosition(node, d, p.id, 'in')!.x).sort((a, b) => a - b);
-      for (let i = 1; i < xs.length; i++) expect(xs[i] - xs[i - 1]).toBeGreaterThanOrEqual(PIN_SPACING);
-      const bottom = d.outputs.map((p) => portPosition(node, d, p.id, 'out')!.x).sort((a, b) => a - b);
-      for (let i = 1; i < bottom.length; i++) expect(bottom[i] - bottom[i - 1]).toBeGreaterThanOrEqual(PIN_SPACING);
+      for (const [ports, dir] of [[d.inputs, 'in'], [d.outputs, 'out']] as const) {
+        for (const side of ['top', 'bottom', 'left', 'right'] as const) {
+          const points = ports.filter((p) => (p.side ?? (dir === 'in' ? 'top' : 'bottom')) === side)
+            .map((p) => portPosition(node, d, p.id, dir)!).map((p) => side === 'top' || side === 'bottom' ? p.x : p.y).sort((a, b) => a - b);
+          for (let i = 1; i < points.length; i++) expect(points[i] - points[i - 1]).toBeGreaterThanOrEqual(PIN_SPACING);
+        }
+      }
     }
   });
 

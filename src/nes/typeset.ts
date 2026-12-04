@@ -24,6 +24,10 @@ export const AXIS = (MONO_FONT.xHeight / U) * 0.54;
 const CAP = MONO_FONT.capHeight / U;
 /** Stem thickness for strokes drawn geometrically, matched to the font's regular weight (em). */
 export const STEM = 0.08;
+/** Stroke of the drawn roots and integrals: heavier than STEM so they carry the same weight as the Mono letters beside them (em). */
+export const STEM_BOLD = 0.125;
+/** Stroke of the overbar and the vector arrow, level with the weight of a Mono stem (em). */
+export const STEM_ACCENT = 0.09;
 
 /** Does the Mono font itself hold this code point? */
 export function covered(cp: number): boolean {
@@ -125,7 +129,7 @@ function textBox(str: string, ctx: Ctx, size = ctx.size): Box {
     const g = geo(ch, x, size);
     if (g) {
       if (g.glyph) b.items.push({ k: 't', s: g.glyph, x, y: 0, z: size });
-      for (const d of g.paths) b.items.push({ k: 'p', d, w: STEM * size });
+      for (const d of g.paths) b.items.push({ k: 'p', d, w: (ch === '√' || ch === '∫' ? STEM_BOLD : STEM) * size });
     } else { ctx.miss.add(ch); b.items.push({ k: 'r', x: x + 0.06 * size, y: -CAP * size, w: (ADV - 0.12) * size, h: CAP * size, dashed: true }); }
   });
   flush();
@@ -161,7 +165,7 @@ function delimBox(ch: string, left: boolean, a: number, d: number, ctx: Ctx): Bo
 
 // ---- rows and nodes --------------------------------------------------------------------------------------------------------------
 const REL = new Set(['=', '≠', '<', '>', '≤', '≥', '≈', '→', '⇒', '∈', '∉', '⊂', '⊆', ':']);
-const ARITH = new Set(['+', '−', '±', '×', '÷', '∪', '∩']);
+const ARITH = new Set(['+', '−', '±', '×', '·', '÷', '∪', '∩']);
 const sub1 = (ctx: Ctx, i: number, slot: string, scale = 1, fd = ctx.fd): Ctx => ({ ...ctx, size: ctx.size * scale, fd, path: ctx.path ? [...ctx.path, { i, slot }] : null });
 const cache = new WeakMap<Row, Map<string, Box>>();
 
@@ -170,7 +174,8 @@ export function layoutRow(row: Row, ctx: Ctx, forcePh = true): Box {
   if (!ctx.path && !ctx.edit && row.length) { const hit = cache.get(row)?.get(key); if (hit) { void hit; /* cached boxes carry no stops, safe to reuse */ return hit; } }
   const s = ctx.size;
   const b: Box = { w: 0, a: ASC * s, d: DESC * s, items: [], stops: [] };
-  const stop = (index: number, x: number, y0 = -ASC * s, y1 = DESC * s) => { if (ctx.path) b.stops.push({ path: ctx.path, index, x, y0, y1 }); };
+  const mine: Stop[] = [];
+  const stop = (index: number, x: number, y0 = -ASC * s, y1 = DESC * s) => { if (ctx.path) { const st = { path: ctx.path, index, x, y0, y1 }; mine.push(st); b.stops.push(st); } };
   if (row.length === 0) {
     if (forcePh || ctx.edit) {
       b.w = 0.55 * s;
@@ -187,7 +192,7 @@ export function layoutRow(row: Row, ctx: Ctx, forcePh = true): Box {
     let pre = 0, post = 0;
     if (n.t === 'op' && n.v) {
       const unary = (n.v === '−' || n.v === '+' || n.v === '±') && (!prev || prev.t === 'op' && prev.v !== '!');
-      if (REL.has(n.v)) pre = post = 0.28 * s; else if (ARITH.has(n.v) && !unary) pre = post = 0.2 * s; else if (n.v === ',' || n.v === ';') post = 0.18 * s;
+      if (REL.has(n.v)) pre = post = 0.28 * s; else if (ARITH.has(n.v) && !unary && i < row.length - 1) pre = post = 0.2 * s; else if (n.v === ',' || n.v === ';') post = 0.18 * s;
     }
     if (n.t === 'fn') post = 0.06 * s;
     x += pre;
@@ -199,6 +204,8 @@ export function layoutRow(row: Row, ctx: Ctx, forcePh = true): Box {
     x += post;
   });
   b.w = x;
+  // The caret of a row is as tall as the row: taller after a matrix, a fraction or a root than after plain text, and level with the selection.
+  for (const st of mine) { st.y0 = -b.a; st.y1 = b.d; }
   if (!ctx.path && !ctx.edit) { let m = cache.get(row); if (!m) cache.set(row, (m = new Map())); m.set(key, b); }
   return b;
 }
@@ -244,9 +251,9 @@ function layoutNode(n: Node, i: number, ctx: Ctx): Box {
       const pl = 0.06 * s; // breathing room between the sign and whatever comes before it
       const lead = Math.max(0.58 * s, hasN ? nb.w + 0.2 * s : 0);
       const w = pl + lead + cb.w + 0.08 * s;
-      const out: Box = { w, a: cb.a + 0.14 * s + STEM * s, d: bot, items: [], stops: [] };
+      const out: Box = { w, a: cb.a + 0.14 * s + STEM_BOLD * s, d: bot, items: [], stops: [] };
       const tx = pl + lead - 0.58 * s;
-      out.items.push({ k: 'p', d: `M ${f(tx)} ${f(top + 0.58 * H)} L ${f(tx + 0.12 * s)} ${f(top + 0.52 * H)} L ${f(tx + 0.3 * s)} ${f(bot)} L ${f(tx + 0.58 * s)} ${f(top)} L ${f(w)} ${f(top)}`, w: STEM * s });
+      out.items.push({ k: 'p', d: `M ${f(tx)} ${f(top + 0.58 * H)} L ${f(tx + 0.12 * s)} ${f(top + 0.52 * H)} L ${f(tx + 0.3 * s)} ${f(bot)} L ${f(tx + 0.58 * s)} ${f(top)} L ${f(w)} ${f(top)}`, w: STEM_BOLD * s });
       put(out, cb, pl + lead, 0);
       // the index sits above the sign's tick, its right edge clear of the rising stroke
       if (hasN) put(out, nb, pl + Math.max(0, lead - 0.58 * s + 0.4 * s - nb.w), top + 0.45 * H - nb.d - 0.02 * s);
@@ -296,6 +303,23 @@ function layoutNode(n: Node, i: number, ctx: Ctx): Box {
       return out;
     }
     case 'matrix': return matrixBox(n, i, ctx);
+    case 'over': {
+      // An overbar (x̄) or a vector arrow (v⃗) above its content. The accent sits just over the ink: the cap height for plain text,
+      // the top of the content otherwise, so x̄ and X̄ and (a + b)‾ each get the same clearance.
+      const cb = rowAt('x');
+      const vec = n.v === 'vec';
+      const top = cb.a <= ASC * s + 1e-6 ? CAP * s : cb.a - 0.04 * s;
+      const th = STEM_ACCENT * s, gap = (vec ? 0.15 : 0.11) * s;
+      const y = -(top + gap);
+      const x0 = 0.04 * s, x1 = Math.max(cb.w - 0.04 * s, x0 + 0.24 * s);
+      const out = empty();
+      put(out, cb, 0, 0);
+      out.items.push({ k: 'p', d: `M ${f(x0)} ${f(y)} L ${f(x1)} ${f(y)}`, w: th });
+      if (vec) out.items.push({ k: 'p', d: `M ${f(x1 - 0.12 * s)} ${f(y - 0.09 * s)} L ${f(x1)} ${f(y)} L ${f(x1 - 0.12 * s)} ${f(y + 0.09 * s)}`, w: th });
+      out.a = Math.max(out.a, top + gap + th);
+      out.w = cb.w;
+      return out;
+    }
     case 'cases': {
       const cnt = Number(n.a?.n ?? 0);
       const rows: { v: Box; c: Box }[] = [];
@@ -333,7 +357,7 @@ function matrixBox(n: Node, i: number, ctx: Ctx): Box {
   for (let r = 0; r < R; r++) { cells.push([]); for (let c = 0; c < C; c++) cells[r].push(layoutRow(slot(n, `${r},${c}`), sub1(ctx, i, `${r},${c}`))); }
   const colW = Array.from({ length: C }, (_, c) => Math.max(...cells.map((row) => row[c].w)));
   const rowA = cells.map((row) => Math.max(...row.map((b) => b.a))), rowD = cells.map((row) => Math.max(...row.map((b) => b.d)));
-  const gx = 0.9 * s, gy = 0.3 * s;
+  const gx = 0.9 * s, gy = 0.22 * s;
   const innerW = colW.reduce((a, b) => a + b, 0) + gx * (C - 1);
   const innerH = rowA.reduce((a, b) => a + b, 0) + rowD.reduce((a, b) => a + b, 0) + gy * (R - 1);
   const inner: Box = { w: innerW, a: 0, d: 0, items: [], stops: [] };
@@ -350,8 +374,8 @@ function matrixBox(n: Node, i: number, ctx: Ctx): Box {
   if (!cl) { put(out, inner, 0, 0); return out; }
   const stretched = { ...ctx };
   const lb = delimBox(o === '[' && a + d <= (ASC + DESC) * s * 1.2 ? o : o, true, Math.max(a, (ASC + 0.1) * s), Math.max(d, (DESC + 0.1) * s), stretched), rb = delimBox(cl, false, Math.max(a, (ASC + 0.1) * s), Math.max(d, (DESC + 0.1) * s), stretched);
-  put(out, lb, 0, 0); put(out, inner, lb.w + 0.15 * s, 0); put(out, rb, lb.w + 0.3 * s + inner.w, 0);
-  out.w = lb.w + rb.w + inner.w + 0.3 * s;
+  put(out, lb, 0, 0); put(out, inner, lb.w + 0.2 * s, 0); put(out, rb, lb.w + 0.4 * s + inner.w, 0);
+  out.w = lb.w + rb.w + inner.w + 0.4 * s;
   return out;
 }
 
@@ -386,9 +410,9 @@ function bigOperator(n: Node, i: number, ctx: Ctx): Box {
     // The integral sign: a slanted S drawn with one cubic stroke (a glyph the Mono font does not have), repeated for double / triple.
     for (let k = 0; k < count; k++) {
       const x0 = pl + k * 0.3 * s;
-      out.items.push({ k: 'p', d: `M ${f(x0 + 0.02 * wI)} ${f(bot - 0.1 * H * 0.5)} C ${f(x0 + 0.1 * wI)} ${f(bot + 0.01 * H)} ${f(x0 + 0.42 * wI)} ${f(bot + 0.01 * H)} ${f(x0 + 0.46 * wI)} ${f(bot - 0.18 * H)} L ${f(x0 + 0.74 * wI)} ${f(top + 0.18 * H)} C ${f(x0 + 0.78 * wI)} ${f(top - 0.01 * H)} ${f(x0 + 1.1 * wI)} ${f(top - 0.01 * H)} ${f(x0 + 1.18 * wI)} ${f(top + 0.05 * H)}`, w: STEM * s });
+      out.items.push({ k: 'p', d: `M ${f(x0 + 0.02 * wI)} ${f(bot - 0.1 * H * 0.5)} C ${f(x0 + 0.1 * wI)} ${f(bot + 0.01 * H)} ${f(x0 + 0.42 * wI)} ${f(bot + 0.01 * H)} ${f(x0 + 0.46 * wI)} ${f(bot - 0.18 * H)} L ${f(x0 + 0.74 * wI)} ${f(top + 0.18 * H)} C ${f(x0 + 0.78 * wI)} ${f(top - 0.01 * H)} ${f(x0 + 1.1 * wI)} ${f(top - 0.01 * H)} ${f(x0 + 1.18 * wI)} ${f(top + 0.05 * H)}`, w: STEM_BOLD * s });
     }
-    if (kind === 'oint') out.items.push({ k: 'p', d: `M ${f(pl + 0.9 * wI)} ${f(-axis)} A ${f(0.42 * wI)} ${f(0.22 * s)} 0 1 0 ${f(pl + 0.06 * wI)} ${f(-axis)} A ${f(0.42 * wI)} ${f(0.22 * s)} 0 1 0 ${f(pl + 0.9 * wI)} ${f(-axis)}`, w: STEM * s * 0.7 });
+    if (kind === 'oint') out.items.push({ k: 'p', d: `M ${f(pl + 0.9 * wI)} ${f(-axis)} A ${f(0.42 * wI)} ${f(0.22 * s)} 0 1 0 ${f(pl + 0.06 * wI)} ${f(-axis)} A ${f(0.42 * wI)} ${f(0.22 * s)} 0 1 0 ${f(pl + 0.9 * wI)} ${f(-axis)}`, w: STEM_BOLD * s * 0.6 });
     const lastX = pl + (count - 1) * 0.3 * s, symW = lastX + 1.18 * wI;
     out.a = Math.max(out.a, -top); out.d = Math.max(out.d, bot); out.w = symW;
     // The limits sit beside the sign like scripts and never touch its strokes: the upper one to the right of the top hook with its top

@@ -4,6 +4,7 @@ import { isDec, jsonText, setScale, toPlain } from '../decimal';
 import * as D from '../decmath';
 import { toDec } from '../decmath';
 import { isEquation, samplePlot } from '../equation';
+import { isObjectRow } from '../nesobject';
 import { bol, details, inp, num, out, sel, txt } from './kit';
 import { requestPlace, type Place } from '../geo';
 import { cityLabels } from '../worldclock';
@@ -43,6 +44,8 @@ export function projectView(v: unknown, format = 'auto'): Record<string, unknown
     return { kind: 'file', file: v, present: !!info, image: info?.image, ...(info?.text !== undefined ? cut(info.text) : {}), textCut: info?.textCut, info };
   }
   if (isEquation(v)) {
+    // matrices, vectors, bars and results with no curve in them are shown typeset, as the NES objects they are
+    if (v.nes?.length && (!v.exprs.length || v.nes.some(isObjectRow))) return { kind: 'nes', rows: v.nes, text: v.exprs.join('\n') };
     const r = samplePlot(v);
     if (r.ok) return { kind: 'plot', plot: r.plot };
     return { kind: 'text', text: toText(v), error: r.error };

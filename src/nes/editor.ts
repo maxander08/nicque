@@ -3,7 +3,7 @@
 // Nothing here knows about the DOM or about fonts, so it is fully testable in Node.
 
 import {
-  CONSTRUCTS, FUNCTION_LIST, GREEK_NAMES, big, cases, cst, deriv, frac, fn, group, id, isAtom, isBlank, lim, matrix, num, op, pow, root, slotsOf, sub,
+  CONSTRUCTS, FUNCTION_LIST, GREEK_NAMES, big, cases, cst, deriv, frac, fn, group, id, isAtom, isBlank, lim, matrix, num, op, over, pow, root, slotsOf, sub,
   type BigKind, type Node, type Row,
 } from './model';
 import type { PathStep } from './typeset';
@@ -35,7 +35,7 @@ const withRow = (st: EState, row: Row, index: number): EState => ({ root: setRow
 
 // ---- insertion ------------------------------------------------------------------------------------------------------------------
 /** Slot the cursor enters first, and the slot a selection is wrapped into. */
-const WRAP: Record<string, string> = { big: 'x', lim: 'x', deriv: 'f', root: 'x', group: 'x', frac: 'n', pow: 'b', sub: 'b' };
+const WRAP: Record<string, string> = { big: 'x', lim: 'x', deriv: 'f', root: 'x', over: 'x', group: 'x', frac: 'n', pow: 'b', sub: 'b' };
 
 function removeSelection(st: EState): EState {
   const r = sel(st);
@@ -294,6 +294,7 @@ const bigAt = (k: BigKind) => (st: EState) => insertNode(st, big(k));
 export const TEMPLATES: Record<string, (st: EState) => EState> = {
   frac: insertFraction, pow: (s) => insertScript(s, 'pow'), sub: (s) => insertScript(s, 'sub'),
   square: (s) => { const t = insertScript(s, 'pow'); return typeChar(t, '2'); },
+  bar: (s) => insertNode(s, over('bar')), vec: (s) => insertNode(s, over('vec')),
   sqrt: (s) => insertNode(s, root([])), nroot: (s) => insertNode(s, root([], [])),
   paren: (s) => insertNode(s, group([])), bracket: (s) => insertNode(s, group([], '[', ']')), brace: (s) => insertNode(s, group([], '{', '}')),
   abs: (s) => insertNode(s, group([], '|', '|')), norm: (s) => insertNode(s, group([], '‖', '‖')),

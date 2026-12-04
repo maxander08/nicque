@@ -76,18 +76,46 @@ svg.nes .nes-sel { fill: var(--k-accent, #ff5a1f); fill-opacity: .28; stroke: no
 .chip-val svg.nes { display: inline-block; vertical-align: middle; }
 
 /* Linear Algebra Engine */
-.la-face, .la-main { overflow: hidden; display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; min-height: 40px; color: #fff; }
+.la-main { overflow: hidden; display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; min-height: 40px; color: #fff; }
 .la-main.ph { opacity: .45; }
-/* The operation (det(A), A + B …) is written at the top of the face, the result is centred in the space below it. */
-.la-face { flex-direction: column; align-items: stretch; justify-content: flex-start; padding-bottom: 20px; }
-.la-face > .la-op { flex: none; display: flex; justify-content: center; min-width: 0; padding-top: var(--s-1, 4px); overflow: hidden; color: var(--c, #fff); opacity: .9; }
-.la-face > .la-main { flex: 1 1 auto; height: auto; min-height: 0; }
-/* Keep the quick matrix/vector controls in one reserved footer row, clear of the calculated result. */
-.la-face > .eng-steps { flex-direction: row; gap: 2px; }
+/* The face: the operation written out with its matrices and its result, centred; the bottom row is kept for the steppers. */
+.la-face { display: flex; flex-direction: column; width: 100%; height: 100%; min-height: 0; padding-bottom: 24px; color: #fff; }
+.la-body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 4px 2px 0; overflow: hidden; }
+.la-eq { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; max-width: 100%; min-width: 0; }
+.la-eq.inline { flex-direction: row; align-items: flex-start; gap: 10px; }
+.la-eq svg.nes { max-width: 100%; }
+.la-lhs { display: flex; min-width: 0; color: var(--c, #fff); }
+.la-rhs { display: flex; min-width: 0; color: #fff; }
+.la-rhs.ph { opacity: .5; }
+.la-vplot { flex: 1 1 auto; min-height: 0; width: 100%; height: auto; max-height: 100%; }
+.la-face.plot .la-body { gap: 2px; justify-content: flex-start; }
+.expand.dim.la-dim { bottom: 0; }
+.la-face > .eng-steps { flex-direction: row; gap: 3px; }
 .la-face > .eng-steps .eng-step { padding: 0 0 0 1px; gap: 0; }
 .la-face > .eng-steps .eng-g { width: 10px; }
 .la-face > .eng-steps .eng-n { min-width: 10px; }
 .la-face > .eng-steps .eng-b { width: 15px; }
+
+/* Calculus Engine: the expressions being worked out sit to the right of the graph (under it on the square module). */
+.calc-face.with-expr { display: flex; flex-direction: row; align-items: stretch; gap: 10px; }
+.calc-graph { position: relative; flex: 1 1 0; min-width: 0; height: 100%; }
+.calc-graph > svg { display: block; width: 100%; height: 100%; }
+.calc-face.with-expr .calc-graph { flex: 0 0 40%; }
+.calc-expr { flex: 1 1 0; min-width: 0; padding: 0 28px 0 10px; border-left: 1px solid #ffffff26; display: flex; flex-direction: column; justify-content: center; gap: 6px; overflow: hidden; color: var(--c, #fff); }
+.calc-line { display: flex; min-width: 0; }
+.calc-line svg.nes { max-width: 100%; }
+.calc-more { font-size: 10px; line-height: 1; color: #ffffff80; }
+.node.sq .calc-face.with-expr { flex-direction: column; gap: 6px; }
+.node.sq .calc-face.with-expr .calc-graph { flex: 0 0 52%; height: auto; }
+.node.sq .calc-expr { padding: 6px 28px 0 0; border-left: 0; border-top: 1px solid #ffffff26; justify-content: flex-start; }
+
+/* Matrix and Vector (Base Data): the object itself on the face, in the colour of the module. */
+.text-body.nes-obj { display: flex; align-items: center; justify-content: center; height: calc(100% - 6px); margin-top: 0; padding-top: 2px; color: var(--c, #fff); font-weight: 400; overflow: hidden; }
+.text-body.nes-obj svg.nes { max-width: 100%; max-height: 100%; width: auto; }
+.text-body.nes-obj .ph { opacity: .45; color: inherit; }
+.proj-nes { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; width: 100%; height: 100%; padding: 2px; overflow: hidden; color: var(--c, #2fd9cf); }
+.proj-nes svg.nes { max-width: 100%; max-height: 100%; width: auto; }
+.pw-nes { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; min-height: 100%; padding: 24px; overflow: auto; color: var(--c, #2fd9cf); }
 .la-panel { display: flex; flex-direction: column; gap: var(--s-3, 12px); min-width: 0; }
 .la-item { margin: 0; padding: var(--s-2, 8px); min-width: 0; border: 1px solid var(--k-rule-2, #444); border-radius: var(--k-r, 2px); display: flex; flex-direction: column; gap: var(--s-2, 8px); }
 /* Matrix header: name and remove button share the first row, the two size steppers the second — the same at any width or language. */

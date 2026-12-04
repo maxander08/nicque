@@ -3,7 +3,7 @@ import { toNum } from './util';
 import { checkSymbols, DEFAULT_SYMBOLS, parseBased } from './baseconv';
 import { Engine } from './engine';
 import { addNode, connect, emptyGraph, flatten, setParams } from './graph';
-import { magnitude } from './linalg';
+import { magnitude, toVector } from './linalg';
 import { trIn } from '../i18n';
 
 const vectorRun = (items: string) => {
@@ -39,7 +39,10 @@ describe('new module edge cases', () => {
   it('normalizes very large and very small vectors without losing their direction', () => {
     for (const items of ['1e200, 1e200', '1e-200, 1e-200', '1.7e308, 1.7e308']) {
       const engine = vectorRun(items);
-      const values = (engine.out('v', 'out') as unknown[]).map(toNum);
+      const parsed = toVector(engine.out('v', 'out'));
+      expect(parsed.ok, items).toBe(true);
+      if (!parsed.ok) throw new Error(parsed.error);
+      const values = parsed.value.map(toNum);
       expect(values[0], items).toBeCloseTo(Math.SQRT1_2, 12);
       expect(values[1], items).toBeCloseTo(Math.SQRT1_2, 12);
       expect(toNum(engine.out('v', 'magnitude')), items).toBeCloseTo(1, 12);

@@ -5,8 +5,8 @@ import './nes.css';
 import { tr } from '../i18n';
 import { useStore } from '../state/store';
 import { NesEditor, placeCaret } from './editor';
-import { ASC, DESC, MATH_FONT_FAMILY, typeset, type Box, type PathStep, type Stop } from './typeset';
-import { big, cases, cst, deriv, frac, fn, group, id, lim, matrix, num, op, pow, root, sub, type Row } from './model';
+import { MATH_FONT_FAMILY, typeset, type Box, type PathStep, type Stop } from './typeset';
+import { big, cases, cst, deriv, frac, fn, group, id, lim, matrix, num, op, over, pow, root, sub, type Row } from './model';
 
 void MATH_FONT_FAMILY;
 
@@ -20,6 +20,7 @@ function spokenRowText(row: Row): string {
       case 'root': return n.s?.n
         ? tr('root {index} of {value}', { index: spokenRowText(n.s.n), value: spokenRowText(n.s.x ?? []) })
         : tr('square root of {value}', { value: spokenRowText(n.s?.x ?? []) });
+      case 'over': return tr(n.v === 'vec' ? 'vector {value}' : 'bar {value}', { value: spokenRowText(n.s?.x ?? []) });
       case 'group': return `(${spokenRowText(n.s?.x ?? [])})`;
       case 'matrix': return tr('{rows} by {columns} matrix', { rows: Number(n.a?.r), columns: Number(n.a?.c) });
       case 'big': {
@@ -111,7 +112,7 @@ export function NesEditorView({ editor, size = 18, label, onChange, invalid }: {
       onFocus={() => { setFocused(true); setActive(self); }} onBlur={() => setFocused(false)}
       onKeyDown={(e) => { if (editor.key(e)) { e.preventDefault(); e.stopPropagation(); } else e.stopPropagation(); }}>
       <svg className="nes" width={W} height={H} viewBox={`${-pad} ${-box.a - pad} ${W} ${H}`} onPointerDown={(e) => { ref.current?.focus(); pick(e, e.shiftKey); }} aria-hidden="true" style={{ touchAction: 'none' }}>
-        {anchor && caret && <rect className="nes-sel" x={Math.min(anchor.x, caret.x)} y={-ASC * size} width={Math.abs(anchor.x - caret.x)} height={(ASC + DESC) * size} />}
+        {anchor && caret && <rect className="nes-sel" x={Math.min(anchor.x, caret.x)} y={caret.y0} width={Math.abs(anchor.x - caret.x)} height={caret.y1 - caret.y0} />}
         <Items box={box} />
         {caret && focused && <line className="nes-caret" x1={caret.x} x2={caret.x} y1={caret.y0} y2={caret.y1} />}
       </svg>
@@ -123,7 +124,7 @@ export function NesEditorView({ editor, size = 18, label, onChange, invalid }: {
 const X = (): Row => [id('x')];
 const KEY_FACES: Record<string, Row> = {
   frac: [frac([], [])], pow: [pow(X(), [])], square: [pow(X(), [num('2')])], sub: [sub(X(), [])],
-  sqrt: [root([])], nroot: [root([], [])], paren: [group([])], bracket: [group([], '[', ']')], brace: [group([], '{', '}')], abs: [group([], '|', '|')], norm: [group([], '‖', '‖')],
+  bar: [over('bar', [id('x')])], vec: [over('vec', [id('v')])], sqrt: [root([])], nroot: [root([], [])], paren: [group([])], bracket: [group([], '[', ']')], brace: [group([], '{', '}')], abs: [group([], '|', '|')], norm: [group([], '‖', '‖')],
   sum: [big('sum')], prod: [big('prod')], int: [big('int')], iint: [big('iint')], iiint: [big('iiint')], oint: [big('oint')], lim: [lim([id('x')], [num('0')], [])],
   deriv: [deriv('d', [id('f')], [id('x')])], partial: [deriv('∂', [id('f')], [id('x')])],
   matrix2: [matrix(2, 2)], matrix3: [matrix(3, 3)], vector2: [matrix(2, 1)], vector3: [matrix(3, 1)], det2: [matrix(2, 2, undefined, '|')], cases2: [cases(2)],
@@ -151,9 +152,11 @@ export const KEY_TABS: Tab[] = [
   { id: 'der', label: 'Derivatives', keys: ['deriv', 'partial'] },
   { id: 'fn', label: 'Functions', keys: ['sin', 'cos', 'tan', 'sec', 'csc', 'cot', 'asin', 'acos', 'atan', 'sinh', 'cosh', 'tanh', 'ln', 'log', 'exp', 'min', 'max', 'floor', 'ceil', 'sign'].map((f) => `fn:${f}`) },
   { id: 'greek', label: 'Greek letters', keys: [...GREEK_L, ...GREEK_U] },
+  { id: 'acc', label: 'Bars and arrows', keys: ['bar', 'vec'] },
   { id: 'mat', label: 'Matrices and vectors', keys: ['matrix2', 'matrix3', 'vector2', 'vector3', 'det2', 'cases2'] },
 ];
 const KEY_NAMES: Record<string, string> = {
+  bar: 'Overbar', vec: 'Vector arrow',
   frac: 'Fraction', pow: 'Power', square: 'Square', sub: 'Subscript', sqrt: 'Square root', nroot: 'Root with an index', paren: 'Parentheses', bracket: 'Brackets', brace: 'Braces', abs: 'Absolute value', norm: 'Norm',
   sum: 'Summation', prod: 'Product', int: 'Integral', iint: 'Double integral', iiint: 'Triple integral', oint: 'Contour integral', lim: 'Limit', deriv: 'Derivative', partial: 'Partial derivative',
   matrix2: 'Matrix 2×2', matrix3: 'Matrix 3×3', vector2: 'Vector of 2', vector3: 'Vector of 3', det2: 'Determinant 2×2', cases2: 'Piecewise definition',
@@ -162,7 +165,7 @@ const Icon = ({ d }: { d: string }) => <svg className="nes-icon" viewBox="0 0 24
 const NAV: { token: string; label: string; d: string }[] = [
   { token: 'left', label: 'Move left', d: 'M15 5l-7 7 7 7' }, { token: 'right', label: 'Move right', d: 'M9 5l7 7-7 7' },
   { token: 'up', label: 'Move up', d: 'M5 15l7-7 7 7' }, { token: 'down', label: 'Move down', d: 'M5 9l7 7 7-7' },
-  { token: 'backspace', label: 'Delete backward', d: 'M21 5H9l-6 7 6 7h12zM12 9l6 6M18 9l-6 6' }, { token: 'delete', label: 'Delete forward', d: 'M3 5h12l6 7-6 7H3zM12 9l-6 6M6 9l6 6' },
+  { token: 'backspace', label: 'Delete backward', d: 'M22 5H8.5L2 12l6.5 7H22zM12.2 9l6.2 6M18.4 9l-6.2 6' }, { token: 'delete', label: 'Delete forward', d: 'M2 5h13.5L22 12l-6.5 7H2zM5.6 9l6.2 6M11.8 9l-6.2 6' },
   { token: 'clear', label: 'Clear the expression', d: 'M6 6l12 12M18 6L6 18' },
 ];
 

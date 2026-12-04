@@ -7,6 +7,11 @@ import { decodeRows } from '../../nes/store';
 import { MV_OPS, analyzeMulti, buildSurfaces, type MvOp, type Source } from '../multivar';
 import { LA_OPS, defaultItem, itemFromData, readItem, runLinAlg, writeItem, type Item, type LaOp } from '../linalgop';
 import { toPlain } from '../../nes/convert';
+import { calcShow } from '../calcshow';
+import { laShow } from '../linalgshow';
+import { floatOfRow } from '../linearalgebra';
+import { isVecNode, nesObject, objectText } from '../nesobject';
+import { SIZES } from '../types';
 
 const MV_OPTIONS: [string, string][] = [['gradient', 'Gradient'], ['partial', 'Partial derivatives'], ['hessian', 'Hessian matrix'], ['jacobian', 'Jacobian matrix'], ['laplacian', 'Laplacian'], ['divergence', 'Divergence'], ['curl', 'Curl'], ['directional', 'Directional derivative'], ['tangent', 'Tangent plane'], ['double', 'Double integral']];
 
@@ -50,8 +55,8 @@ function calculusParams(p: Params, all = false): ParamDef[] {
     { ...num('fn', 'Expressions', 1, 1, Infinity, 1, 'How many expressions the module holds: any number, 1 or more. Each one gets its own pin (ƒ₁, ƒ₂ …). Use the + and − buttons on the module or type a number here. Removing an expression removes its pin and its text.'), pin: false, hideRange: true },
   ];
   for (let k = 1; k <= nf; k++) {
-    // The pin of each expression takes an Equation (type equation), not text.
-    list.push({ ...txt(`f${k}`, `ƒ${SUB(k)}(x)`, k === 1 ? 'x^3 - 3x' : '', `Expression ƒ${SUB(k)}. ${FN_DOC}`, { maxLength: 400, placeholder: 'y = sin(x)' }), pinType: 'equation', nesKey: `nf${k}` } as ParamDef);
+    // The pin of each expression takes an NES object (type nes), not text.
+    list.push({ ...txt(`f${k}`, `ƒ${SUB(k)}(x)`, k === 1 ? 'x^3 - 3x' : '', `Expression ƒ${SUB(k)}. ${FN_DOC}`, { maxLength: 400, placeholder: 'y = sin(x)' }), pinType: 'nes', nesKey: `nf${k}` } as ParamDef);
     list.push({ ...txt(`nf${k}`, `ƒ${SUB(k)} structure`, '', 'The structured form (NES) of this expression, kept next to the text. Only used while it agrees with the text.', { maxLength: 100000 }), hidden: true });
   }
   list.push({ ...num('pn', 'Parameters', 0, 0, Infinity, 1, 'How many named parameters the module holds: any number, 0 or more. A parameter is a number with a name (a, b, c …) that every expression can use and that a signal can change while the program runs. Use the “p” buttons on the module or type a number here. Removing a parameter removes its pins.'), pin: false, hideRange: true });
@@ -102,6 +107,8 @@ function calculusParams(p: Params, all = false): ParamDef[] {
     when(m('series') && kind === 'fourier', num('halfPeriod', 'Half period L', Math.PI, 0.001, 1e6, 0.1, 'The Fourier series is built on the interval from −L to L and repeats with period 2L.')),
     when(m('series') && kind === 'fourier', num('harmonics', 'Harmonics', 5, 1, 60, 1, 'How many sine and cosine pairs the Fourier series has.')),
   );
+  // Written last so every other setting pin keeps its place.
+  list.push(bol('showExpr', 'Show expressions', true, 'Writes each expression being worked out, with its result, on the module to the right of the graph. Off: the graph alone, on the narrower module.'));
   return list;
 }
 
@@ -128,10 +135,12 @@ function specOf(c: { str(k: string): string; num(k: string): number; bool(k: str
 
 const calculus: ModuleDef = {
   type: 'engine-calculus', name: 'Calculus', caption: 'Calculus Engine', category: 'Engines', family: 'engine', glyph: 'f′', size: 'square', squarable: true, source: true,
+  // Wide enough to write the expressions to the right of the graph; the narrow module comes back when “Show expressions” is off.
+  dim: { w: 264, h: 132 }, dimFor: (p) => (p.showExpr === false ? { w: SIZES.square.w, h: SIZES.square.h } : undefined),
   keywords: 'calculus derivative differentiate slope tangent integral antiderivative area limit series sum taylor maclaurin fourier convergence curve analysis extrema maxima minima inflection asymptote roots equation expression parameter math engine',
-  inputs: [inp('eq', 'Equation', 'equation', 'An Equation: the Equation output of an Equation node, or of another Calculus Engine. While it’s connected, its expressions and its x and y range replace the ones set here.', 'top', true)],
+  inputs: [inp('eq', 'NES', 'nes', 'An NES object: the NES output of an Equation node, or of another Calculus Engine. While it’s connected, its expressions and its x and y range replace the ones set here.', 'top', true)],
   outputs: [
-    out('eq', 'Equation', 'equation', 'The functions and their results as an Equation (the expressions, the plot range and the time). Connect it to a Meter to draw the graph, or to another Calculus Engine to keep working on it.', 'bottom'),
+    out('eq', 'NES', 'nes', 'The functions and their results as an NES object (the expressions, the plot range and the time). Connect it to a Meter to draw the graph, or to another Calculus Engine to keep working on it.', 'bottom'),
     out('value', 'Value', 'num', 'The number the analysis finds for the Output expression: the derivative at the point, the definite integral, the limit, the sum or the series’ value, or the curve’s value at the point. If there’s no such number (a limit that doesn’t exist, a series that diverges), nothing is sent.', 'right'),
     out('values', 'Values', 'data', 'The same number for every expression, as a list in the same order as the expressions. If an expression has no such number, you get null.', 'right'),
     out('report', 'Report', 'text', 'The whole analysis written out line by line: the result for every expression, including what the curve analysis finds (intercepts, extrema, inflection points, asymptotes, intervals).', 'right'),
@@ -141,7 +150,7 @@ const calculus: ModuleDef = {
   dynamicParams: (p) => calculusParams(p),
   run(c) {
     const raw = c.has('eq') ? c.get('eq') : undefined;
-    if (c.has('eq') && !isEquation(raw)) { c.view({}); return c.fail('The Equation pin needs an Equation: connect the Equation output of an Equation node or of another Calculus Engine.'); }
+    if (c.has('eq') && !isEquation(raw)) { c.view({}); return c.fail('The NES pin needs an NES object: connect the NES output of an Equation node or of another Calculus Engine.'); }
     const eq = raw as EquationData | undefined;
     const spec = specOf(c, eq, (k) => c.has('p:' + k));
     spec.t = eq ? eq.t : c.time / 1000;
@@ -176,7 +185,7 @@ const calculus: ModuleDef = {
     if (drawn0.length < r.curves.length) c.warn('Some results can’t be drawn on a graph, but they’re still in the Report and Result outputs.');
     const yAuto = eq && !c.has('p:yAuto') ? eq.yAuto : c.bool('yAuto');
     const data: EquationData | undefined = drawn.length ? {
-      kind: 'equation', exprs: drawn, nes: drawn.map((s) => fromPlain(s).row), xMin: spec.xMin, xMax: spec.xMax,
+      kind: 'nes', exprs: drawn, nes: drawn.map((s) => fromPlain(s).row), xMin: spec.xMin, xMax: spec.xMax,
       yMin: eq && !c.has('p:yMin') ? eq.yMin : c.num('yMin'), yMax: eq && !c.has('p:yMax') ? eq.yMax : c.num('yMax'), yAuto,
       samples: spec.samples, t: spec.t,
     } : undefined;
@@ -186,7 +195,8 @@ const calculus: ModuleDef = {
     c.emit('values', r.values);
     c.emit('report', r.rows.map((row) => { const t = rowText(row); return t.label ? `${t.label}: ${t.value}` : t.value; }).join('\n'));
     c.emit('result', r.exprs.filter(Boolean).join('\n') || undefined);
-    c.view({ plot: plot && plot.ok ? plot.plot : undefined, surf, dim: dim3 ? '3d' : '2d', short: r.short, rows: r.rows, mode: spec.mode, count: r.values.length });
+    const show = c.bool('showExpr') ? calcShow(spec, c.str('mv'), sources, r) : undefined;
+    c.view({ plot: plot && plot.ok ? plot.plot : undefined, surf, dim: dim3 ? '3d' : '2d', short: r.short, rows: r.rows, mode: spec.mode, count: r.values.length, show });
     if (r.usesT) c.wake(c.tickMs);
   },
   doc: {
@@ -229,19 +239,23 @@ function linalgParams(p: Params, all = false): ParamDef[] {
     when(op === 'rowop', txt('rowops', 'Row operations', 'swap 1 2\nadd 2 1 -3', 'One operation per line, applied in order to operand A, with exact numbers: “swap 1 2” exchanges rows 1 and 2; “scale 2 1/3” multiplies row 2 by 1/3; “add 2 1 -3” adds −3 times row 1 to row 2.', { multiline: true, maxLength: 4000 })),
     bol('exact', 'Exact arithmetic', true, 'On: entries that are rational numbers are computed with exact fractions (no rounding). Entries such as π or √2 always make the operation approximate. Off: everything is computed in floating point.'),
   );
+  // The 2D / 3D view of the vectors wired in: set by the 2D/3D button on the module, kept with the module, never a pin of its own
+  list.push({ ...sel('dim', 'Graph', '2d', [['2d', '2D'], ['3d', '3D']], 'Whether the vectors connected to the A and B pins are drawn on a plane (2D) or in space (3D). Changed with the 2D/3D button on the module.'), hidden: true });
   return list;
 }
 
 const linalg: ModuleDef = {
   type: 'engine-linalg', name: 'Linear Algebra', caption: 'Linear Algebra Engine', category: 'Engines', family: 'engine', glyph: 'A·x', size: 'square', source: true,
+  // Roomier than the square module: the operation is written out with its matrices, so it needs the space.
+  dim: { w: 216, h: 192 },
   keywords: 'linear algebra matrix vector determinant inverse rank rref echelon gauss eigenvalue eigenvector decomposition svd lu qr least squares null space span basis projection gram schmidt transpose',
   inputs: [
-    inp('a', 'Matrix A', 'data', 'A Matrix or Vector from the Base Data section (a list of rows of numbers, or a list of numbers). It replaces the entries of the matrix chosen as operand A.', 'top', true),
-    inp('b', 'Matrix B', 'data', 'A Matrix or Vector from the Base Data section. It replaces the entries of the matrix chosen as operand B.', 'top', true),
+    inp('a', 'Matrix A', 'nes', 'A matrix or vector as an NES object (the NES output of a Matrix or Vector node, or of another Linear Algebra Engine). A list of rows of numbers is read as a matrix, a list of numbers as a vector. It replaces the entries of the matrix chosen as operand A. A vector is drawn in 2D or 3D.', 'top', true),
+    inp('b', 'Matrix B', 'nes', 'A matrix or vector as an NES object, read like the A pin. It replaces the entries of the matrix chosen as operand B. A vector is drawn in 2D or 3D.', 'top', true),
   ],
   outputs: [
     out('result', 'Result', 'data', 'The result as a Matrix or Vector of the Base Data section (a list of rows of numbers, or a list of numbers). Exact fractions become the nearest double here.', 'bottom'),
-    out('eq', 'Equation', 'equation', 'The result as a structured NES expression (a matrix, a vector or a number). Exact results keep their fractions.', 'bottom'),
+    out('eq', 'NES', 'nes', 'The result as an NES object: a matrix, a vector or a number. Exact results keep their fractions.', 'bottom'),
     out('value', 'Value', 'num', 'The number the operation produces: the determinant, trace, rank, the dimension of a space, or the largest singular value.', 'right'),
     out('report', 'Report', 'text', 'The whole result written out line by line, in plain text.', 'right'),
   ],
@@ -253,7 +267,7 @@ const linalg: ModuleDef = {
       if (!c.has(pin)) return true;
       const want = c.str(key);
       const it = itemFromData(want, c.get(pin));
-      if (!it) { c.fail(`The ${pin.toUpperCase()} pin needs a Matrix or Vector (a list of rows of numbers, or a list of numbers).`); return false; }
+      if (!it) { c.fail(`The ${pin.toUpperCase()} pin needs a matrix or a vector (an NES object, a list of rows of numbers, or a list of numbers).`); return false; }
       const k = list.findIndex((x) => x.name === want);
       if (k >= 0) list[k] = it; else list.push(it);
       return true;
@@ -262,14 +276,27 @@ const linalg: ModuleDef = {
     const r = runLinAlg({ op: laOp(c.params), items: list, a: c.str('a'), b: c.str('b'), scalar: c.str('s'), rowops: c.str('rowops'), exact: c.bool('exact') });
     if (r.error) { c.view({}); return c.fail(r.error); }
     c.emit('result', r.data);
-    c.emit('eq', r.main ? { kind: 'equation', exprs: [], nes: [r.main], xMin: -10, xMax: 10, yMin: -1, yMax: 1, yAuto: true, samples: 200, t: 0 } satisfies EquationData : undefined);
+    c.emit('eq', r.main ? nesObject([r.main], objectText([r.main])) : undefined);
     c.emit('value', r.value ?? undefined);
     c.emit('report', r.lines.map((l) => `${l.k ? `${l.k}: ` : ''}${l.row ? toPlain(l.row) : (l.text ?? '')}`).join('\n'));
-    c.view({ main: r.main, lines: r.lines, short: r.short, approx: r.approx });
+    // What the face writes: the operation with its matrices in it, and the result. Vectors that were wired in are also drawn (2D or 3D).
+    const pick = (k: string) => list.find((x) => x.name === k) ?? list[0];
+    const show = laShow(laOp(c.params), pick(c.str('a')), NEEDS_B.includes(laOp(c.params)) ? pick(c.str('b')) : undefined, c.str('s'), r.main);
+    const comps = (cells: Item['cells']): number[] | null => { try { return cells.map((x) => floatOfRow(x)); } catch { return null; } };
+    const vectors: { name: string; comps: number[] }[] = [];
+    for (const [pin, key] of [['a', 'a'], ['b', 'b']] as const) {
+      const it = c.has(pin) ? pick(c.str(key)) : undefined, v = it?.vec ? comps(it.cells) : null;
+      if (it && v && !vectors.some((x) => x.name === it.name)) vectors.push({ name: it.name, comps: v });
+    }
+    if (vectors.length && r.main?.length === 1 && isVecNode(r.main[0])) {
+      const n = r.main[0], v = comps(Array.from({ length: Number(n.a?.r) }, (_, i) => n.s?.[`${i},0`] ?? []));
+      if (v) vectors.push({ name: 'result', comps: v });
+    }
+    c.view({ main: r.main, lines: r.lines, short: r.short, approx: r.approx, show, vectors: vectors.length ? vectors : undefined, dim: c.str('dim') === '3d' ? '3d' : '2d' });
   },
   doc: {
     summary: 'Matrices, vectors and linear algebra: arithmetic, determinants, inverses, rank, row reduction, linear systems, vector spaces, eigenvalues and decompositions, exact wherever the numbers allow it.',
-    runtime: 'The module holds any number of named matrices and vectors; every entry is an NES expression, so fractions, roots and π are written the way you would on paper. Choose an operation and the operands A and B. Entries that are rational numbers are computed with exact fractions (arbitrary size, no rounding), so determinants, inverses, RREF, null spaces, characteristic polynomials, LU factorisations, exact eigenvalues and eigenvectors, projections and least squares come out as exact fractions. QR, singular value decomposition, orthonormal bases and irrational or complex eigenvalues need square roots or iteration, so they are computed in floating point and labelled approximate. Every result is checked against its defining identity (A·A⁻¹ = I, P·A = L·U, Q·R = A, A = P·D·P⁻¹ …) and the check is reported. Connect Matrix or Vector modules to the A and B pins to feed it, and take the result as a Matrix, as an Equation (a structured matrix) or as a Value. Symbolic entries (a letter with no value) can be typed and are drawn, but are not computed. Matrices of up to 40,000 entries are accepted.',
+    runtime: 'The module holds any number of named matrices and vectors; every entry is an NES expression, so fractions, roots and π are written the way you would on paper. Choose an operation and the operands A and B. Entries that are rational numbers are computed with exact fractions (arbitrary size, no rounding), so determinants, inverses, RREF, null spaces, characteristic polynomials, LU factorisations, exact eigenvalues and eigenvectors, projections and least squares come out as exact fractions. QR, singular value decomposition, orthonormal bases and irrational or complex eigenvalues need square roots or iteration, so they are computed in floating point and labelled approximate. Every result is checked against its defining identity (A·A⁻¹ = I, P·A = L·U, Q·R = A, A = P·D·P⁻¹ …) and the check is reported. Connect Matrix or Vector modules to the A and B pins to feed it, and take the result as a Matrix, as an NES object (a structured matrix) or as a Value. Symbolic entries (a letter with no value) can be typed and are drawn, but are not computed. Matrices of up to 40,000 entries are accepted.',
     errors: ['A size mismatch (for example multiplying a 2×3 by a 2×3 matrix) names both sizes.', 'The inverse of a singular matrix, or the determinant or eigenvalues of a non-square one, say why they do not exist.', 'A system with no solution, or with infinitely many, is classified and (for infinitely many) given as a general solution.', 'A defective matrix is reported as not diagonalizable, with its algebraic and geometric multiplicities.'],
     examples: ['A = [[4, 1], [2, 3]] with Eigenvalues: λ = 2 and λ = 5, with eigenvectors.', 'A = [[1, 2], [3, 4]] with Inverse: [[−2, 1], [3/2, −1/2]], exactly.', 'A = [[1, 1], [0, 1]] with Diagonalization: not diagonalizable (a repeated eigenvalue with one eigenvector).', 'A = [[1, 0], [1, 1], [1, 2]] and b = (6, 0, 0) with Least squares: x = (5, −3).'],
   },

@@ -3,6 +3,7 @@
 
 import { fromPlain } from '../nes/convert';
 import { id, matrix, num, op, sub, type Row } from '../nes/model';
+import { gridOf, isNesObject, isObjectRow } from './nesobject';
 import { isDec, toPlain } from './decimal';
 import {
   LaError, QF, addM, applyRowOps, charpoly, colspace, detM, eigenQ, eliminate, exactOfRow, fRow, floatField, floatOfRow, gramSchmidt, identity, inverseM, lambdaEq, luM, matNode, mulM, mkQ, nullspace,
@@ -47,6 +48,13 @@ export function itemName(k: number, vec: boolean, taken: string[] = []): string 
 }
 /** From a Base Data Matrix or Vector (a list of rows of numbers, or a list of numbers). */
 export function itemFromData(name: string, v: unknown): Item | null {
+  if (isNesObject(v)) {
+    // an NES object keeps its own entries (fractions, roots, π …); a vector stays a vector
+    const g = gridOf(v);
+    if (g) return g.rows * g.cols > MAX_CELLS ? null : { name, rows: g.rows, cols: g.cols, cells: g.cells, ...(g.vec ? { vec: true } : {}) };
+    const row = v.nes?.length === 1 ? v.nes[0] : undefined;
+    return row && row.length && !isObjectRow(row) ? { name, rows: 1, cols: 1, cells: [row] } : null;
+  }
   const cellOf = (x: unknown): Row | null => {
     if (typeof x === 'number' && Number.isFinite(x)) return nr(String(x).includes('e') ? x.toFixed(12).replace(/\.?0+$/, '') : String(x));
     if (isDec(x)) return nr(toPlain(x));
@@ -126,7 +134,7 @@ function numbersOf(row: Row): unknown {
     const rows: (number | null)[][] = [];
     for (let i = 0; i < R; i++) { const r: (number | null)[] = []; for (let j = 0; j < C; j++) r.push(cellNum(n.s?.[`${i},${j}`] ?? [])); rows.push(r); }
     if (rows.some((r) => r.some((x) => x === null))) return undefined;
-    return C === 1 ? rows.map((r) => r[0]) : rows;
+    return n.a?.k === 'vec' ? rows.map((r) => r[0]) : rows;
   }
   return undefined;
 }

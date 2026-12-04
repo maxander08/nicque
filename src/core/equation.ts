@@ -254,7 +254,7 @@ export function compileExpr(source: string): Compiled {
 
 /** The value an Equation node emits. Plain JSON-compatible data, so it can be stored, shared and inspected. */
 export interface EquationData {
-  kind: 'equation';
+  kind: 'equation' | 'nes';
   /** One expression per curve, exactly as typed (a leading "y =" is allowed). */
   exprs: string[];
   /** The same expressions as canonical NES structure (the source of truth; `exprs` is derived from it). Absent on equations made before NES. */
@@ -271,7 +271,7 @@ export interface EquationData {
 }
 
 export function isEquation(v: unknown): v is EquationData {
-  return !!v && typeof v === 'object' && (v as { kind?: unknown }).kind === 'equation' && Array.isArray((v as { exprs?: unknown }).exprs);
+  return !!v && typeof v === 'object' && ['equation', 'nes'].includes(String((v as { kind?: unknown }).kind)) && Array.isArray((v as { exprs?: unknown }).exprs);
 }
 
 export interface Curve {

@@ -1,6 +1,19 @@
 // Simplified Chinese for NES (the Nicque Equation System), the Calculus Engine's multivariable mode and 2D/3D view, and the Linear Algebra Engine.
 // Traditional Chinese is generated from this file (scripts/i18n/gen-nes-hant.mjs → nes-hant.ts).
 export const nes: Record<string, string> = {
+  'Bars and arrows': '横线与箭头', 'Overbar': '上划线', 'Vector arrow': '向量箭头', 'bar {value}': '{value} 的上划线', 'vector {value}': '向量 {value}', '{n}D graph of {title}': '{title} 的 {n}D 图像',
+  'Show expressions': '显示表达式', 'face:nes': 'NES', 'NES': 'NES',
+  'Writes each expression being worked out, with its result, on the module to the right of the graph. Off: the graph alone, on the narrower module.': '把正在计算的每个表达式及其结果写在模块上、图像的右侧。关闭：只显示图像，模块变窄。',
+  'An NES object: the NES output of an Equation node, or of another Calculus Engine. While it’s connected, its expressions and its x and y range replace the ones set here.': 'NES 对象：方程节点或另一个微积分引擎的 NES 输出。连接后，它的表达式以及 x、y 范围会取代这里设置的内容。',
+  'The functions and their results as an NES object (the expressions, the plot range and the time). Connect it to a Meter to draw the graph, or to another Calculus Engine to keep working on it.': '函数及其结果，作为 NES 对象（表达式、绘图范围和时间）。连到仪表即可绘图，连到另一个微积分引擎可继续运算。',
+  'A matrix or vector as an NES object (the NES output of a Matrix or Vector node, or of another Linear Algebra Engine). A list of rows of numbers is read as a matrix, a list of numbers as a vector. It replaces the entries of the matrix chosen as operand A. A vector is drawn in 2D or 3D.': '作为 NES 对象的矩阵或向量（矩阵或向量节点、或另一个线性代数引擎的 NES 输出）。由数字行组成的列表会被当作矩阵，数字列表当作向量。它会取代被选为运算对象 A 的矩阵的元素。向量会以 2D 或 3D 绘出。',
+  'A matrix or vector as an NES object, read like the A pin. It replaces the entries of the matrix chosen as operand B. A vector is drawn in 2D or 3D.': '作为 NES 对象的矩阵或向量，读取方式与 A 引脚相同。它会取代被选为运算对象 B 的矩阵的元素。向量会以 2D 或 3D 绘出。',
+  'The result as an NES object: a matrix, a vector or a number. Exact results keep their fractions.': '结果，作为 NES 对象：矩阵、向量或数字。精确结果保留分数。',
+  'Whether the vectors connected to the A and B pins are drawn on a plane (2D) or in space (3D). Changed with the 2D/3D button on the module.': '连到 A、B 引脚的向量画在平面上（2D）还是空间中（3D）。用模块上的 2D/3D 按钮切换。',
+  'The whole vector as an NES object: a column of numbers drawn as a vector. A module that reads lists gets it as a list of numbers.': '整个向量，作为 NES 对象：一列数字，按向量绘出。读取列表的模块会收到数字列表。',
+  'The whole matrix as an NES object: rows and columns of numbers drawn as a matrix. A module that reads lists gets it as a list of rows, each a list of numbers.': '整个矩阵，作为 NES 对象：按矩阵绘出的数字行与列。读取列表的模块会收到行的列表，每行是一个数字列表。',
+  'The equation as an NES object: fractions, powers, roots, matrices and vectors are kept as structure, with the plot range and time. Route it to a Meter to see its graph, to a Calculus Engine to work on it, or to a Projector to read it.': '方程，作为 NES 对象：分数、幂、根号、矩阵和向量都保留为结构，并带有绘图范围和时间。连到仪表看图像，连到微积分引擎进行运算，或连到投影器阅读。',
+  'An NES object (the NES output of an Equation, Matrix or Vector node): its first expression is used, a matrix or vector as it is. Text is read as the expression itself.': 'NES 对象（方程、矩阵或向量节点的 NES 输出）：使用它的第一个表达式，矩阵或向量保持原样。文本则直接当作表达式读取。',
   'Mathematical keyboard': '数学键盘', 'Keyboard sections': '键盘分区', 'Arithmetic': '算术', 'Relations': '关系', 'Fractions and powers': '分数与幂', 'Roots and delimiters': '根号与括号',
   'Sums and products': '求和与连乘', 'Integrals and limits': '积分与极限', 'Derivatives': '导数', 'Functions': '函数', 'Greek letters': '希腊字母', 'Matrices and vectors': '矩阵与向量',
   'Fraction': '分数', 'Power': '幂', 'Square': '平方', 'Subscript': '下标', 'Square root': '平方根', 'Root with an index': '带指数的根', 'Parentheses': '圆括号', 'Brackets': '方括号', 'Braces': '花括号',

@@ -41,8 +41,8 @@ describe('Linear Algebra Engine node controls', () => {
     await r.render();
     try {
       expect(toPlain(laOpRow(graph.nodes['la-test'].params))).toBe('det(A)');
-      expect(r.host.querySelector('.la-op')).not.toBeNull();
-      expect(r.host.querySelector('.la-main')?.textContent?.trim()).toBe('10');
+      expect(r.host.querySelector('.la-lhs')).not.toBeNull();
+      expect(r.host.querySelector('.la-rhs')?.textContent?.trim()).toContain('10');
       expect(r.host.querySelectorAll('.la-face .eng-step')).toHaveLength(2);
       expect([...r.host.querySelectorAll<HTMLElement>('.la-face .eng-step')].map((g) => g.getAttribute('aria-label'))).toEqual(['Matrices', 'Vectors']);
     } finally { await r.unmount(); }

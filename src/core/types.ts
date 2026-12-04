@@ -1,7 +1,7 @@
 // Core data model for Nicque. Pure data, no browser objects.
 import type { Dec } from './decimal';
 
-export type PortType = 'num' | 'bool' | 'text' | 'image' | 'data' | 'equation' | 'any';
+export type PortType = 'num' | 'bool' | 'text' | 'image' | 'data' | 'nes' | 'any';
 export type Side = 'top' | 'bottom' | 'left' | 'right';
 
 export interface PortDef {
@@ -34,7 +34,7 @@ interface ParamBase {
   pin?: false;
   /** Forces the setting pin onto this edge instead of the automatic placement (top first for chips, left first otherwise). */
   pinSide?: Side;
-  /** The type of the setting pin when it differs from the one the kind gives it (a text setting whose pin takes an Equation). */
+  /** The type of the setting pin when it differs from the one the kind gives it (a text setting whose pin takes an NES object). */
   pinType?: PortType;
   /**
    * Global variables: a number or text setting may use the name of any defined variable, and it is filled in while the program runs.
@@ -278,6 +278,8 @@ export interface ModuleDef {
   keywords?: string;
   /** Derived (registry): rendered size when setting pins make the node larger than its `size` preset. */
   dim?: { w: number; h: number };
+  /** The size the module has for its current settings, when that differs from `dim` / `size` (the Calculus Engine grows to hold its expressions). */
+  dimFor?: (p: Params) => { w: number; h: number } | undefined;
   /** Derived (registry): the setting pins appended to `inputs`. */
   paramPins?: PortDef[];
 }

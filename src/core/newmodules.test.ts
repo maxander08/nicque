@@ -2,10 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { Engine } from './engine';
 import { addNode, connect, emptyGraph, flatten } from './graph';
 import { getDef, portList } from './registry';
+import { compatibility, coerceTo } from './util';
 import { faceName } from './registry';
 import type { Graph, Params } from './types';
 import { DEFAULT_SYMBOLS, formatBased, parseBased } from './baseconv';
-import { parseMatrix, parseVector, transpose } from './linalg';
+import { parseMatrix, parseVector, toVector, transpose } from './linalg';
 
 function run(nodes: [string, string, Params?][], wires: [string, string, string, string][] = [], ms = 200) {
   let g: Graph = emptyGraph();
@@ -86,26 +87,39 @@ describe('Vector and Matrix', () => {
     expect(parseMatrix('1, 2; 3').ok).toBe(false);
     expect(transpose([[1, 2, 3], [4, 5, 6]])).toEqual([[1, 4], [2, 5], [3, 6]]);
   });
-  it('Vector sends out its list, size, magnitude and item', () => {
+  it('Vector sends a structured NES vector plus its dimension, magnitude and item', () => {
     const e = run([['v', 'vector', { items: '3, 4', index: -1 }]]);
-    expect(out(e, 'v', 'out')).toEqual([3, 4]);
+    expect(out(e, 'v', 'out')).toMatchObject({ kind: 'nes', exprs: ['[3, 4]'] });
+    expect(coerceTo(out(e, 'v', 'out'), 'data')).toEqual(['3', '4']);
     expect(out(e, 'v', 'length')).toBe(2);
     expect(out(e, 'v', 'magnitude')).toBe(5);
     expect(out(e, 'v', 'item')).toBe(4);
     const n = run([['v', 'vector', { items: '3, 4', normalize: true }]]);
-    expect(out(n, 'v', 'out')).toEqual([0.6, 0.8]);
+    expect(coerceTo(out(n, 'v', 'out'), 'data')).toEqual(['0.6', '0.8']);
   });
-  it('Matrix sends out its rows, size and item, and can be transposed', () => {
+  it('Matrix sends a structured NES matrix plus its dimensions and item, and can be transposed', () => {
     const e = run([['m', 'matrix', { values: '1, 2, 3; 4, 5, 6', row: 1, col: 2 }]]);
     expect(out(e, 'm', 'rows')).toBe(2);
     expect(out(e, 'm', 'cols')).toBe(3);
     expect(out(e, 'm', 'item')).toBe(6);
+    expect(coerceTo(out(e, 'm', 'out'), 'data')).toEqual([['1', '2', '3'], ['4', '5', '6']]);
     const t = run([['m', 'matrix', { values: '1, 2, 3; 4, 5, 6', transpose: true }]]);
-    expect(out(t, 'm', 'out')).toEqual([[1, 4], [2, 5], [3, 6]]);
+    expect(out(t, 'm', 'out')).toMatchObject({ kind: 'nes', exprs: ['[[1, 4], [2, 5], [3, 6]]'] });
+    expect(coerceTo(out(t, 'm', 'out'), 'data')).toEqual([['1', '4'], ['2', '5'], ['3', '6']]);
   });
-  it('take a list from the Array module', () => {
-    const e = run([['a', 'array', { items: '1, 2, 3' }], ['v', 'vector', {}]], [['a', 'out', 'v', 'in']]);
-    expect(out(e, 'v', 'length')).toBe(3);
+  it('keeps list-style data connections compatible with NES matrix and vector outputs', () => {
+    expect(compatibility('nes', 'data')).toEqual({ ok: true, coerce: true });
+    const v = run([['v', 'vector', { items: '3, 4' }], ['a', 'array', {}]], [['v', 'out', 'a', 'in']]);
+    expect(coerceTo(out(v, 'v', 'out'), 'data')).toEqual(['3', '4']);
+    expect(out(v, 'a', 'out')).toEqual(['3', '4']);
+    const m = run([['m', 'matrix', { values: '1, 2; 3, 4' }], ['a', 'array', {}]], [['m', 'out', 'a', 'in']]);
+    expect(out(m, 'a', 'out')).toEqual([['1', '2'], ['3', '4']]);
+    const oneCol = run([['m', 'matrix', { values: '1; 2' }], ['v', 'vector', {}]], [['m', 'out', 'v', 'in']]);
+    const rejected = toVector(out(oneCol, 'm', 'out'));
+    expect(rejected.ok).toBe(false);
+    expect(oneCol.nodes.get('v')!.status.level).toBe('error');
+    const fromArray = run([['a', 'array', { items: '1, 2, 3' }], ['v', 'vector', {}]], [['a', 'out', 'v', 'in']]);
+    expect(out(fromArray, 'v', 'length')).toBe(3);
   });
 });
 

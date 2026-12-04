@@ -164,6 +164,7 @@ export function toPlain(row: Row): string {
       case 'frac': out += `${par(n.s?.n ?? [])}/${par(n.s?.d ?? [])}`; break;
       case 'pow': out += `${par(n.s?.b ?? [])}^${par(n.s?.e ?? [])}`; break;
       case 'sub': { const b = textOf(n.s?.b ?? []), s = textOf(n.s?.i ?? []); out += b && s ? `${b}_${s}` : `sub(${toPlain(n.s?.b ?? [])}, ${toPlain(n.s?.i ?? [])})`; break; }
+      case 'over': out += `${n.v === 'vec' ? 'vec' : 'bar'}(${toPlain(n.s?.x ?? [])})`; break;
       case 'root': out += n.s?.n ? `(${toPlain(n.s.x)})^(1/(${toPlain(n.s.n)}))` : `sqrt(${toPlain(n.s?.x ?? [])})`; break;
       case 'group': { const o = String(n.a?.o ?? '('); const inner = toPlain(n.s?.x ?? []); out += o === '|' || o === '‖' ? `abs(${inner})` : `(${inner})`; break; }
       case 'deriv': out += `${n.v === '∂' ? 'partial' : 'diff'}(${toPlain(n.s?.f ?? [])}, ${toPlain(n.s?.x ?? [])}${(n.s?.k ?? []).length ? `, ${toPlain(n.s!.k)}` : ''})`; break;
@@ -350,6 +351,7 @@ export function toLatex(row: Row): string {
       case 'frac': return `\\frac{${S(n.s?.n ?? [])}}{${S(n.s?.d ?? [])}}`;
       case 'pow': return `{${S(n.s?.b ?? [])}}^{${S(n.s?.e ?? [])}}`;
       case 'sub': return `{${S(n.s?.b ?? [])}}_{${S(n.s?.i ?? [])}}`;
+      case 'over': return `${n.v === 'vec' ? '\\vec' : '\\overline'}{${S(n.s?.x ?? [])}}`;
       case 'root': return n.s?.n ? `\\sqrt[${S(n.s.n)}]{${S(n.s.x)}}` : `\\sqrt{${S(n.s?.x ?? [])}}`;
       case 'group': { const [l, r] = TEX_DELIM[String(n.a?.o ?? '(')] ?? ['\\left(', '\\right)']; return `${l} ${S(n.s?.x ?? [])} ${r}`; }
       case 'big': return `${TEX_BIG[n.v ?? ''] ?? '\\sum'}${(n.s?.lo ?? []).length ? `_{${S(n.s!.lo)}}` : ''}${(n.s?.hi ?? []).length ? `^{${S(n.s!.hi)}}` : ''} ${S(n.s?.x ?? [])}${n.s?.v ? `\\,d${S(n.s.v)}` : ''}`;
@@ -503,6 +505,7 @@ export function toMathMLBody(row: Row): string {
       case 'frac': return `<mfrac>${M(n.s?.n ?? [])}${M(n.s?.d ?? [])}</mfrac>`;
       case 'pow': return `<msup>${M(n.s?.b ?? [])}${M(n.s?.e ?? [])}</msup>`;
       case 'sub': return `<msub>${M(n.s?.b ?? [])}${M(n.s?.i ?? [])}</msub>`;
+      case 'over': return `<mover>${M(n.s?.x ?? [])}<mo>${n.v === 'vec' ? '→' : '¯'}</mo></mover>`;
       case 'root': return n.s?.n ? `<mroot>${M(n.s.x)}${M(n.s.n)}</mroot>` : `<msqrt>${toMathMLBody(n.s?.x ?? [])}</msqrt>`;
       case 'group': return `<mrow><mo>${esc(String(n.a?.o ?? '('))}</mo>${toMathMLBody(n.s?.x ?? [])}<mo>${esc(String(n.a?.c ?? ')'))}</mo></mrow>`;
       case 'big': { const sym = `<mo largeop="true">${({ sum: '∑', prod: '∏', int: '∫', iint: '∬', iiint: '∭', oint: '∮' } as Record<string, string>)[n.v ?? ''] ?? '∑'}</mo>`; const lo = M(n.s?.lo ?? []), hi = M(n.s?.hi ?? []); const hasB = (n.s?.lo ?? []).length || (n.s?.hi ?? []).length; const head = !hasB ? sym : n.v === 'sum' || n.v === 'prod' ? `<munderover>${sym}${lo}${hi}</munderover>` : `<msubsup>${sym}${lo}${hi}</msubsup>`; return `<mrow>${head}${toMathMLBody(n.s?.x ?? [])}${n.s?.v ? `<mi>d</mi>${toMathMLBody(n.s.v)}` : ''}</mrow>`; }
@@ -558,6 +561,7 @@ export function rowText(row: Row): string {
       case 'frac': return `(${rowText(n.s?.n ?? [])}) over (${rowText(n.s?.d ?? [])})`;
       case 'pow': return `${rowText(n.s?.b ?? [])} to the power ${rowText(n.s?.e ?? [])}`;
       case 'sub': return `${rowText(n.s?.b ?? [])} sub ${rowText(n.s?.i ?? [])}`;
+      case 'over': return `${n.v === 'vec' ? 'vector' : 'bar'} ${rowText(n.s?.x ?? [])}`;
       case 'root': return n.s?.n ? `root ${rowText(n.s.n)} of ${rowText(n.s.x)}` : `square root of ${rowText(n.s?.x ?? [])}`;
       case 'group': return `(${rowText(n.s?.x ?? [])})`;
       case 'big': return `${describeKind(n)} from ${rowText(n.s?.lo ?? [])} to ${rowText(n.s?.hi ?? [])} of ${rowText(n.s?.x ?? [])}`;

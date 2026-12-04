@@ -15,6 +15,8 @@ import { getBlob } from '../runtime/files';
 import { useStore } from '../state/store';
 import { tr } from '../i18n';
 import { EquationPlot } from './EquationPlot';
+import { NesView } from '../nes/NesUI';
+import type { Row } from '../nes/model';
 import { ImageCanvas } from './NodeView';
 import { Icon } from './icons';
 import { Modal } from './Modal';
@@ -230,6 +232,7 @@ function Stage({ v, running }: { v: View | undefined; running: boolean }) {
     case 'data': return <TextStage text={String(v.text ?? '')} cut={!!v.cut} name="projector" label="JSON" fontSize={Number(v.fontSize)} />;
     case 'image': return <div className="pw-img"><ImageCanvas img={v.image} /></div>;
     case 'plot': return <div className="pw-plot"><EquationPlot plot={v.plot as Plot} detail /></div>;
+    case 'nes': return <div className="pw-nes" data-i18n-exempt="math">{(v.rows as Row[]).map((r, i) => <NesView key={i} row={r} size={Number(v.fontSize) > 0 ? Number(v.fontSize) : 28} />)}</div>;
     case 'music': return <MusicStage item={v.item as MusicItem} />;
     case 'video': return <VideoStage item={v.item as VideoItem} />;
     case 'file': return <FileStage v={v} />;

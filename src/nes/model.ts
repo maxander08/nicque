@@ -9,7 +9,7 @@
 
 export type Row = Node[];
 export interface Node {
-  /** The kind of node: 'num' | 'id' | 'const' | 'op' | 'fn' | 'frac' | 'pow' | 'sub' | 'root' | 'group' | 'big' | 'lim' | 'deriv' | 'matrix' | 'cases' …or anything unknown. */
+  /** The kind of node: 'num' | 'id' | 'const' | 'op' | 'fn' | 'frac' | 'pow' | 'sub' | 'root' | 'over' | 'group' | 'big' | 'lim' | 'deriv' | 'matrix' | 'cases' …or anything unknown. */
   t: string;
   /** Text of an atom: the digits of a number, the name of an identifier, the symbol of an operator. */
   v?: string;
@@ -33,6 +33,7 @@ export const group = (x: Row, o = '(', c = ')'): Node => ({ t: 'group', a: { o, 
 export const frac = (n: Row, d: Row): Node => ({ t: 'frac', s: { n, d } });
 export const pow = (b: Row, e: Row): Node => ({ t: 'pow', s: { b, e } });
 export const sub = (b: Row, i: Row): Node => ({ t: 'sub', s: { b, i } });
+export const over = (kind: 'bar' | 'vec', x: Row = []): Node => ({ t: 'over', v: kind, s: { x } });
 export const root = (x: Row, n?: Row): Node => ({ t: 'root', s: n ? { n, x } : { x } });
 export type BigKind = 'sum' | 'prod' | 'int' | 'iint' | 'iiint' | 'oint';
 export const big = (kind: BigKind, x: Row = [], lo: Row = [], hi: Row = []): Node => (
@@ -90,6 +91,7 @@ const BASE: Construct[] = [
   { id: 'pow', category: 'algebra', slots: fixed('b', 'e'), vertical: vert('e', 'b'), required: ['b', 'e'], describe: () => 'power', support: ALL },
   { id: 'sub', category: 'algebra', slots: fixed('b', 'i'), vertical: vert('b', 'i'), required: ['b', 'i'], describe: () => 'subscript', support: ALL },
   { id: 'root', category: 'algebra', slots: ordered(['n', 'x']), required: ['x'], describe: (n) => (n.s?.n ? 'root' : 'square root'), support: ALL },
+  { id: 'over', category: 'algebra', slots: fixed('x'), required: ['x'], describe: (n) => (n.v === 'vec' ? 'vector arrow' : 'overbar'), support: RENDER_ONLY },
   { id: 'group', category: 'algebra', slots: fixed('x'), describe: (n) => `group ${n.a?.o ?? '('}${n.a?.c ?? ')'}`, support: ALL },
   { id: 'big', category: 'calculus', slots: ordered(['lo', 'hi', 'x', 'v']), vertical: vert('hi', 'lo'), required: ['x'], describe: (n) => String(n.v), support: RENDER_ONLY },
   { id: 'lim', category: 'calculus', slots: fixed('v', 'to', 'x'), required: ['v', 'to', 'x'], describe: () => 'limit', support: RENDER_ONLY },

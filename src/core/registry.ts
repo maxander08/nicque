@@ -24,6 +24,8 @@ import { cmp, toDec } from './decmath';
 import { formatBase, parseDuration, toBaseUnit } from './duration';
 import { parseQuantity } from './quantities';
 import { isEquation } from './equation';
+import { isObjectRow } from './nesobject';
+import { encodeRows } from '../nes/store';
 import { keepOf, mentionsVar, takesVars } from './globals';
 
 const info: ModuleDef[] = [
@@ -79,7 +81,7 @@ function settingPin(p: ParamDef): PortDef | null {
     : p.kind === 'number' ? tr('A number from {min} to {max}{unit}. Anything outside that range is clamped.', { min: fmtBound(p.min), max: fmtBound(p.max), unit: p.unit ? ' ' + p.unit : '' })
     : p.kind === 'bool' ? tr('True or false.')
     : p.kind === 'select' ? tr('Text, one of: {list}.', { list: p.options.map((o) => o.value).join(', ') })
-    : p.kind === 'text' && (p.pinType === 'data' || p.pinType === 'equation') ? tr('An Equation (the Equation output of an Equation node): its first expression is used. Text is read as the expression itself.')
+    : p.kind === 'text' && (p.pinType === 'data' || p.pinType === 'nes') ? tr('An NES object (the NES output of an Equation, Matrix or Vector node): its first expression is used, a matrix or vector as it is. Text is read as the expression itself.')
     : '';
   return {
     id: SETTING_PREFIX + p.key, label: p.label, type: pinType(p), optional: true, param: p.key,
@@ -92,7 +94,7 @@ function placeSettingPins(def: ModuleDef, params: ParamDef[]): ModuleDef {
   const withPin = params.filter((q) => settingPin(q));
   const pins = withPin.map((q) => settingPin(q)!);
   if (!pins.length && !def.dynamicPorts) return def;
-  const base = SIZES[def.size];
+  const base = def.dim ?? SIZES[def.size];
   const chip = def.size === 'chip';
   const cin: Record<Side, number> = { top: 0, bottom: 0, left: 0, right: 0 };
   const cout: Record<Side, number> = { top: 0, bottom: 0, left: 0, right: 0 };
@@ -201,6 +203,7 @@ export function defaultParams(def: ModuleDef, params: Params = {}): Params {
 export function resolveParams(def: ModuleDef, rawParams: Params): Params {
   const raw = def.migrate ? def.migrate(rawParams) : rawParams;
   const out: Params = {};
+  const nesOver: Params = {};
   const defs = paramDefsOf(def, raw);
   // Dynamic schemas depend on their selector, so resolve the selector first.
   for (const p of defs) {
@@ -246,7 +249,14 @@ export function resolveParams(def: ModuleDef, rawParams: Params): Params {
       case 'text':
         // A number sent to a text setting keeps every digit (it is not tidied), so a Decimal Value never loses any.
         // A setting whose pin takes an Equation reads the first expression of the Equation that arrives.
-        out[p.key] = (p.pinType === 'data' || p.pinType === 'equation') && isEquation(v) ? (v.exprs[0] ?? p.default).slice(0, p.maxLength ?? 2000) : typeof v === 'string' ? v.slice(0, p.maxLength ?? 2000) : typeof v === 'number' && Number.isFinite(v) ? numText(v).slice(0, p.maxLength ?? 2000) : isDec(v) ? toPlain(v).slice(0, p.maxLength ?? 2000) : p.default;
+        if ((p.pinType === 'data' || p.pinType === 'nes') && isEquation(v) && p.nesKey && v.nes?.some(isObjectRow)) {
+          // a matrix, a vector or a bar travels as structure, next to its text
+          const e = encodeRows(p.nesMulti ? v.nes : v.nes.slice(0, 1));
+          out[p.key] = e.text.slice(0, p.maxLength ?? 2000);
+          nesOver[p.nesKey] = e.json;
+          break;
+        }
+        out[p.key] = (p.pinType === 'data' || p.pinType === 'nes') && isEquation(v) ? (v.exprs[0] ?? p.default).slice(0, p.maxLength ?? 2000) : typeof v === 'string' ? v.slice(0, p.maxLength ?? 2000) : typeof v === 'number' && Number.isFinite(v) ? numText(v).slice(0, p.maxLength ?? 2000) : isDec(v) ? toPlain(v).slice(0, p.maxLength ?? 2000) : p.default;
         break;
       case 'bool':
         out[p.key] = typeof v === 'boolean' ? v : p.default;
@@ -255,20 +265,24 @@ export function resolveParams(def: ModuleDef, rawParams: Params): Params {
         break;
     }
   }
+  Object.assign(out, nesOver);
   if (raw.def !== undefined) out.def = raw.def;
   return out;
 }
 
 export const nodeSize = (def: ModuleDef) => def.dim ?? SIZES[def.size];
+// A module that changes size with its settings keeps its square shape built on the base size, grown for its pins (never on the widened one).
+const baseSize = (def: ModuleDef) => (def.dimFor ? { w: SIZES[def.size].w, h: Math.max(SIZES[def.size].h, def.dim?.h ?? 0) } : nodeSize(def));
 
 /** The shape a squarable module takes when its node is switched to the square shape: the longer side sets both sides. */
-export const squareSize = (def: ModuleDef) => { const s = nodeSize(def); const side = Math.max(s.w, s.h); return { w: side, h: side }; };
+export const squareSize = (def: ModuleDef) => { const s = baseSize(def); const side = Math.max(s.w, s.h); return { w: side, h: side }; };
 
 /** True when this node is drawn in its square shape. */
 export const isSquare = (node: { sq?: boolean } | undefined, def: ModuleDef | undefined) => !!(node?.sq && def?.squarable);
 
 /** The size a node is really drawn at: its module's size, or the square shape when the node has been switched to it. */
-export const nodeDims = (node: { sq?: boolean } | undefined, def: ModuleDef) => (isSquare(node, def) ? squareSize(def) : nodeSize(def));
+export const nodeDims = (node: { sq?: boolean; params?: Params } | undefined, def: ModuleDef) => (isSquare(node, def) ? squareSize(def) : narrowed(node, def) ?? nodeSize(def));
+function narrowed(node: { params?: Params } | undefined, def: ModuleDef) { const d = node?.params && def.dimFor?.(node.params); return d ? { w: d.w, h: Math.max(d.h, def.dim?.h ?? 0) } : undefined; }
 
 export function portList(def: ModuleDef, dir: 'in' | 'out'): PortDef[] {
   return dir === 'in' ? def.inputs : def.outputs;

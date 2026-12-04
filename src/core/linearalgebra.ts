@@ -440,7 +440,7 @@ export const fRow = (v: number): Row => {
   return v < 0 && s !== 0 ? [op('−'), num(t)] : [num(t)];
 };
 export const matNode = <T>(A: Mx<T>, cell: (x: T) => Row, delim = '['): Node => matrix(A.length, A[0]?.length ?? 0, A.flat().map(cell), delim);
-export const vecNode = <T>(v: T[], cell: (x: T) => Row, delim = '['): Node => matrix(v.length, 1, v.map(cell), delim);
+export const vecNode = <T>(v: T[], cell: (x: T) => Row, delim = '['): Node => { const n = matrix(v.length, 1, v.map(cell), delim); n.a = { ...n.a, k: 'vec' }; return n; };
 export const eqRow = (lhs: Row, rhs: Row): Row => [...lhs, op('='), ...rhs];
 /** Polynomial in λ from coefficients (highest power first). */
 export function polyRow(c: Q[]): Row {

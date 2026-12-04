@@ -9,6 +9,7 @@ import {
 } from '../basedata';
 import { chipMatrix, dims, fmtMatrix, fmtVector, indexOf, magnitude, parseMatrix, parseVector, toMatrix, toVector, transpose, unitVector } from '../linalg';
 import { bol, dnum, inp, num, out, sel, txt } from './kit';
+import { isNesObject, listOf, matrixObject, vectorObject } from '../nesobject';
 
 // The Base Data section: the six basic data types. Each module holds one value of its type, converts whatever arrives on
 // its Input pin into that type, and emits it. They look like the yellow utility chips, in the section's own fuchsia.
@@ -216,7 +217,7 @@ export const baseData: ModuleDef[] = [
       const r = parseItems(String(p.items), String(p.separator), String(p.as));
       return r.ok ? fmtList(r.items) : String(p.items);
     },
-    inputs: [IN('A list, or text to split into one (using the Separator), or any single value (it becomes a list of one).')],
+    inputs: [IN('A list, a Vector or Matrix (read as its list form), text to split into one using the Separator, or any other single value (it becomes a list of one).')],
     outputs: [
       out('out', 'List', 'data', 'The whole list.'),
       out('length', 'Length', 'num', 'How many items the list holds.'),
@@ -233,6 +234,7 @@ export const baseData: ModuleDef[] = [
       if (c.has('in')) {
         const v = c.get('in');
         if (Array.isArray(v)) items = v.slice();
+        else if (isNesObject(v)) items = listOf(v) ?? [v];
         else if (typeof v === 'string') {
           const r = parseItems(v, c.str('separator'), c.str('as'));
           if (!r.ok) return c.fail(r.error);
@@ -254,7 +256,7 @@ export const baseData: ModuleDef[] = [
     },
     doc: {
       summary: 'An ordered list of values, like [1, 2, 3] or ["red", "green"]. Splits text into a list and reads one item from it.',
-      runtime: 'Sends out the list, its Length and the Item at Index. Items are written separated (1, 2, 3) or as a JSON list. A list or a text arriving on the Input pin replaces the stored items; any other value becomes a list of one. A list holds at most 10 000 items.',
+      runtime: 'Sends out the list, its Length and the Item at Index. Items are written separated (1, 2, 3) or as a JSON list. A list, a Vector or Matrix (read as its exact numeric text entries), or text arriving on the Input pin replaces the stored items; any other value becomes a list of one. A list holds at most 10 000 items.',
       errors: ['Items as “Numbers” with an item that isn’t a number gives an error.', 'An Index outside the list gives a warning and leaves the Item output empty.'],
       examples: ['Array Length → Compare: act when a list is long enough.', 'Array Item → Projector: show one value from the list.', 'String → Array (Separator “,”): split a line of text into items.'],
     },
@@ -262,12 +264,12 @@ export const baseData: ModuleDef[] = [
 
   /* ───── Vector ───── */
   {
-    ...base, type: 'vector', name: 'Vector', caption: 'Vector', glyph: 'Vct',
+    ...base, size: 'small' as const, type: 'vector', name: 'Vector', caption: 'Vector', glyph: 'Vct',
     keywords: 'vector list of numbers coordinates components magnitude length norm unit direction point 2d 3d array',
     chip: (p) => { const r = parseVector(String(p.items)); return r.ok ? fmtVector(p.normalize ? unitVector(r.value) : r.value) : String(p.items); },
     inputs: [IN('A list of numbers, text like 1, 2, 3, or a single number (a vector of one).')],
     outputs: [
-      out('out', 'Vector', 'data', 'The whole vector, as a list of numbers.'),
+      out('out', 'Vector', 'nes', 'The whole vector as an NES object, drawn as a column vector. A list-based input can read its entries as a flat list in exact numeric text form.'),
       out('length', 'Dimension', 'num', 'How many numbers the vector holds: 2 for a point on a plane, 3 for a point in space.'),
       out('magnitude', 'Magnitude', 'num', 'The length of the vector as an arrow: the square root of the sum of the squares of its numbers.'),
       out('item', 'Item', 'num', 'The number at the chosen Index. Nothing is sent if the index is outside the vector.'),
@@ -285,7 +287,7 @@ export const baseData: ModuleDef[] = [
       if (c.bool('normalize')) {
         if (v.every((x) => D.isZero(toDec(x) ?? D.ZERO))) { if (v.length) c.warn('A vector of zeros has no direction, so it can’t be normalized and is left as it is.'); } else v = unitVector(v);
       }
-      c.emit('out', v);
+      c.emit('out', vectorObject(v));
       c.emit('length', v.length);
       c.emit('magnitude', magnitude(v));
       const at = indexOf(v.length, c.num('index'));
@@ -296,11 +298,11 @@ export const baseData: ModuleDef[] = [
         else c.warn(`Index ${c.num('index')} is outside the vector, which has ${v.length} number${v.length === 1 ? '' : 's'}.`);
       }
       c.emit('text', fmtVector(v));
-      c.view({ chip: fmtVector(v) });
+      c.view({ chip: fmtVector(v), nes: vectorObject(v).nes });
     },
     doc: {
       summary: 'A vector: an ordered list of numbers like [1, 2, 3], of any size. Tells you its size, its magnitude and any one of its numbers.',
-      runtime: 'Sends out the vector as a list of numbers, its Dimension (how many numbers), its Magnitude, the Item at Index, and the vector as text. A list or text arriving on the Input pin replaces the stored items, and a single number becomes a vector of one. With Normalize on, the vector is scaled to a magnitude of 1. A vector holds at most 10 000 numbers.',
+      runtime: 'Sends out the vector as a structured NES object, its Dimension (how many numbers), its Magnitude, the Item at Index, and the vector as text. List-based inputs can read the NES output as a flat list in exact numeric text form. A list or text arriving on the Input pin replaces the stored items, and a single number becomes a vector of one. With Normalize on, the vector is scaled to a magnitude of 1. A vector holds at most 10 000 numbers.',
       errors: ['An item that isn’t a number (like “abc”) gives an error.', 'A list inside the list gives an error. Use a Matrix for rows.', 'An Index outside the vector gives a warning and leaves the Item output empty.'],
       examples: ['Vector Magnitude → Projector: the length of an arrow.', 'Vector (Normalize on) → Projector: the direction of 3, 4 as 0.6, 0.8.', 'Vector Item (Index 0) → Meter: follow the first coordinate.'],
     },
@@ -308,12 +310,12 @@ export const baseData: ModuleDef[] = [
 
   /* ───── Matrix ───── */
   {
-    ...base, type: 'matrix', name: 'Matrix', caption: 'Matrix', glyph: 'Mtx',
+    ...base, size: 'small' as const, type: 'matrix', name: 'Matrix', caption: 'Matrix', glyph: 'Mtx',
     keywords: 'matrix grid table rows columns array 2d tensor transpose dimension determinant numbers',
     chip: (p) => { const r = parseMatrix(String(p.values)); return r.ok ? chipMatrix(p.transpose ? transpose(r.value) : r.value) : String(p.values); },
     inputs: [IN('A list of lists of numbers, text like 1, 2; 3, 4, a flat list (one row) or a single number (a 1 × 1 matrix).')],
     outputs: [
-      out('out', 'Matrix', 'data', 'The whole matrix, as a list of rows, each a list of numbers.'),
+      out('out', 'Matrix', 'nes', 'The whole matrix as an NES object, drawn as a grid. A list-based input can read its entries as a list of rows in exact numeric text form.'),
       out('rows', 'Rows', 'num', 'How many rows the matrix has.'),
       out('cols', 'Columns', 'num', 'How many columns the matrix has.'),
       out('item', 'Item', 'num', 'The number at the chosen Row and Column. Nothing is sent if that spot is outside the matrix.'),
@@ -330,7 +332,7 @@ export const baseData: ModuleDef[] = [
       if (!r.ok) return c.fail(r.error);
       const m = c.bool('transpose') ? transpose(r.value) : r.value;
       const { rows, cols } = dims(m);
-      c.emit('out', m);
+      c.emit('out', matrixObject(m));
       c.emit('rows', rows);
       c.emit('cols', cols);
       const ri = indexOf(rows, c.num('row')), ci = indexOf(cols, c.num('col'));
@@ -341,11 +343,11 @@ export const baseData: ModuleDef[] = [
         else c.warn(`Row ${c.num('row')}, column ${c.num('col')} is outside the matrix, which is ${rows} × ${cols}.`);
       }
       c.emit('text', fmtMatrix(m));
-      c.view({ chip: chipMatrix(m) });
+      c.view({ chip: chipMatrix(m), nes: matrixObject(m).nes });
     },
     doc: {
       summary: 'A matrix: a grid of numbers in rows and columns, of any size, like [[1, 2], [3, 4]]. Tells you its size and any one of its numbers.',
-      runtime: 'Sends out the matrix as a list of rows, its number of Rows and Columns, the Item at Row and Column, and the matrix as text. A list of lists or text arriving on the Input pin replaces the stored values. A flat list becomes a single row, and a number becomes a 1 × 1 matrix. With Transpose on, rows and columns are swapped. A matrix holds at most 10 000 numbers.',
+      runtime: 'Sends out the matrix as a structured NES object, its number of Rows and Columns, the Item at Row and Column, and the matrix as text. List-based inputs can read the NES output as a list of rows in exact numeric text form. A list of lists or text arriving on the Input pin replaces the stored values. A flat list becomes a single row, and a number becomes a 1 × 1 matrix. With Transpose on, rows and columns are swapped. A matrix holds at most 10 000 numbers.',
       errors: ['A row with a different number of columns than the others gives an error.', 'An item that isn’t a number gives an error.', 'A Row or Column outside the matrix gives a warning and leaves the Item output empty.'],
       examples: ['Matrix Rows and Columns → Projector: the size of a grid.', 'Matrix (Transpose on) → Projector: a 2 × 3 matrix shown as 3 × 2.', 'Matrix Item (Row 1, Column 0) → Meter: follow one cell.'],
     },

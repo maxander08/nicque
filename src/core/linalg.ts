@@ -4,6 +4,7 @@
 import { approxDec, canon, packDec, parseJsonExact, roundSignificant, type Dec } from './decimal';
 import * as D from './decmath';
 import { toExactText } from './util';
+import { gridOf, isNesObject, numberText } from './nesobject';
 
 /** Most numbers one vector or matrix may hold. */
 export const MAX_CELLS = 10000;
@@ -59,6 +60,13 @@ function fromList(list: unknown[]): Res<Vec> {
 
 /** A vector from any signal: a list, text, a number (a vector of one) or true/false. */
 export function toVector(v: unknown): Res<Vec> {
+  if (isNesObject(v)) {
+    const g = gridOf(v);
+    if (!g) { const one = v.nes?.length === 1 && v.nes[0].length ? numberText(v.nes[0]) : null; return one !== null ? numbers([one]) : { ok: false, error: 'This NES object is not a vector.' }; }
+    if (!g.vec) return { ok: false, error: `This is a ${g.rows} × ${g.cols} matrix, not a vector. Use a Matrix for it.` };
+    const nums = g.cells.map(numberText);
+    return nums.some((x) => x === null) ? { ok: false, error: 'An entry of this vector is not a number.' } : fromList(nums);
+  }
   if (Array.isArray(v)) return fromList(v);
   if (typeof v === 'string') return parseVector(v);
   const n = cellValue(v);
@@ -93,6 +101,13 @@ export function parseMatrix(text: string): Res<Mat> {
 
 /** A matrix from any signal: a list of lists, a flat list (one row), text, or a number (a 1 × 1 matrix). */
 export function toMatrix(v: unknown): Res<Mat> {
+  if (isNesObject(v)) {
+    const g = gridOf(v);
+    if (!g) { const one = v.nes?.length === 1 && v.nes[0].length ? numberText(v.nes[0]) : null; return one !== null ? fromRows([[one]]) : { ok: false, error: 'This NES object is not a matrix.' }; }
+    const nums = g.cells.map(numberText);
+    if (nums.some((x) => x === null)) return { ok: false, error: 'An entry of this matrix is not a number.' };
+    return fromRows(Array.from({ length: g.rows }, (_, r) => nums.slice(r * g.cols, (r + 1) * g.cols)));
+  }
   if (Array.isArray(v)) return fromRows(v);
   if (typeof v === 'string') return parseMatrix(v);
   const n = cellValue(v);

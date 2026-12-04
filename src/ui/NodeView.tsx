@@ -2,7 +2,7 @@ import { memo, useEffect, useLayoutEffect, useRef, type ReactElement } from 'rea
 import { NesView } from '../nes/NesUI';
 import { Surface3D } from './Surface3D';
 import { fromPlain } from '../nes/convert';
-import { matrix, num } from '../nes/model';
+import { matrix, num, type Row } from '../nes/model';
 import { liveRows } from '../nes/store';
 import { Markdown, MarkdownLogo, looksLikeMarkdown } from './Markdown';
 import type { ModuleDef, NodeInst } from '../core/types';
@@ -23,7 +23,11 @@ import { BRAND_NAME, BrandLogo } from './brandlogos';
 import { Cover, ThirdPartyFace, ThirdPartyPreview, videoTitle } from './ThirdParty';
 import { PROVIDER_BY_TYPE, type MusicItem, type VideoItem } from '../core/thirdparty';
 import { EngineSteps, LinAlgSteps } from './EngineSteps';
-import { laOpRow } from './laOpLabel';
+import { LaFace } from './LaFace';
+import { laShow } from '../core/linalgshow';
+import { LA_OPS, type LaOp } from '../core/linalgop';
+import { laItems, laOp } from '../core/modules/engines';
+import { baseDataObject } from '../core/nesobject';
 import { LogicFace, LogicPreview } from './LogicFace';
 import { GlobeView, MapView } from './PlaceViews';
 import { fmtCoords, placeLabel, type Place } from '../core/geo';
@@ -133,6 +137,7 @@ function ProjectorFace({ view }: { view: Record<string, any> }) {
   if (k === 'image') return <ImageCanvas img={view.image} />;
   if (k === 'number') { const n = String(view.text).length; return <div className={`big n${n > 8 ? 3 : n > 5 ? 2 : 1}`} style={fs}>{view.text}</div>; }
   if (k === 'plot') return <EquationPlot plot={view.plot} />;
+  if (k === 'nes') return <div className="proj-nes" data-i18n-exempt="math">{(view.rows as Row[]).slice(0, 3).map((r, i) => <NesView key={i} row={r} size={Number(view.fontSize) > 0 ? Number(view.fontSize) : 14} />)}</div>;
   if (k === 'text' || k === 'data') return <div className="proj-text pre clamp4" style={fs}>{String(view.text ?? '').slice(0, 360)}</div>;
   // Every item the Projector shows by name (a song, an album, any file) is drawn on the same three rows: the picture frame, the name,
   // and one detail line. The rows sit on the same lines whatever the content, so a song, a video and a program line up exactly.
@@ -381,10 +386,18 @@ function NodeViewImpl({ node, def, selected, conn, prefix, ro }: Props) {
         </div>
       );
       break;
-    case 'engine-calculus':
+    case 'engine-calculus': {
+      // “Show expressions”: what is being worked out, written to the right of the graph (below it on the square module)
+      const showExpr = params.showExpr !== false, exprOn = showExpr && Array.isArray(view.show) && view.show.length > 0;
       body = (
-        <div className="meter-wrap">
-          {view.surf ? <Surface3D surf={view.surf} /> : view.plot ? <EquationPlot plot={view.plot} /> : <svg className="art meter" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><polyline points="0,30 18,25 36,13 50,9 64,13 82,25 100,30" fill="none" stroke="currentColor" strokeWidth="1.4" vectorEffect="non-scaling-stroke" strokeLinejoin="round" opacity=".45" /></svg>}
+        <div className={`meter-wrap calc-face${showExpr ? ' with-expr' : ''}`}>
+          <div className="calc-graph">{view.surf ? <Surface3D surf={view.surf} /> : view.plot ? <EquationPlot plot={view.plot} /> : <svg className="art meter" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><polyline points="0,30 18,25 36,13 50,9 64,13 82,25 100,30" fill="none" stroke="currentColor" strokeWidth="1.4" vectorEffect="non-scaling-stroke" strokeLinejoin="round" opacity=".45" /></svg>}</div>
+          {exprOn && (
+            <div className="calc-expr" data-i18n-exempt="math">
+              {(view.show as Row[]).slice(0, 4).map((r, i) => <div className="calc-line" key={i}><NesView row={r} size={12} /></div>)}
+              {(view.show as Row[]).length > 4 && <div className="calc-more">+{(view.show as Row[]).length - 4}</div>}
+            </div>
+          )}
           {!ro && <EngineSteps node={node} />}
           {!ro && <button type="button" className={`expand dim${params.dim === '3d' ? ' on' : ''}`} data-interactive aria-pressed={params.dim === '3d'} aria-label={params.dim === '3d' ? tr("Show the graph in 2D") : tr("Show the graph in 3D")} title={params.dim === '3d' ? tr("Show the graph in 2D") : tr("Show the graph in 3D")} onClick={() => useStore.getState().setNodeParams(node.id, { dim: params.dim === '3d' ? '2d' : '3d' }, 'dim')}><span className="dim-label" aria-hidden="true">{params.dim === '3d' ? '3D' : '2D'}</span></button>}
           {!ro && <button className={`expand shape${sq ? ' on' : ''}`} data-interactive aria-pressed={sq} aria-label={sq ? tr("Return to the default shape") : tr("Make the module square")} title={sq ? tr("Return to the default shape") : tr("Make the module square")} onClick={() => useStore.getState().toggleSquare(node.id)}><Icon key={sq ? 'tall' : 'sq'} name={sq ? 'shapeTall' : 'shapeSquare'} /></button>}
@@ -392,16 +405,22 @@ function NodeViewImpl({ node, def, selected, conn, prefix, ro }: Props) {
         </div>
       );
       break;
-    case 'engine-linalg':
-      // No shape button here: this module keeps one shape. The operation being done is written at the top of the face, the result below it.
-      body = (
-        <div className="meter-wrap la-face">
-          <div className="la-op" aria-hidden="true" data-i18n-exempt="math"><NesView row={laOpRow(params)} size={12} /></div>
-          {view.main ? <div className="la-main"><NesView row={view.main} size={13} /></div> : <div className="la-main ph"><NesView row={LA_PLACEHOLDER} size={13} /></div>}
-          {!ro && <LinAlgSteps node={node} />}
-        </div>
-      );
+    }
+    case 'engine-linalg': {
+      // The operation with its matrices and its result at the centre of the face; the steppers keep the row below it.
+      const items = laItems(params);
+      const pickItem = (k: unknown, d: number) => items.find((x) => x.name === k) ?? items[d] ?? items[0];
+      const opName: LaOp = LA_OPS.some(([v]) => v === laOp(params)) ? laOp(params) : 'det';
+      const show = (view.show ?? laShow(opName, pickItem(params.a, 0), pickItem(params.b, 1), String(params.s ?? ''), undefined)) as ReturnType<typeof laShow>;
+      body = <LaFace node={node} show={show} hasResult={!!view.main} vectors={view.vectors} dim={view.dim === '3d' ? '3d' : '2d'} ro={ro} width={size.w} steps={<LinAlgSteps node={node} />} />;
       break;
+    }
+    case 'matrix': case 'vector': {
+      // The matrix or vector itself, in the colour of the module: from what it last sent out, or from its settings before it has run.
+      const rows: Row[] = view.nes ?? baseDataObject(def.type as 'matrix' | 'vector', params)?.nes ?? [];
+      body = <div className="text-body nes-obj">{rows.length ? <NesView row={rows[0]} size={14} /> : <span className="ph"><NesView row={def.type === 'vector' ? VEC_PLACEHOLDER : LA_PLACEHOLDER} size={14} /></span>}</div>;
+      break;
+    }
     case 'equation': {
       // The equation is drawn from its structure (fractions, powers, roots) with the Mono glyphs, never as a raw string.
       const rows = liveRows(String(params.expr ?? ''), params.nes).rows;
@@ -547,6 +566,7 @@ export { toText };
 
 
 const LA_PLACEHOLDER = [matrix(2, 2, ['1', '0', '0', '1'].map((v) => [num(v)]))];
+const VEC_PLACEHOLDER = [{ ...matrix(3, 1, ['1', '2', '3'].map((v) => [num(v)])), a: { r: 3, c: 1, d: '[', k: 'vec' } }];
 const EQ_PLACEHOLDER = fromPlain('y = sin(x)').row;
 const EQ_CHIP = fromPlain('y=x').row;
 const PREVIEW_ART: Record<string, string> = { sense: 'radial', knowledge: 'triangle', imagination: 'lens', attention: 'frame', fear: 'cross', memory: 'dots', emotion: 'quad', reward: 'circle', decision: 'fork', state: 'cycle', compound: 'grid', audio: 'audio', haptic: 'haptic', light: 'light', notify: 'notify' };
@@ -575,6 +595,7 @@ export function PreviewNode({ def, scale = 0.78, fillH }: { def: ModuleDef; scal
   else if (def.type === 'actor-numfmt') body = <QuantityFace text="1.235e+3" sub="" hideSub />;
   else if (def.type === 'actor-baseconv') body = <QuantityFace text="FF" sub="" hideSub plain />;
   else if (def.type === 'engine-linalg') body = <div className="la-main"><NesView row={LA_PLACEHOLDER} size={12} /></div>;
+  else if (def.type === 'matrix' || def.type === 'vector') body = <div className="text-body nes-obj"><NesView row={def.type === 'vector' ? VEC_PLACEHOLDER : LA_PLACEHOLDER} size={13} /></div>;
   else if (def.type === 'engine-calculus') body = <svg className="art meter" viewBox="0 0 100 40" preserveAspectRatio="none"><polyline points="0,30 14,27 28,15 40,8 52,13 66,27 80,33 100,24" fill="none" stroke="currentColor" strokeWidth="1.4" vectorEffect="non-scaling-stroke" /><polyline points="0,36 18,32 36,22 52,20 68,22 86,12 100,4" fill="none" stroke="#e6c48a" strokeWidth="1.4" vectorEffect="non-scaling-stroke" /></svg>;
   else if (def.type === 'meter') body = <svg className="art meter" viewBox="0 0 100 40" preserveAspectRatio="none"><polyline points="0,22 20,22 30,8 38,34 46,22 60,18 100,22" fill="none" stroke="currentColor" strokeWidth="1.4" vectorEffect="non-scaling-stroke" /></svg>;
   else if (def.type === 'map') body = <svg className="art" viewBox="0 0 100 70" aria-hidden="true"><g fill="none" stroke="currentColor" strokeWidth="1.2" opacity=".75"><path d="M6 14l30-6 28 8 30-6v46l-30 6-28-8-30 6zM36 8v46M64 16v46" /></g><path d="M50 40c-6-8-9-12-9-16a9 9 0 1 1 18 0c0 4-3 8-9 16z" fill="#fff" /><circle cx="50" cy="24" r="3.2" fill="#000" /></svg>;
