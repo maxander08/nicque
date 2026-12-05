@@ -122,9 +122,9 @@ describe('Calculus Engine · multivariable', () => {
 });
 
 describe('Linear Algebra Engine · registration and shape', () => {
-  it('is registered next to the Calculus Engine, has no shape button, and takes Base Data matrices', () => {
+  it('is registered next to the Calculus Engine, has a shape button, and takes Base Data matrices', () => {
     const d = MODULES.find((m) => m.type === 'engine-linalg')!;
-    expect(d.family).toBe('engine'); expect(d.squarable).toBeFalsy();
+    expect(d.family).toBe('engine'); expect(d.squarable).toBe(true); // like the Calculus Engine, it has a shape button
     expect(MODULES.find((m) => m.type === 'engine-calculus')!.squarable).toBe(true);
     expect(getDef('engine-linalg')!.inputs.filter((p) => !p.id.startsWith('p:')).map((p) => p.type)).toEqual(['nes', 'nes']);
     expect(getDef('engine-linalg')!.outputs.find((p) => p.id === 'eq')!.type).toBe('nes');
