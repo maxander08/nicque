@@ -88,11 +88,13 @@ describe('Linear Algebra matrix header', () => {
     expect(nes).not.toMatch(/(^|\n)\.eng-step \{/); // the node-face rule stays in index.css
   });
   it('reserves a compact footer row so node-face steppers do not cover the result', () => {
-    expect(rule(nes, '.la-face')).toContain('padding-bottom: 24px');
-    expect(rule(nes, '.la-face > .eng-steps')).toContain('flex-direction: row');
-    expect(rule(nes, '.la-face > .eng-steps .eng-step')).toContain('gap: 0');
-    expect(rule(nes, '.la-face > .eng-steps .eng-g')).toContain('width: 10px');
-    expect(rule(nes, '.la-face > .eng-steps .eng-n')).toContain('min-width: 10px');
+    // Both Engines share one face now (“Engine faces” in nes.css): the footer is the --eng-ctl row kept free at the bottom.
+    expect(rule(nes, '.eng-face')).toContain('--eng-ctl: 24px');
+    expect(rule(nes, '.eng-face.ctl .eng-split')).toContain('padding-bottom: var(--eng-ctl)');
+    expect(rule(nes, '.eng-face > .eng-steps')).toContain('flex-direction: row');
+    expect(rule(nes, '.eng-face > .eng-steps .eng-step')).toContain('gap: 0');
+    expect(rule(nes, '.eng-face > .eng-steps .eng-g')).toContain('width: 10px');
+    expect(rule(nes, '.eng-face > .eng-steps .eng-n')).toContain('min-width: 10px');
   });
 });
 

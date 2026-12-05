@@ -1,5 +1,6 @@
 // The face of the Linear Algebra Engine: the operation written out with its matrices and its result (det( [4 1; 2 3] ) = 10), or, when a
-// vector is wired in, that vector drawn in 2D or 3D. The matrix and vector steppers keep their own row at the bottom, clear of the result.
+// vector is wired in, that vector drawn in 2D or 3D above it. It is built on the same EngineFace as the Calculus Engine (graph pane, divider,
+// expression pane, stepper row, button column), so the two have one geometry. The steppers keep their own row, clear of the result.
 import { useMemo } from 'react';
 import { NesView } from '../nes/NesUI';
 import { typeset } from '../nes/typeset';
@@ -9,12 +10,14 @@ import { VectorPlot, type PlotVector } from './VectorPlot';
 import { tr } from '../i18n';
 import { useStore } from '../state/store';
 import { Icon } from './icons';
+import { EngineButtons, EngineFace } from './EngineFace';
 import type { NodeInst } from '../core/types';
 
 /** Type sizes tried, largest first. Below the last one the expression is shrunk in half-point steps (never past MIN_SIZE) before anything is clipped. */
 const SIZES = [15, 14, 13, 12, 11, 10];
+/** On the roomy Engine face (the shared 264 px wide size) the expression may start larger, so it fills the pane instead of floating in it. */
+const ROOMY_SIZES = [20, 18, 16, ...SIZES];
 const MIN_SIZE = 6;
-const PLOT_SIZES = [11, 10];
 /** The smallest size at which the whole equation is still preferred on one line over a larger, stacked one. */
 const INLINE_MIN = 12;
 /** While there is no result yet, the layout leaves room for a short one (like “= −56”), so the unresolved and resolved faces share a composition. */
@@ -55,40 +58,41 @@ export function LaLines({ show, avail, availH, sizes = SIZES, dim }: { show: LaS
   );
 }
 
-export function LaFace({ node, show, hasResult, vectors, dim, cat, ro, width, height, steps, onOpen }: {
-  node: NodeInst; show: LaShow; hasResult: boolean; vectors?: PlotVector[]; dim: '2d' | '3d'; cat: 'matrix' | 'vector'; ro: boolean; width: number; height?: number; steps: React.ReactNode; onOpen?: () => void;
+/** Face geometry shared with the Calculus Engine (see “Engine faces” in nes.css): the node's chrome around the content region, the stepper row
+ *  and the right-hand gutter that keeps the expressions clear of the button column, the gaps around the divider, and the graph's share. */
+const CHROME_W = 27, GUTTER = 28, CHROME_H = 47, CTL_ROW = 24, GAP = 8, RULE = 1, GRAPH_SHARE = 0.52, AIR = 4;
+
+export function LaFace({ node, show, hasResult, vectors, dim, cat, ro, width, height, steps, onOpen, sq }: {
+  node: NodeInst; show: LaShow; hasResult: boolean; vectors?: PlotVector[]; dim: '2d' | '3d'; cat: 'matrix' | 'vector'; ro: boolean; width: number; height?: number; steps: React.ReactNode; onOpen?: () => void; sq?: boolean;
 }) {
-  const avail = width - 28;
-  // The content region: the node less its header (32px), its bottom margin (12px), its border (2px), the row the steppers use (24px) and a little air under the header (4px).
-  const availH = height === undefined ? undefined : Math.max(40, height - 74);
   const plot = !!vectors?.length;
+  const avail = width - CHROME_W - GUTTER;
+  // The room the expression has: the content region less the stepper row, and, under a graph, the graph's share and the divider's gaps.
+  const free = height === undefined ? undefined : height - CHROME_H - (ro ? 0 : CTL_ROW);
+  const availH = free === undefined ? undefined : Math.max(40, plot ? free - Math.round(free * GRAPH_SHARE) - 2 * GAP - RULE : free - AIR);
   const set = (patch: Record<string, unknown>, key: string) => useStore.getState().setNodeParams(node.id, patch, key);
-  // The buttons stack up the right-hand edge from the bottom, 21 px apart, exactly as on the Calculus Engine: full size, 2D/3D, operation type.
-  let slot = 0;
-  const at = () => ({ bottom: slot++ * 21 });
   const catName = cat === 'vector' ? tr('Vector operations') : tr('Matrix operations'), catNext = cat === 'vector' ? tr('Matrix operations') : tr('Vector operations');
   const catTip = tr('Operation type: {name}. Press for {next}.', { name: catName, next: catNext });
+  const dimTip = dim === '3d' ? tr('Show the graph in 2D') : tr('Show the graph in 3D');
   return (
-    <div className={`meter-wrap la-face${plot ? ' plot' : ''}`}>
-      <div className="la-body">
-        {plot && <VectorPlot vectors={vectors!} dim={dim} />}
-        {plot ? <LaLines show={show} avail={avail} sizes={PLOT_SIZES} dim={!hasResult} /> : <LaLines show={show} avail={avail} availH={availH} dim={!hasResult} />}
-      </div>
+    <EngineFace
+      ctl={!ro}
+      className={`la-face${plot ? ' plot' : ''}`}
+      exprClassName="la-body"
+      graphClassName="la-graph"
+      graph={plot ? <VectorPlot vectors={vectors!} dim={dim} /> : undefined}
+      expr={<LaLines show={show} avail={avail} availH={availH} sizes={availH === undefined || availH >= 110 ? ROOMY_SIZES : SIZES} dim={!hasResult} />}
+    >
       {!ro && steps}
-      {!ro && plot && onOpen && <button type="button" className="expand" style={at()} data-interactive aria-label={tr('Open graph full size')} title={tr('Open graph full size')} onClick={onOpen}><Icon name="expand" /></button>}
-      {!ro && plot && (
-        <button type="button" className={`expand dim la-dim${dim === '3d' ? ' on' : ''}`} style={at()} data-interactive aria-pressed={dim === '3d'}
-          aria-label={dim === '3d' ? tr('Show the graph in 2D') : tr('Show the graph in 3D')} title={dim === '3d' ? tr('Show the graph in 2D') : tr('Show the graph in 3D')}
-          onClick={() => set({ dim: dim === '3d' ? '2d' : '3d' }, 'dim')}>
-          <span className="dim-label" aria-hidden="true">{dim === '3d' ? '3D' : '2D'}</span>
-        </button>
-      )}
       {!ro && (
-        <button type="button" className={`expand la-cat${cat === 'vector' ? ' on' : ''}`} style={at()} data-interactive aria-pressed={cat === 'vector'} aria-label={catTip} title={catTip}
-          onClick={() => set({ cat: cat === 'vector' ? 'matrix' : 'vector' }, 'cat')}>
-          <Icon key={cat} name={cat === 'vector' ? 'catVector' : 'catMatrix'} />
-        </button>
+        // The same slots as the Calculus Engine: operation type where it has the view button, then 2D/3D, the shape, full size.
+        <EngineButtons items={[
+          { id: 'cat', cls: 'la-cat', pressed: cat === 'vector', label: catTip, onClick: () => set({ cat: cat === 'vector' ? 'matrix' : 'vector' }, 'cat'), children: <Icon key={cat} name={cat === 'vector' ? 'catVector' : 'catMatrix'} /> },
+          plot && { id: 'dim', cls: 'dim la-dim', pressed: dim === '3d', label: dimTip, onClick: () => set({ dim: dim === '3d' ? '2d' : '3d' }, 'dim'), children: <span className="dim-label" aria-hidden="true">{dim === '3d' ? '3D' : '2D'}</span> },
+          { id: 'shape', cls: 'shape', pressed: !!sq, label: sq ? tr('Return to the default shape') : tr('Make the module square'), onClick: () => useStore.getState().toggleSquare(node.id), children: <Icon key={sq ? 'tall' : 'sq'} name={sq ? 'shapeTall' : 'shapeSquare'} /> },
+          plot && onOpen && { id: 'open', label: tr('Open graph full size'), onClick: onOpen, children: <Icon name="expand" /> },
+        ]} />
       )}
-    </div>
+    </EngineFace>
   );
 }

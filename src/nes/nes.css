@@ -92,51 +92,50 @@ svg.nes .nes-sel { fill: var(--k-accent, #ff5a1f); fill-opacity: .28; stroke: no
 .nes-face svg.nes { margin-bottom: 2px; }
 .chip-val svg.nes { display: inline-block; vertical-align: middle; }
 
-/* Linear Algebra Engine */
-.la-main { overflow: hidden; display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; min-height: 40px; color: #fff; }
-.la-main.ph { opacity: .45; }
-/* The face: the operation written out with its matrices and its result, centred; the bottom row is kept for the steppers. */
-.la-face { display: flex; flex-direction: column; width: 100%; height: 100%; min-height: 0; padding-bottom: 24px; color: #fff; }
-.la-body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 4px 2px 0; overflow: hidden; }
-.la-eq { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; max-width: 100%; min-width: 0; }
-.la-eq.inline { flex-direction: row; align-items: flex-start; gap: 0; }
-.la-eq svg.nes { max-width: 100%; }
-/* The expression's region: the face between the header and the node's bottom edge, as three rows. The expression takes the middle row, so it
-   is centred in that region (not in the node less a permanent strip), while the bottom spacer never gets thinner than the row the hover
-   steppers use: a tall expression is pushed up off them instead of under them. LaLines sizes the expression to fit this region. */
-.la-face:not(.plot) { padding-bottom: 0; }
-.la-face:not(.plot) .la-body { display: grid; grid-template-rows: minmax(4px, 1fr) auto minmax(24px, 1fr); justify-items: center; align-items: center; gap: 0; padding: 0 2px; }
-.la-face:not(.plot) .la-eq { grid-row: 2; }
-.la-lhs { display: flex; min-width: 0; color: var(--c, #fff); }
-.la-rhs { display: flex; min-width: 0; color: #fff; }
-.la-rhs.ph { opacity: .5; }
-.la-vplot { flex: 1 1 auto; min-height: 0; width: 100%; height: auto; max-height: 100%; }
-.la-face.plot .la-body { gap: 2px; justify-content: flex-start; }
-.expand.dim.la-dim { bottom: 0; } /* the face puts the buttons in a column from the bottom, 21 px apart */
-.la-face > .eng-steps { flex-direction: row; gap: 3px; }
-.la-face > .eng-steps .eng-step { padding: 0 0 0 1px; gap: 0; }
-.la-face > .eng-steps .eng-g { width: 10px; }
-.la-face > .eng-steps .eng-n { min-width: 10px; }
-.la-face > .eng-steps .eng-b { width: 15px; }
+/* ---------- Engine faces (Calculus and Linear Algebra) ----------
+   One structure for both (EngineFace.tsx): a graph pane, one horizontal divider and an expression pane, stacked, with the stepper row under
+   them and the button column up the right-hand edge. The gaps are tokens, so the two Engines cannot drift apart:
+     --eng-gap     the space above and below the divider, and between panes
+     --eng-ctl     the row kept free at the bottom for the ƒ/p (M/v) steppers, while they can be drawn
+     --eng-gutter  the strip on the right that keeps the expressions clear of the button column (24 px buttons + 4 px)
+     --eng-rule    the divider: a 1 px hairline, the same colour as the node's other hairlines. */
+.eng-face { --eng-gap: 8px; --eng-ctl: 24px; --eng-gutter: 28px; --eng-rule: #ffffff26; width: 100%; height: 100%; min-height: 0; color: #fff; }
+.eng-split { display: flex; flex-direction: column; width: 100%; height: 100%; min-height: 0; gap: var(--eng-gap); }
+.eng-face.ctl .eng-split { padding-bottom: var(--eng-ctl); }
+.eng-pane { min-width: 0; min-height: 0; }
+.eng-graph { position: relative; flex: 0 0 52%; display: flex; }
+.eng-face.graph-only .eng-graph { flex: 1 1 0; }
+.eng-graph > svg, .eng-graph > .surf3d, .eng-graph > canvas { display: block; width: 100%; height: 100%; min-width: 0; min-height: 0; }
+.eng-divider { flex: none; height: 1px; background: var(--eng-rule); }
+.eng-expr { flex: 1 1 0; padding-right: var(--eng-gutter); overflow: hidden; display: flex; flex-direction: column; color: var(--c, #fff); }
+.eng-face.expr-only .eng-expr { flex: 1 1 0; }
+/* The steppers: one row, on the face's bottom edge, for both Engines. */
+.eng-face > .eng-steps { flex-direction: row; gap: 3px; }
+.eng-face > .eng-steps .eng-step { padding: 0 0 0 1px; gap: 0; }
+.eng-face > .eng-steps .eng-g { width: 10px; }
+.eng-face > .eng-steps .eng-n { min-width: 10px; }
+.eng-face > .eng-steps .eng-b { width: 15px; }
 
-/* Calculus Engine: the expressions being worked out sit to the right of the graph (under it on the square module). */
-.calc-face.with-expr { display: flex; flex-direction: row; align-items: stretch; gap: 10px; }
-.calc-graph { position: relative; flex: 1 1 0; min-width: 0; height: 100%; }
-.calc-graph > svg { display: block; width: 100%; height: 100%; }
-.calc-face.with-expr .calc-graph { flex: 0 0 40%; }
-.calc-expr { flex: 1 1 0; min-width: 0; padding: 0 28px 0 10px; border-left: 1px solid #ffffff26; display: flex; flex-direction: column; justify-content: center; gap: 6px; overflow: hidden; color: var(--c, #fff); }
+/* Calculus Engine: the expressions being worked out. Centred in their pane while they fit; "safe" keeps the first line in view when they do
+   not (the pane clips at its end instead of at both ends). */
+.eng-lines { display: flex; flex-direction: column; justify-content: safe center; gap: 6px; min-height: 100%; min-width: 0; }
 .calc-line { display: flex; min-width: 0; }
 .calc-line svg.nes { max-width: 100%; }
 .calc-more { font-size: 10px; line-height: 1; color: #ffffff80; }
 .calc-none { color: #ffffff55; font-size: 14px; line-height: 1; }
-/* View: expressions alone or results alone have the whole face (the buttons keep their column on the right). */
-.calc-face.only { display: flex; flex-direction: row; align-items: stretch; }
-.calc-face.only .calc-expr { border-left: 0; padding: 0 28px 0 2px; }
-.node.sq .calc-face.only .calc-expr { border-top: 0; padding: 0 28px 0 2px; justify-content: center; }
-.calc-face.view-graph .calc-graph { flex: 1 1 0; }
-.node.sq .calc-face.with-expr { flex-direction: column; gap: 6px; }
-.node.sq .calc-face.with-expr .calc-graph { flex: 0 0 52%; height: auto; }
-.node.sq .calc-expr { padding: 6px 28px 0 0; border-left: 0; border-top: 1px solid #ffffff26; justify-content: flex-start; }
+
+/* Linear Algebra Engine: the operation written out with its matrices and its result, centred in the expression pane (LaLines sizes it to
+   the pane). A vector, when one is wired in, is drawn in the graph pane above. */
+.la-main { overflow: hidden; display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; min-height: 40px; color: #fff; }
+.la-main.ph { opacity: .45; }
+.la-body { align-items: center; justify-content: center; }
+.la-eq { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; max-width: 100%; min-width: 0; }
+.la-eq.inline { flex-direction: row; align-items: flex-start; gap: 0; }
+.la-eq svg.nes { max-width: 100%; }
+.la-lhs { display: flex; min-width: 0; color: var(--c, #fff); }
+.la-rhs { display: flex; min-width: 0; color: #fff; }
+.la-rhs.ph { opacity: .5; }
+.la-graph .la-vplot { width: 100%; height: 100%; min-height: 0; max-height: 100%; }
 
 /* Matrix and Vector (Base Data): the object itself on the face, in the colour of the module. */
 .text-body.nes-obj { display: flex; align-items: center; justify-content: center; height: calc(100% - 6px); margin-top: 0; padding-top: 2px; color: var(--c, #fff); font-weight: 400; overflow: hidden; }

@@ -283,16 +283,10 @@ fieldset.driven { margin: 0; padding: 0; border: 0; min-width: 0; opacity: 0.5; 
 /* Like the Calculus steppers, the button shows only while its module is hovered, selected or focused (always on touch screens). */
 .node:hover .expand, .node.sel .expand, .node.wire-over .expand, .expand:focus-visible { opacity: 1; pointer-events: auto; }
 .expand:hover { background: #262626; border-color: #ffffff88; }
-/* The shape button sits right above the expand button, on the same line as the Calculus ƒ stepper (18 px tall, 3 px apart). */
-.expand.shape { bottom: 21px; }
+/* The Engines' buttons are stacked from the bottom edge in 21 px steps (18 px tall, 3 px apart) by EngineButtons, which sets `bottom` for each. */
 .expand.shape svg { animation: fade-in var(--dur-micro) var(--ease) both; }
-/* The 2D/3D button sits right above the shape button: same size, same 3 px gap (21 px pitch). */
-.expand.dim { bottom: 42px; }
 .expand.dim .dim-label { font-size: 9px; font-weight: 700; line-height: 1; letter-spacing: 0; }
-.expand.dim.on { background: #262626; border-color: #ffffffaa; }
-/* The view button of the Calculus Engine sits right above the 2D/3D button: same size, same 3 px gap (21 px pitch). */
-.expand.view { bottom: 63px; }
-.expand.la-cat.on { background: #262626; border-color: #ffffffaa; }
+.expand.on { background: #262626; border-color: #ffffffaa; }
 @media (hover: none) { .expand { opacity: 1; pointer-events: auto; } }
 /* A finger needs more than 24 × 18 px: the touch area of every module button reaches past its outline (the outline itself does not change). */
 @media (pointer: coarse) { .expand::after { content: ''; position: absolute; inset: -5px -3px; } }

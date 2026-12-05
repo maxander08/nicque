@@ -146,10 +146,15 @@ function specOf(c: { str(k: string): string; num(k: string): number; bool(k: str
   };
 }
 
+/** The size both Engines are drawn at. Their setting pins sit on the left edge, PIN_SPACING apart, and the Calculus Engine has the most of
+ *  them (16 by default: 17 × 24 = 408 px), so that sets the height; the Linear Algebra Engine takes the same size so that the two read as one
+ *  kind of node. A pin never moves: more pins (more expressions, more matrices) grow a node past this size, as they always did. */
+export const ENGINE_DIM = { w: 264, h: 408 };
+
 const calculus: ModuleDef = {
   type: 'engine-calculus', name: 'Calculus', caption: 'Calculus Engine', category: 'Engines', family: 'engine', glyph: 'f′', size: 'square', squarable: true, source: true,
-  // Wide enough to write the expressions to the right of the graph; the narrow module comes back when “Show expressions” is off.
-  dim: { w: 264, h: 132 }, dimFor: (p) => (calcView(p) === 'graph' ? { w: SIZES.square.w, h: SIZES.square.h } : undefined),
+  // The shared Engine size (see ENGINE_DIM); the narrow module comes back when the View is “graph” alone.
+  dim: ENGINE_DIM, dimFor: (p) => (calcView(p) === 'graph' ? { w: SIZES.square.w, h: SIZES.square.h } : undefined),
   keywords: 'calculus derivative differentiate slope tangent integral antiderivative area limit series sum taylor maclaurin fourier convergence curve analysis extrema maxima minima inflection asymptote roots equation expression parameter math engine',
   inputs: [inp('eq', 'NES', 'nes', 'An NES object: the NES output of an Equation node, or of another Calculus Engine. While it’s connected, its expressions and its x and y range replace the ones set here.', 'top', true)],
   outputs: [
@@ -230,7 +235,7 @@ const calculus: ModuleDef = {
 // ---- Linear Algebra Engine ------------------------------------------------------------------------------------------------------------------------
 // Holds any number of named matrices and vectors (each one a setting that is edited with NES cells, and each one with a setting pin of its own),
 // applies one operation to them (a matrix operation or a vector operation: the Operation type setting), and reports the result exactly
-// (rational arithmetic) or, where it has to, approximately. It has no shape button: it is not squarable.
+// (rational arithmetic) or, where it has to, approximately. Like the Calculus Engine it has a shape button, and it has the same size.
 
 export const laItemCount = (p: Params) => clampCount(p.mn, 1, Infinity, 2);
 export const laItems = (p: Params): Item[] => Array.from({ length: laItemCount(p) }, (_, k) => readItem(p[`m${k + 1}`]) ?? defaultItem(k + 1));
@@ -317,9 +322,9 @@ function linalgParams(p: Params, all = false): ParamDef[] {
 const plotComps = (cells: Item['cells']): number[] | null => { try { return cells.map((x) => floatOfRow(x)); } catch { return null; } };
 
 const linalg: ModuleDef = {
-  type: 'engine-linalg', name: 'Linear Algebra', caption: 'Linear Algebra Engine', category: 'Engines', family: 'engine', glyph: 'A·x', size: 'square', source: true,
-  // Roomier than the square module: the operation is written out with its matrices, so it needs the space.
-  dim: { w: 216, h: 192 },
+  type: 'engine-linalg', name: 'Linear Algebra', caption: 'Linear Algebra Engine', category: 'Engines', family: 'engine', glyph: 'A·x', size: 'square', squarable: true, source: true,
+  // The same size as the Calculus Engine (see ENGINE_DIM): the operation is written out with its matrices, and a vector is drawn above it.
+  dim: ENGINE_DIM,
   keywords: 'linear algebra matrix vector determinant inverse rank rref echelon gauss eigenvalue eigenvector decomposition svd lu qr least squares null space span basis projection gram schmidt transpose dot cross product norm angle plane line orthogonal independence cholesky kronecker pseudo-inverse',
   inputs: [
     inp('a', 'Matrix A', 'nes', 'A matrix or vector as an NES object (the NES output of a Matrix or Vector node, or of another Linear Algebra Engine). A list of rows of numbers is read as a matrix, a list of numbers as a vector. It replaces the entries of the matrix chosen as operand A. A vector is drawn in 2D or 3D.', 'top', true),

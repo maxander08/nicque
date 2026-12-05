@@ -6,6 +6,7 @@ import { tr } from '../i18n';
 import { useStore } from '../state/store';
 import { NesEditor, placeCaret } from './editor';
 import { MATH_FONT_FAMILY, typeset, type Box, type PathStep, type Stop } from './typeset';
+import { SYM_ARROWS, SYM_LOGIC, SYM_MARKS, SYM_RELATIONS, SYM_SETS } from './symbols';
 import { big, cases, cst, deriv, frac, fn, group, id, lim, matrix, num, op, over, pow, root, sub, type Row } from './model';
 
 void MATH_FONT_FAMILY;
@@ -148,7 +149,9 @@ interface Tab { id: string; label: string; keys: string[]; cols?: number; pad?: 
 const DEFAULT_COLS = 4;
 export const KEY_TABS: Tab[] = [
   { id: 'arith', label: 'Arithmetic', pad: 16, keys: ['7', '8', '9', 'op:÷', '4', '5', '6', 'op:×', '1', '2', '3', 'op:−', '0', 'char:.', 'op:,', 'op:+', 'op:·', 'op:±', 'op:!', 'op:%', 'paren', 'const:π', 'const:e', 'const:∞'] },
-  { id: 'rel', label: 'Relations', cols: 5, keys: ['op:=', 'op:≠', 'op:<', 'op:>', 'op:≤', 'op:≥', 'op:≈', 'op:→', 'op:⇒', 'op:∈', 'op:∉', 'op:⊂', 'op:⊆', 'op:∪', 'op:∩'] },
+  { id: 'rel', label: 'Relations', cols: 5, keys: ['op:=', 'op:≠', 'op:<', 'op:>', 'op:≤', 'op:≥', 'op:≈', 'op:→', 'op:⇒', 'op:∈', 'op:∉', 'op:⊂', 'op:⊆', 'op:∪', 'op:∩', ...SYM_RELATIONS.map((x) => `op:${x.ch}`)] },
+  { id: 'arrows', label: 'Arrows', cols: 3, keys: SYM_ARROWS.map((x) => `op:${x.ch}`) },
+  { id: 'logic', label: 'Logic and sets', cols: 5, keys: SYM_LOGIC.map((x) => `op:${x.ch}`) },
   { id: 'frac', label: 'Fractions and powers', keys: ['frac', 'pow', 'square', 'sub'] },
   { id: 'root', label: 'Roots and delimiters', keys: ['sqrt', 'nroot', 'paren', 'bracket', 'brace', 'abs', 'norm'] },
   { id: 'sum', label: 'Sums and products', keys: ['sum', 'prod'] },
@@ -157,6 +160,7 @@ export const KEY_TABS: Tab[] = [
   { id: 'fn', label: 'Functions', keys: ['sin', 'cos', 'tan', 'sec', 'csc', 'cot', 'asin', 'acos', 'atan', 'sinh', 'cosh', 'tanh', 'ln', 'log', 'exp', 'min', 'max', 'floor', 'ceil', 'sign'].map((f) => `fn:${f}`) },
   { id: 'greek', label: 'Greek letters', cols: 6, pad: GREEK_L.length, keys: [...GREEK_L, ...GREEK_U] },
   { id: 'acc', label: 'Bars and arrows', keys: ['bar', 'vec'] },
+  { id: 'sym', label: 'Math symbols', cols: 5, keys: [...SYM_MARKS.map((x) => `op:${x.ch}`), ...SYM_SETS.map((x) => `id:${x.ch}`)] },
   { id: 'mat', label: 'Matrices and vectors', cols: 3, keys: ['matrix2', 'matrix3', 'vector2', 'vector3', 'det2', 'cases2'] },
 ];
 const KEY_NAMES: Record<string, string> = {
@@ -165,6 +169,9 @@ const KEY_NAMES: Record<string, string> = {
   sum: 'Summation', prod: 'Product', int: 'Integral', iint: 'Double integral', iiint: 'Triple integral', oint: 'Contour integral', lim: 'Limit', deriv: 'Derivative', partial: 'Partial derivative',
   matrix2: 'Matrix 2×2', matrix3: 'Matrix 3×3', vector2: 'Vector of 2', vector3: 'Vector of 3', det2: 'Determinant 2×2', cases2: 'Piecewise definition',
 };
+// The extended symbols (symbols.ts) name their keys the same way as the templates above.
+for (const x of [...SYM_RELATIONS, ...SYM_ARROWS, ...SYM_LOGIC, ...SYM_MARKS]) KEY_NAMES[`op:${x.ch}`] = x.name;
+for (const x of SYM_SETS) KEY_NAMES[`id:${x.ch}`] = x.name;
 const Icon = ({ d }: { d: string }) => <svg className="nes-icon" viewBox="0 0 24 24" aria-hidden="true"><path d={d} /></svg>;
 const NAV: { token: string; label: string; d: string }[] = [
   { token: 'left', label: 'Move left', d: 'M15 5l-7 7 7 7' }, { token: 'right', label: 'Move right', d: 'M9 5l7 7-7 7' },

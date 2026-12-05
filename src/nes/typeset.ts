@@ -11,6 +11,7 @@
 
 import { MONO_FONT, MONO_RANGES } from './fontcoverage.generated';
 import { DISPLAY_FN, slotsOf, type Node, type Row } from './model';
+import { SYM_BIN, SYM_REL, SYM_SETS } from './symbols';
 
 export const MATH_FONT_FAMILY = '"Nicque Math Mono"';
 const U = MONO_FONT.unitsPerEm;
@@ -80,13 +81,18 @@ function shiftPath(d: string, dx: number, dy: number): string {
 }
 
 // ---- geometric glyphs --------------------------------------------------------------------------------------------------------
-type Geo = { glyph?: string; paths: string[]; fill?: boolean };
+type Geo = { glyph?: string; /** Strike the glyph a second time this far to the right (em): the double stem of the number sets. */ dbl?: number; paths: string[]; fill?: boolean };
 /** Constructions for characters the Mono font lacks. Coordinates are in em inside one 0.6 em cell; v is height above the baseline. */
 function geo(ch: string, x: number, s: number): Geo | undefined {
   const P = (cmd: string, ...uv: number[]) => `${cmd} ${uv.map((n, i) => f(i % 2 === 0 ? x + n * s : -n * s)).join(' ')}`;
   const path = (...parts: string[]) => parts.join(' ');
   const cshape = path(P('M', 0.5, 0.62), P('L', 0.3, 0.62), P('C', 0.14, 0.62, 0.1, 0.5, 0.1, 0.38), P('C', 0.1, 0.26, 0.14, 0.14, 0.3, 0.14), P('L', 0.5, 0.14));
   const slash = path(P('M', 0.1, 0.06), P('L', 0.5, 0.7));
+  const cshapeR = path(P('M', 0.1, 0.62), P('L', 0.3, 0.62), P('C', 0.46, 0.62, 0.5, 0.5, 0.5, 0.38), P('C', 0.5, 0.26, 0.46, 0.14, 0.3, 0.14), P('L', 0.1, 0.14));
+  const wave = (v: number) => path(P('M', 0.06, v), P('C', 0.16, v + 0.14, 0.24, v + 0.14, 0.3, v + 0.04), P('C', 0.36, v - 0.06, 0.44, v - 0.06, 0.54, v + 0.08));
+  const ring = (cu: number, cv: number, r: number) => `M ${f(x + (cu + r) * s)} ${f(-cv * s)} A ${f(r * s)} ${f(r * s)} 0 1 0 ${f(x + (cu - r) * s)} ${f(-cv * s)} A ${f(r * s)} ${f(r * s)} 0 1 0 ${f(x + (cu + r) * s)} ${f(-cv * s)}`;
+  /** A dot: a stroke as short as it is thick. */
+  const dot = (u: number, v: number) => path(P('M', u, v - 0.045), P('L', u, v + 0.045));
   switch (ch) {
     case '≤': return { paths: [path(P('M', 0.5, 0.62), P('L', 0.1, 0.46), P('L', 0.5, 0.3)), path(P('M', 0.1, 0.12), P('L', 0.5, 0.12))] };
     case '≥': return { paths: [path(P('M', 0.1, 0.62), P('L', 0.5, 0.46), P('L', 0.1, 0.3)), path(P('M', 0.1, 0.12), P('L', 0.5, 0.12))] };
@@ -111,6 +117,40 @@ function geo(ch: string, x: number, s: number): Geo | undefined {
     case '′': return { paths: [path(P('M', 0.34, 0.74), P('L', 0.26, 0.5))] };
     case '√': return { paths: [path(P('M', 0.04, 0.36), P('L', 0.14, 0.4), P('L', 0.28, 0.02), P('L', 0.5, 0.74), P('L', 0.6, 0.74))] };
     case '∫': return { paths: [path(P('M', 0.14, -0.1), P('C', 0.2, -0.18, 0.3, -0.14, 0.32, 0.02), P('L', 0.36, 0.6), P('C', 0.38, 0.76, 0.46, 0.82, 0.52, 0.76))] };
+    // ---- the extended symbols (symbols.ts) ----
+    case '≡': return { paths: [0.5, 0.33, 0.16].map((v) => path(P('M', 0.08, v), P('L', 0.52, v))) };
+    case '∼': return { paths: [wave(0.36)] };
+    case '≅': return { paths: [wave(0.5), path(P('M', 0.08, 0.3), P('L', 0.52, 0.3)), path(P('M', 0.08, 0.14), P('L', 0.52, 0.14))] };
+    case '∝': return { paths: [path(P('M', 0.54, 0.46), P('C', 0.42, 0.46, 0.36, 0.3, 0.26, 0.22), P('C', 0.18, 0.16, 0.08, 0.16, 0.08, 0.3), P('C', 0.08, 0.44, 0.18, 0.44, 0.26, 0.38), P('C', 0.36, 0.3, 0.42, 0.14, 0.54, 0.14))] };
+    case '≪': return { paths: [path(P('M', 0.3, 0.56), P('L', 0.06, 0.36), P('L', 0.3, 0.16)), path(P('M', 0.54, 0.56), P('L', 0.3, 0.36), P('L', 0.54, 0.16))] };
+    case '≫': return { paths: [path(P('M', 0.06, 0.56), P('L', 0.3, 0.36), P('L', 0.06, 0.16)), path(P('M', 0.3, 0.56), P('L', 0.54, 0.36), P('L', 0.3, 0.16))] };
+    case '⊃': return { paths: [cshapeR] };
+    case '⊇': return { paths: [cshapeR, path(P('M', 0.1, 0.04), P('L', 0.5, 0.04))] };
+    case '⊄': return { paths: [cshape, slash] };
+    case '∋': return { paths: [cshapeR, path(P('M', 0.14, 0.38), P('L', 0.5, 0.38))] };
+    case '←': return { paths: [path(P('M', 0.56, 0.34), P('L', 0.04, 0.34)), path(P('M', 0.2, 0.5), P('L', 0.04, 0.34), P('L', 0.2, 0.18))] };
+    case '↔': return { paths: [path(P('M', 0.04, 0.34), P('L', 0.56, 0.34)), path(P('M', 0.2, 0.5), P('L', 0.04, 0.34), P('L', 0.2, 0.18)), path(P('M', 0.4, 0.5), P('L', 0.56, 0.34), P('L', 0.4, 0.18))] };
+    case '↦': return { paths: [path(P('M', 0.06, 0.5), P('L', 0.06, 0.18)), path(P('M', 0.06, 0.34), P('L', 0.56, 0.34)), path(P('M', 0.4, 0.5), P('L', 0.56, 0.34), P('L', 0.4, 0.18))] };
+    case '⇐': return { paths: [path(P('M', 0.1, 0.44), P('L', 0.56, 0.44)), path(P('M', 0.1, 0.24), P('L', 0.56, 0.24)), path(P('M', 0.22, 0.6), P('L', 0.04, 0.34), P('L', 0.22, 0.08))] };
+    case '⇔': return { paths: [path(P('M', 0.1, 0.44), P('L', 0.5, 0.44)), path(P('M', 0.1, 0.24), P('L', 0.5, 0.24)), path(P('M', 0.2, 0.6), P('L', 0.03, 0.34), P('L', 0.2, 0.08)), path(P('M', 0.4, 0.6), P('L', 0.57, 0.34), P('L', 0.4, 0.08))] };
+    case '∧': return { paths: [path(P('M', 0.08, 0.1), P('L', 0.3, 0.64), P('L', 0.52, 0.1))] };
+    case '∨': return { paths: [path(P('M', 0.08, 0.64), P('L', 0.3, 0.1), P('L', 0.52, 0.64))] };
+    case '¬': return { paths: [path(P('M', 0.08, 0.46), P('L', 0.5, 0.46), P('L', 0.5, 0.2))] };
+    case '⊕': return { paths: [ring(0.3, 0.34, 0.22), path(P('M', 0.3, 0.12), P('L', 0.3, 0.56)), path(P('M', 0.08, 0.34), P('L', 0.52, 0.34))] };
+    case '⊗': return { paths: [ring(0.3, 0.34, 0.22), path(P('M', 0.145, 0.185), P('L', 0.455, 0.495)), path(P('M', 0.145, 0.495), P('L', 0.455, 0.185))] };
+    case '∄': return { paths: [path(P('M', 0.1, 0.7), P('L', 0.5, 0.7), P('L', 0.5, 0.04), P('L', 0.1, 0.04)), path(P('M', 0.1, 0.37), P('L', 0.5, 0.37)), slash] };
+    case '∖': return { paths: [path(P('M', 0.1, 0.64), P('L', 0.5, 0.08))] };
+    case '⊤': return { paths: [path(P('M', 0.08, 0.66), P('L', 0.52, 0.66)), path(P('M', 0.3, 0.66), P('L', 0.3, 0.04))] };
+    case '⊥': return { paths: [path(P('M', 0.08, 0.04), P('L', 0.52, 0.04)), path(P('M', 0.3, 0.04), P('L', 0.3, 0.66))] };
+    case '⊢': return { paths: [path(P('M', 0.1, 0.66), P('L', 0.1, 0.04)), path(P('M', 0.1, 0.35), P('L', 0.5, 0.35))] };
+    case '∴': return { paths: [dot(0.3, 0.6), dot(0.12, 0.2), dot(0.48, 0.2)] };
+    case '∵': return { paths: [dot(0.12, 0.6), dot(0.48, 0.6), dot(0.3, 0.2)] };
+    case '⋯': return { paths: [dot(0.08, 0.3), dot(0.3, 0.3), dot(0.52, 0.3)] };
+    case '∘': return { paths: [ring(0.3, 0.42, 0.13)] };
+    case '∗': return { paths: [path(P('M', 0.3, 0.62), P('L', 0.3, 0.18)), path(P('M', 0.11, 0.51), P('L', 0.49, 0.29)), path(P('M', 0.11, 0.29), P('L', 0.49, 0.51))] };
+    case '∠': return { paths: [path(P('M', 0.5, 0.56), P('L', 0.08, 0.06), P('L', 0.54, 0.06))] };
+    case '∥': return { paths: [path(P('M', 0.22, 0.7), P('L', 0.22, -0.04)), path(P('M', 0.38, 0.7), P('L', 0.38, -0.04))] };
+    case 'ℕ': case 'ℤ': case 'ℚ': case 'ℝ': case 'ℂ': return { glyph: SYM_SETS.find((q) => q.ch === ch)!.base, dbl: 0.07, paths: [] };
     case '∑': case '∏': return undefined; // drawn as the Mono glyphs Σ and Π (see bigOperator)
     default: return undefined;
   }
@@ -128,7 +168,7 @@ function textBox(str: string, ctx: Ctx, size = ctx.size): Box {
     flush();
     const g = geo(ch, x, size);
     if (g) {
-      if (g.glyph) b.items.push({ k: 't', s: g.glyph, x, y: 0, z: size });
+      if (g.glyph) { b.items.push({ k: 't', s: g.glyph, x, y: 0, z: size }); if (g.dbl) b.items.push({ k: 't', s: g.glyph, x: x + g.dbl * size, y: 0, z: size }); }
       for (const d of g.paths) b.items.push({ k: 'p', d, w: (ch === '√' || ch === '∫' ? STEM_BOLD : STEM) * size });
     } else { ctx.miss.add(ch); b.items.push({ k: 'r', x: x + 0.06 * size, y: -CAP * size, w: (ADV - 0.12) * size, h: CAP * size, dashed: true }); }
   });
@@ -192,7 +232,7 @@ export function layoutRow(row: Row, ctx: Ctx, forcePh = true): Box {
     let pre = 0, post = 0;
     if (n.t === 'op' && n.v) {
       const unary = (n.v === '−' || n.v === '+' || n.v === '±') && (!prev || prev.t === 'op' && prev.v !== '!');
-      if (REL.has(n.v)) pre = post = 0.28 * s; else if (ARITH.has(n.v) && !unary && i < row.length - 1) pre = post = 0.2 * s; else if (n.v === ',' || n.v === ';') post = 0.18 * s;
+      if (REL.has(n.v) || SYM_REL.has(n.v)) pre = post = 0.28 * s; else if ((ARITH.has(n.v) || SYM_BIN.has(n.v)) && !unary && i < row.length - 1) pre = post = 0.2 * s; else if (n.v === ',' || n.v === ';') post = 0.18 * s;
     }
     if (n.t === 'fn') post = 0.06 * s;
     x += pre;

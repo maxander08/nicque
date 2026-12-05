@@ -1,6 +1,7 @@
 // NES conversions: plain text ⇄ NES, NES → calcexpr AST (the semantic layer every evaluator reads), LaTeX ⇄ NES, MathML, MathJSON.
 // Text is only ever an interchange format. None of these change how an expression is drawn (always the Mono glyphs, see typeset.ts).
 
+import { SET_TEX, SYM_CHARS, SYM_REL, SYM_BIN, SYM_TEX, SYM_TEX_BACK, SYM_SETS } from './symbols';
 import { CONSTS, N, V, F, bin, neg, derivative, type Ast } from '../core/calcexpr';
 import { CONST_NAMES, FUNCTION_LIST, GREEK_NAMES, GREEK_TO_NAME, cst, fn, frac, group, id, num, op, pow, root, slotsOf, sub, type Node, type Row, cases, matrix, big, lim, type BigKind } from './model';
 
@@ -201,13 +202,13 @@ function tokenizePlain(src: string): Tok[] {
     if (REL_PLAIN[two]) { out.push({ k: 'op', v: REL_PLAIN[two] }); i += 2; continue; }
     if (ch === '²' || ch === '³') { out.push({ k: 'op', v: '^' }, { k: 'num', v: ch === '²' ? '2' : '3' }); i++; continue; }
     if ('+-*/^%(),!=<>;:'.includes(ch)) { out.push({ k: 'op', v: ch }); i++; continue; }
-    if ('−×·÷≤≥≠≈±π√∞→⇒∈∉⊂⊆∪∩'.includes(ch)) { out.push({ k: 'op', v: ch === '√' ? 'sqrt' : ch }); i++; continue; }
+    if (('−×·÷≤≥≠≈±π√∞→⇒∈∉⊂⊆∪∩' + SYM_CHARS).includes(ch)) { out.push({ k: 'op', v: ch === '√' ? 'sqrt' : ch }); i++; continue; }
     throw new Error(`Unexpected character “${ch}”.`);
   }
   out.push({ k: 'end', v: '' });
   return out;
 }
-const REL_SET = new Set(['=', '≠', '<', '>', '≤', '≥', '≈', '→', '⇒', '∈', '∉', '⊂', '⊆', ':']);
+const REL_SET = new Set(['=', '≠', '<', '>', '≤', '≥', '≈', '→', '⇒', '∈', '∉', '⊂', '⊆', ':', ...SYM_REL, ...SYM_BIN]);
 
 /**
  * Reads typed text into a structured expression: a/b becomes a fraction, a^b a power, sqrt(x) a root, sin(x) a function, x_1 a subscript.
@@ -344,9 +345,9 @@ export function toLatex(row: Row): string {
   return row.map((n) => {
     switch (n.t) {
       case 'num': return n.v ?? '';
-      case 'id': { const g = GREEK_TO_NAME[n.v ?? '']; return g ? `\\${g}` : (n.v ?? '').length > 1 ? `\\mathrm{${n.v}}` : n.v ?? ''; }
+      case 'id': { if (SET_TEX[n.v ?? '']) return SET_TEX[n.v ?? '']; const g = GREEK_TO_NAME[n.v ?? '']; return g ? `\\${g}` : (n.v ?? '').length > 1 ? `\\mathrm{${n.v}}` : n.v ?? ''; }
       case 'const': return TEX_CONST[n.v ?? ''] ?? n.v ?? '';
-      case 'op': return TEX_OPS[n.v ?? ''] ?? n.v ?? '';
+      case 'op': return TEX_OPS[n.v ?? ''] ?? SYM_TEX[n.v ?? ''] ?? n.v ?? '';
       case 'fn': return (TEX_FN[n.v ?? ''] ?? `\\operatorname{${n.v}}`) + ' ';
       case 'frac': return `\\frac{${S(n.s?.n ?? [])}}{${S(n.s?.d ?? [])}}`;
       case 'pow': return `{${S(n.s?.b ?? [])}}^{${S(n.s?.e ?? [])}}`;
@@ -385,7 +386,7 @@ function texTokens(src: string): TT[] {
   }
   return out;
 }
-const TEX_OP_BACK: Record<string, string> = { times: '×', cdot: '·', div: '÷', leq: '≤', le: '≤', geq: '≥', ge: '≥', neq: '≠', ne: '≠', approx: '≈', pm: '±', to: '→', rightarrow: '→', Rightarrow: '⇒', in: '∈', notin: '∉', subset: '⊂', subseteq: '⊆', cup: '∪', cap: '∩' };
+const TEX_OP_BACK: Record<string, string> = { ...SYM_TEX_BACK, times: '×', cdot: '·', div: '÷', leq: '≤', le: '≤', geq: '≥', ge: '≥', neq: '≠', ne: '≠', approx: '≈', pm: '±', to: '→', rightarrow: '→', Rightarrow: '⇒', in: '∈', notin: '∉', subset: '⊂', subseteq: '⊆', cup: '∪', cap: '∩' };
 const TEX_FN_BACK: Record<string, string> = { arcsin: 'asin', arccos: 'acos', arctan: 'atan', sin: 'sin', cos: 'cos', tan: 'tan', sec: 'sec', csc: 'csc', cot: 'cot', sinh: 'sinh', cosh: 'cosh', tanh: 'tanh', ln: 'ln', log: 'log', exp: 'exp', min: 'min', max: 'max' };
 const TEX_BIG_BACK: Record<string, BigKind> = { sum: 'sum', prod: 'prod', int: 'int', iint: 'iint', iiint: 'iiint', oint: 'oint' };
 const TEX_CONST_BACK: Record<string, string> = { pi: 'π', tau: 'τ', varphi: 'φ', infty: '∞' };
@@ -477,6 +478,7 @@ export function fromLatex(src: string): { row: Row; warnings: string[] } {
       else if (GREEK_NAMES[c]) r.push(id(GREEK_NAMES[c]));
       else if (c === 'partial') r.push(id('∂'));
       else if (c === 'operatorname' || c === 'mathrm' || c === 'text' || c === 'mathbf') { const w = braced().map((x) => x.v).join(''); r.push(FUNCTION_LIST.includes(w) ? fn(w) : id(w)); }
+      else if (c === 'mathbb') { const w = braced().map((x) => x.v).join(''); const hit = SYM_SETS.find((q) => q.base === w); r.push(id(hit ? hit.ch : w)); }
       else if (c === 'cdots' || c === 'ldots') r.push(op('…'));
       else if (c === ',' || c === ';' || c === ' ' || c === '!' || c === 'quad' || c === 'qquad' || c === 'displaystyle' || c === 'limits') { /* spacing only */ }
       else if (c === '%') r.push(op('%'));

@@ -24,6 +24,7 @@ import { Cover, ThirdPartyFace, ThirdPartyPreview, videoTitle } from './ThirdPar
 import { PROVIDER_BY_TYPE, type MusicItem, type VideoItem } from '../core/thirdparty';
 import { EngineSteps, LinAlgSteps } from './EngineSteps';
 import { LaFace } from './LaFace';
+import { EngineButtons, EngineFace } from './EngineFace';
 import type { LaShow } from '../core/linalgshow';
 import { calcView, laCat, laItems, laShowFor, type CalcView } from '../core/modules/engines';
 import { baseDataObject } from '../core/nesobject';
@@ -397,23 +398,34 @@ function NodeViewImpl({ node, def, selected, conn, prefix, ro }: Props) {
       const showGraph = cv === 'all' || cv === 'graph', showText = cv !== 'graph', textOn = showText && Array.isArray(lines) && lines.length > 0;
       const nextView = CALC_VIEW_NEXT[cv];
       const viewTip = tr('View: {name}. Press to show {next}.', { name: tr(CALC_VIEW_NAME[cv]), next: tr(CALC_VIEW_NAME[nextView]) });
+      const cap = showGraph ? 4 : 5; // lines of text that fit beside a graph, or alone
+      const dim3 = params.dim === '3d';
       body = (
-        <div className={`meter-wrap calc-face view-${cv}${cv === 'all' ? ' with-expr' : ''}${showText && !showGraph ? ' only' : ''}`}>
-          {showGraph && <div className="calc-graph">{view.surf ? <Surface3D surf={view.surf} /> : view.plot ? <EquationPlot plot={view.plot} /> : <svg className="art meter" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><polyline points="0,30 18,25 36,13 50,9 64,13 82,25 100,30" fill="none" stroke="currentColor" strokeWidth="1.4" vectorEffect="non-scaling-stroke" strokeLinejoin="round" opacity=".45" /></svg>}</div>}
-          {showText && (
-            <div className="calc-expr" data-i18n-exempt="math">
+        <EngineFace
+          ctl={!ro}
+          className={`calc-face view-${cv}${cv === 'all' ? ' with-expr' : ''}${showText && !showGraph ? ' only' : ''}`}
+          graphClassName="calc-graph"
+          exprClassName="calc-expr"
+          graph={showGraph ? (view.surf ? <Surface3D surf={view.surf} /> : view.plot ? <EquationPlot plot={view.plot} /> : <svg className="art meter" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><polyline points="0,30 18,25 36,13 50,9 64,13 82,25 100,30" fill="none" stroke="currentColor" strokeWidth="1.4" vectorEffect="non-scaling-stroke" strokeLinejoin="round" opacity=".45" /></svg>) : undefined}
+          expr={showText ? (
+            <div className="eng-lines" data-i18n-exempt="math">
               {textOn
-                ? <>{(lines as Row[]).slice(0, showGraph ? 4 : 5).map((r, i) => <div className="calc-line" key={i}><NesView row={r} size={showGraph ? 12 : 13} /></div>)}
-                  {(lines as Row[]).length > (showGraph ? 4 : 5) && <div className="calc-more">+{(lines as Row[]).length - (showGraph ? 4 : 5)}</div>}</>
+                ? <>{(lines as Row[]).slice(0, cap).map((r, i) => <div className="calc-line" key={i}><NesView row={r} size={showGraph ? 12 : 13} /></div>)}
+                  {(lines as Row[]).length > cap && <div className="calc-more">+{(lines as Row[]).length - cap}</div>}</>
                 : <span className="calc-none" aria-hidden="true">—</span>}
             </div>
-          )}
+          ) : undefined}
+        >
           {!ro && <EngineSteps node={node} />}
-          {!ro && <button type="button" className="expand view" data-interactive aria-label={viewTip} title={viewTip} onClick={() => useStore.getState().setNodeParams(node.id, { view: nextView, showExpr: true }, 'view')}><Icon key={cv} name={CALC_VIEW_ICON[cv]} /></button>}
-          {!ro && <button type="button" className={`expand dim${params.dim === '3d' ? ' on' : ''}`} data-interactive aria-pressed={params.dim === '3d'} aria-label={params.dim === '3d' ? tr("Show the graph in 2D") : tr("Show the graph in 3D")} title={params.dim === '3d' ? tr("Show the graph in 2D") : tr("Show the graph in 3D")} onClick={() => useStore.getState().setNodeParams(node.id, { dim: params.dim === '3d' ? '2d' : '3d' }, 'dim')}><span className="dim-label" aria-hidden="true">{params.dim === '3d' ? '3D' : '2D'}</span></button>}
-          {!ro && <button className={`expand shape${sq ? ' on' : ''}`} data-interactive aria-pressed={sq} aria-label={sq ? tr("Return to the default shape") : tr("Make the module square")} title={sq ? tr("Return to the default shape") : tr("Make the module square")} onClick={() => useStore.getState().toggleSquare(node.id)}><Icon key={sq ? 'tall' : 'sq'} name={sq ? 'shapeTall' : 'shapeSquare'} /></button>}
-          {!ro && <button className="expand" data-interactive aria-label={tr("Open graph full size")} title={tr("Open graph full size")} onClick={() => useStore.getState().openDialog('meter', rid)}><Icon name="expand" /></button>}
-        </div>
+          {!ro && (
+            <EngineButtons items={[
+              { id: 'view', cls: 'view', label: viewTip, onClick: () => useStore.getState().setNodeParams(node.id, { view: nextView, showExpr: true }, 'view'), children: <Icon key={cv} name={CALC_VIEW_ICON[cv]} /> },
+              { id: 'dim', cls: 'dim', pressed: dim3, label: dim3 ? tr("Show the graph in 2D") : tr("Show the graph in 3D"), onClick: () => useStore.getState().setNodeParams(node.id, { dim: dim3 ? '2d' : '3d' }, 'dim'), children: <span className="dim-label" aria-hidden="true">{dim3 ? '3D' : '2D'}</span> },
+              { id: 'shape', cls: 'shape', pressed: sq, label: sq ? tr("Return to the default shape") : tr("Make the module square"), onClick: () => useStore.getState().toggleSquare(node.id), children: <Icon key={sq ? 'tall' : 'sq'} name={sq ? 'shapeTall' : 'shapeSquare'} /> },
+              { id: 'open', label: tr("Open graph full size"), onClick: () => useStore.getState().openDialog('meter', rid), children: <Icon name="expand" /> },
+            ]} />
+          )}
+        </EngineFace>
       );
       break;
     }
@@ -421,7 +433,7 @@ function NodeViewImpl({ node, def, selected, conn, prefix, ro }: Props) {
       // The operation with its matrices (or vectors) and its result at the centre of the face; the steppers keep the row below it.
       const items = laItems(params);
       const show = (view.show ?? laShowFor(params, items, undefined)) as LaShow;
-      body = <LaFace node={node} show={show} hasResult={!!view.main} vectors={view.vectors} dim={view.dim === '3d' ? '3d' : '2d'} cat={laCat(params)} ro={ro} width={size.w} height={size.h} steps={<LinAlgSteps node={node} />} onOpen={() => useStore.getState().openDialog('meter', rid)} />;
+      body = <LaFace node={node} show={show} hasResult={!!view.main} vectors={view.vectors} dim={view.dim === '3d' ? '3d' : '2d'} cat={laCat(params)} ro={ro} sq={sq} width={size.w} height={size.h} steps={<LinAlgSteps node={node} />} onOpen={() => useStore.getState().openDialog('meter', rid)} />;
       break;
     }
     case 'matrix': case 'vector': {
