@@ -9,16 +9,20 @@ import {
   LaError, QF, addM, applyRowOps, charpoly, colspace, detM, eigenQ, eliminate, exactOfRow, fRow, floatField, floatOfRow, gramSchmidt, identity, inverseM, lambdaEq, luM, matNode, mulM, mkQ, nullspace,
   pinvSolve, polyRow, qFromDecimal, qNum, qRow, qrM, qsub, rankOf, rowspace, scaleM, solveSystem, svdM, traceM, transpose, vecNode, type EigenPair, type Field, type Mx, type Q,
 } from './linearalgebra';
+import { isMatExtra, matExtra, type MatExtra } from './matops';
+import { runVec, type VecSpec } from './vecops';
 
 export type LaOp = 'add' | 'subtract' | 'multiply' | 'scalar' | 'transpose' | 'det' | 'inverse' | 'rank' | 'trace' | 'ref' | 'rref' | 'rowop' | 'solve' | 'nullspace' | 'colspace' | 'rowspace' | 'independence'
-  | 'eigen' | 'charpoly' | 'diagonalize' | 'lu' | 'qr' | 'svd' | 'leastsquares' | 'gramschmidt' | 'projection' | 'changebasis';
+  | 'eigen' | 'charpoly' | 'diagonalize' | 'lu' | 'qr' | 'svd' | 'leastsquares' | 'gramschmidt' | 'projection' | 'changebasis' | MatExtra;
 export const LA_OPS: [LaOp, string][] = [
   ['add', 'Add (A + B)'], ['subtract', 'Subtract (A − B)'], ['multiply', 'Multiply (A · B)'], ['scalar', 'Scalar multiple (s · A)'], ['transpose', 'Transpose'], ['det', 'Determinant'], ['inverse', 'Inverse'], ['rank', 'Rank'], ['trace', 'Trace'],
   ['ref', 'Row echelon form (REF)'], ['rref', 'Reduced row echelon form (RREF)'], ['rowop', 'Elementary row operations'], ['solve', 'Solve A x = b'], ['nullspace', 'Null space (kernel)'], ['colspace', 'Column space (image)'], ['rowspace', 'Row space'],
   ['independence', 'Linear independence, span, basis'], ['eigen', 'Eigenvalues and eigenvectors'], ['charpoly', 'Characteristic polynomial'], ['diagonalize', 'Diagonalization'], ['lu', 'LU decomposition'], ['qr', 'QR decomposition'],
   ['svd', 'Singular value decomposition'], ['leastsquares', 'Least squares'], ['gramschmidt', 'Gram–Schmidt orthogonalization'], ['projection', 'Orthogonal projection'], ['changebasis', 'Change of basis'],
+  ['power', 'Matrix power (Aⁿ)'], ['hadamard', 'Hadamard product (A ∘ B)'], ['kronecker', 'Kronecker product (A ⊗ B)'], ['minors', 'Matrix of minors'], ['cofactors', 'Matrix of cofactors'], ['adjugate', 'Adjugate (classical adjoint)'],
+  ['pinv', 'Pseudo-inverse (Moore–Penrose)'], ['mnorm', 'Matrix norms'], ['cond', 'Condition number'], ['properties', 'Matrix properties (symmetric, orthogonal …)'], ['cholesky', 'Cholesky decomposition'], ['definite', 'Definiteness'], ['cramer', 'Cramer’s rule'],
 ];
-const NEEDS_B: LaOp[] = ['add', 'subtract', 'multiply', 'solve', 'leastsquares', 'projection', 'changebasis'];
+export const NEEDS_B: LaOp[] = ['add', 'subtract', 'multiply', 'solve', 'leastsquares', 'projection', 'changebasis', 'hadamard', 'kronecker', 'cramer'];
 
 export interface Item { name: string; rows: number; cols: number; cells: Row[]; vec?: boolean }
 export const MAX_CELLS = 40000;
@@ -69,7 +73,13 @@ export function itemFromData(name: string, v: unknown): Item | null {
   return cells.every(Boolean) ? { name, rows: v.length, cols: c, cells: cells as Row[] } : null;
 }
 
-export interface LaSpec { op: LaOp; items: Item[]; a: string; b: string; scalar: string; rowops: string; exact: boolean }
+export interface LaSpec {
+  op: LaOp; items: Item[]; a: string; b: string; scalar: string; rowops: string; exact: boolean;
+  /** Matrix operations (the default) or vector operations. */
+  cat?: 'matrix' | 'vector';
+  /** The vector operation and everything it reads, when `cat` is 'vector'. */
+  vec?: VecSpec;
+}
 export interface LaLine { h?: string; k?: string; row?: Row; text?: string }
 export interface LaOut { error?: string; lines: LaLine[]; main?: Row; value: number | null; data: unknown; approx: boolean; short: string }
 
@@ -99,6 +109,10 @@ export function runLinAlg(spec: LaSpec): LaOut {
 }
 
 function run(spec: LaSpec): LaOut {
+  if (spec.cat === 'vector' && spec.vec) {
+    const r = runVec(spec.vec);
+    return { ...r, lines: r.lines.filter((l) => l.text !== ''), data: r.main ? numbersOf(r.main) : undefined };
+  }
   const find = (n: string) => spec.items.find((x) => x.name === n) ?? spec.items[0];
   if (!spec.items.length) throw new LaError('Add a matrix first.');
   const aItem = find(spec.a), bItem = NEEDS_B.includes(spec.op) ? find(spec.b) : undefined;
@@ -338,6 +352,10 @@ function body<T>(F: Field<T>, cell: RowOf<T>, A: Mx<T>, B: Mx<T> | undefined, A0
       lines.push({ k: 'Transition matrix to the standard basis', row: [M(A)] }); lines.push({ k: 'Transition matrix from the standard basis', row: [M(inverseM(F, A))] });
       if (B0!.rows === B0!.cols) lines.push({ k: `Matrix of the linear map ${B0!.name} in this basis (A⁻¹ ${B0!.name} A)`, row: [M(mulM(F, mulM(F, inverseM(F, A), Bm), A))] });
       out([M(coords)]); return '[x]_B';
+    }
+    default: {
+      if (!isMatExtra(spec.op)) throw new LaError('This operation is not available.');
+      return matExtra(spec.op, { F, cell, A, B, Af: A0.F, rows: A0.rows, cols: A0.cols, bRows: B0?.rows ?? 0, bCols: B0?.cols ?? 0, scalar: spec.scalar, lines, out });
     }
   }
 }

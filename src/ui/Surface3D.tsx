@@ -1,24 +1,29 @@
 // The 3D graph of the Calculus Engine: surfaces z = ƒ(x, y) on a grid, drawn as depth-sorted quads in an orthographic view.
 // It is plain SVG, so the labels use the NES Mono class (never a chart library's font), a switch back to 2D just unmounts it
 // (nothing is left running), and a gap in the data (a pole, a square root of a negative) stays a gap instead of being joined up.
-import { memo, useMemo, useState } from 'react';
+// The full-size view turns, pans and zooms (see useGraphGestures); the one on the module's face is a still picture.
+import { memo, useMemo, useRef, useState } from 'react';
 import type { SurfaceSet } from '../core/multivar';
 import { CURVE_COLORS } from './EquationPlot';
 import { fmtNum } from '../core/util';
 import { tr } from '../i18n';
 import { useStore } from '../state/store';
+import { GraphTools, clampZoom, svgPoint, useGraphGestures } from './useGraphGestures';
 import '../nes/nes.css';
 
 interface Quad { p: string; depth: number; color: string; t: number }
+export interface Cam { az: number; el: number; zoom: number; ox: number; oy: number }
+export const CAM0: Cam = { az: -0.62, el: 0.5, zoom: 1, ox: 0, oy: 0 };
+export const clampEl = (e: number) => Math.max(-1.5, Math.min(1.5, e));
 
-function project(surf: SurfaceSet, az: number, el: number, W: number, H: number, step: number) {
+function project(surf: SurfaceSet, cam: Cam, W: number, H: number, step: number) {
   const { xMin, xMax, yMin, yMax, zMin, zMax, nx, ny } = surf;
-  const ca = Math.cos(az), sa = Math.sin(az), ce = Math.cos(el), se = Math.sin(el);
-  const scale = Math.min(W, H) * 0.34;
+  const ca = Math.cos(cam.az), sa = Math.sin(cam.az), ce = Math.cos(cam.el), se = Math.sin(cam.el);
+  const scale = Math.min(W, H) * 0.34 * cam.zoom;
   const P = (x: number, y: number, z: number): [number, number, number] => {
     const u = ((x - xMin) / (xMax - xMin)) * 2 - 1, v = ((y - yMin) / (yMax - yMin)) * 2 - 1, w = (((z - zMin) / (zMax - zMin)) * 2 - 1) * 0.8;
     const x1 = u * ca - v * sa, y1 = u * sa + v * ca;
-    return [W / 2 + x1 * scale, H / 2 - (y1 * se + w * ce) * scale * 1.05 + scale * 0.05, y1 * ce - w * se];
+    return [W / 2 + cam.ox + x1 * scale, H / 2 + cam.oy - (y1 * se + w * ce) * scale * 1.05 + scale * 0.05, y1 * ce - w * se];
   };
   const quads: Quad[] = [];
   surf.surfaces.forEach((sf, si) => {
@@ -42,10 +47,11 @@ function project(surf: SurfaceSet, az: number, el: number, W: number, H: number,
 
 export const Surface3D = memo(function Surface3D({ surf, detail = false }: { surf: SurfaceSet; detail?: boolean }) {
   useStore((s) => s.settings.language); // the accessible graph title changes with the interface language
-  const [view, setView] = useState({ az: -0.62, el: 0.5 });
+  const [cam, setCam] = useState<Cam>(CAM0);
+  const svgRef = useRef<SVGSVGElement>(null);
   const W = detail ? 720 : 120, H = detail ? 440 : 88;
   const step = Math.max(1, Math.ceil(surf.nx / (detail ? 100 : 40)));
-  const { quads, P } = useMemo(() => project(surf, view.az, view.el, W, H, step), [surf, view, W, H, step]);
+  const { quads, P } = useMemo(() => project(surf, cam, W, H, step), [surf, cam, W, H, step]);
   const fs = detail ? 11 : 6;
   const axis = useMemo(() => {
     const o = P(surf.xMin, surf.yMin, surf.zMin);
@@ -56,29 +62,44 @@ export const Surface3D = memo(function Surface3D({ surf, detail = false }: { sur
     ];
     return { o, ends };
   }, [P, surf]);
-  const drag = (e: React.PointerEvent<SVGSVGElement>) => {
-    if (!detail) return;
-    const el = e.currentTarget; el.setPointerCapture(e.pointerId);
-    let lx = e.clientX, ly = e.clientY;
-    const move = (m: PointerEvent) => { setView((v) => ({ az: v.az + (m.clientX - lx) * 0.01, el: Math.max(-1.5, Math.min(1.5, v.el + (m.clientY - ly) * 0.01)) })); lx = m.clientX; ly = m.clientY; };
-    const up = () => { el.removeEventListener('pointermove', move); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up); };
-    el.addEventListener('pointermove', move); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
-  };
+  // The view in pixels of the screen: a drag of one pixel is 720 / width of the picture units, so the picture follows the pointer whatever size the window has.
+  const unit = () => { const r = svgRef.current?.getBoundingClientRect(); return r && r.width ? Math.max(W / r.width, H / r.height) : 1; };
+  const zoomBy = (f: number, cx?: number, cy?: number) => setCam((c) => {
+    const zoom = clampZoom(c.zoom * f);
+    if (cx === undefined || cy === undefined || !svgRef.current) return { ...c, zoom };
+    const p = svgPoint(svgRef.current, cx, cy), k = zoom / c.zoom; // keep the point under the pointer where it is
+    return { ...c, zoom, ox: p.x - (p.x - c.ox - W / 2) * k - W / 2, oy: p.y - (p.y - c.oy - H / 2) * k - H / 2 };
+  });
+  useGraphGestures(svgRef, {
+    rotate: (dx, dy) => setCam((c) => ({ ...c, az: c.az + dx * 0.01, el: clampEl(c.el + dy * 0.01) })),
+    pan: (dx, dy) => { const u = unit(); setCam((c) => ({ ...c, ox: c.ox + dx * u, oy: c.oy + dy * u })); },
+    zoom: zoomBy,
+    reset: () => setCam(CAM0),
+  }, detail);
   const title = surf.surfaces.map((s) => `z = ${s.expr}`).join(' ; ');
-  return (
-    <svg className="art eqplot surf3d nes-graph" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio={detail ? 'xMidYMid meet' : 'none'} role="img" aria-label={tr('3D graph of {title}', { title })}
-      tabIndex={detail ? 0 : undefined} data-interactive={detail ? '' : undefined} style={detail ? { touchAction: 'none', cursor: 'grab' } : undefined} onPointerDown={drag}
-      onKeyDown={detail ? (e) => { const d: Record<string, [number, number]> = { ArrowLeft: [-0.08, 0], ArrowRight: [0.08, 0], ArrowUp: [0, 0.08], ArrowDown: [0, -0.08] }; if (d[e.key]) { e.preventDefault(); setView((v) => ({ az: v.az + d[e.key][0], el: Math.max(-1.5, Math.min(1.5, v.el + d[e.key][1])) })); } } : undefined}>
+  const svg = (
+    <svg ref={svgRef} className={`art eqplot surf3d nes-graph${detail ? ' gv' : ''}`} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio={detail ? 'xMidYMid meet' : 'none'} role="img" aria-label={tr('3D graph of {title}', { title })}
+      tabIndex={detail ? 0 : undefined} data-interactive={detail ? '' : undefined}>
       <title>{title}</title>
-      {quads.map((q, i) => <polygon key={i} points={q.p} fill={q.color} fillOpacity={0.14 + 0.5 * q.t} stroke={q.color} strokeOpacity={0.55} strokeWidth={detail ? 0.6 : 0.35} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />)}
-      {axis.ends.map((e) => (
-        <g key={e.n}>
-          <line x1={axis.o[0]} y1={axis.o[1]} x2={e.a[0]} y2={e.a[1]} stroke="#8a8a8a" strokeOpacity={0.7} strokeWidth={1} vectorEffect="non-scaling-stroke" />
-          <text className="nes-t" x={e.a[0] + 3} y={e.a[1] - 2} fontSize={fs}>{e.n}</text>
-          {detail && <text className="nes-t" x={e.a[0] + 3} y={e.a[1] + fs} fontSize={fs - 1} fill="#8a8a8a">{fmtNum(e.hi, 2)}</text>}
-          {detail && <text className="nes-t" x={axis.o[0] + (e.a[0] < axis.o[0] ? -3 : 3)} y={axis.o[1] + fs + (e.n === 'z' ? 0 : 2)} fontSize={fs - 1} fill="#8a8a8a" textAnchor={e.a[0] < axis.o[0] ? 'end' : 'start'}>{e.n === 'z' ? '' : fmtNum(e.lo, 2)}</text>}
-        </g>
-      ))}
+      <defs><clipPath id={`s3clip-${detail ? 'd' : 'n'}`}><rect x="0" y="0" width={W} height={H} /></clipPath></defs>
+      <g clipPath={`url(#s3clip-${detail ? 'd' : 'n'})`}>
+        {quads.map((q, i) => <polygon key={i} points={q.p} fill={q.color} fillOpacity={0.14 + 0.5 * q.t} stroke={q.color} strokeOpacity={0.55} strokeWidth={detail ? 0.6 : 0.35} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />)}
+        {axis.ends.map((e) => (
+          <g key={e.n}>
+            <line x1={axis.o[0]} y1={axis.o[1]} x2={e.a[0]} y2={e.a[1]} stroke="#8a8a8a" strokeOpacity={0.7} strokeWidth={1} vectorEffect="non-scaling-stroke" />
+            <text className="nes-t" x={e.a[0] + 3} y={e.a[1] - 2} fontSize={fs}>{e.n}</text>
+            {detail && <text className="nes-t" x={e.a[0] + 3} y={e.a[1] + fs} fontSize={fs - 1} fill="#8a8a8a">{fmtNum(e.hi, 2)}</text>}
+            {detail && <text className="nes-t" x={axis.o[0] + (e.a[0] < axis.o[0] ? -3 : 3)} y={axis.o[1] + fs + (e.n === 'z' ? 0 : 2)} fontSize={fs - 1} fill="#8a8a8a" textAnchor={e.a[0] < axis.o[0] ? 'end' : 'start'}>{e.n === 'z' ? '' : fmtNum(e.lo, 2)}</text>}
+          </g>
+        ))}
+      </g>
     </svg>
+  );
+  if (!detail) return svg;
+  return (
+    <div className="gv-wrap">
+      {svg}
+      <GraphTools three onZoom={(f) => zoomBy(f)} onReset={() => setCam(CAM0)} />
+    </div>
   );
 });

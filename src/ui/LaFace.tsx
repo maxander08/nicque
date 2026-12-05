@@ -8,6 +8,7 @@ import type { LaShow } from '../core/linalgshow';
 import { VectorPlot, type PlotVector } from './VectorPlot';
 import { tr } from '../i18n';
 import { useStore } from '../state/store';
+import { Icon } from './icons';
 import type { NodeInst } from '../core/types';
 
 /** Type sizes tried, largest first. Below the last one the expression is shrunk in half-point steps (never past MIN_SIZE) before anything is clipped. */
@@ -54,13 +55,19 @@ export function LaLines({ show, avail, availH, sizes = SIZES, dim }: { show: LaS
   );
 }
 
-export function LaFace({ node, show, hasResult, vectors, dim, ro, width, height, steps }: {
-  node: NodeInst; show: LaShow; hasResult: boolean; vectors?: PlotVector[]; dim: '2d' | '3d'; ro: boolean; width: number; height?: number; steps: React.ReactNode;
+export function LaFace({ node, show, hasResult, vectors, dim, cat, ro, width, height, steps, onOpen }: {
+  node: NodeInst; show: LaShow; hasResult: boolean; vectors?: PlotVector[]; dim: '2d' | '3d'; cat: 'matrix' | 'vector'; ro: boolean; width: number; height?: number; steps: React.ReactNode; onOpen?: () => void;
 }) {
   const avail = width - 28;
   // The content region: the node less its header (32px), its bottom margin (12px), its border (2px), the row the steppers use (24px) and a little air under the header (4px).
   const availH = height === undefined ? undefined : Math.max(40, height - 74);
   const plot = !!vectors?.length;
+  const set = (patch: Record<string, unknown>, key: string) => useStore.getState().setNodeParams(node.id, patch, key);
+  // The buttons stack up the right-hand edge from the bottom, 21 px apart, exactly as on the Calculus Engine: full size, 2D/3D, operation type.
+  let slot = 0;
+  const at = () => ({ bottom: slot++ * 21 });
+  const catName = cat === 'vector' ? tr('Vector operations') : tr('Matrix operations'), catNext = cat === 'vector' ? tr('Matrix operations') : tr('Vector operations');
+  const catTip = tr('Operation type: {name}. Press for {next}.', { name: catName, next: catNext });
   return (
     <div className={`meter-wrap la-face${plot ? ' plot' : ''}`}>
       <div className="la-body">
@@ -68,11 +75,18 @@ export function LaFace({ node, show, hasResult, vectors, dim, ro, width, height,
         {plot ? <LaLines show={show} avail={avail} sizes={PLOT_SIZES} dim={!hasResult} /> : <LaLines show={show} avail={avail} availH={availH} dim={!hasResult} />}
       </div>
       {!ro && steps}
+      {!ro && plot && onOpen && <button type="button" className="expand" style={at()} data-interactive aria-label={tr('Open graph full size')} title={tr('Open graph full size')} onClick={onOpen}><Icon name="expand" /></button>}
       {!ro && plot && (
-        <button type="button" className={`expand dim la-dim${dim === '3d' ? ' on' : ''}`} data-interactive aria-pressed={dim === '3d'}
+        <button type="button" className={`expand dim la-dim${dim === '3d' ? ' on' : ''}`} style={at()} data-interactive aria-pressed={dim === '3d'}
           aria-label={dim === '3d' ? tr('Show the graph in 2D') : tr('Show the graph in 3D')} title={dim === '3d' ? tr('Show the graph in 2D') : tr('Show the graph in 3D')}
-          onClick={() => useStore.getState().setNodeParams(node.id, { dim: dim === '3d' ? '2d' : '3d' }, 'dim')}>
+          onClick={() => set({ dim: dim === '3d' ? '2d' : '3d' }, 'dim')}>
           <span className="dim-label" aria-hidden="true">{dim === '3d' ? '3D' : '2D'}</span>
+        </button>
+      )}
+      {!ro && (
+        <button type="button" className={`expand la-cat${cat === 'vector' ? ' on' : ''}`} style={at()} data-interactive aria-pressed={cat === 'vector'} aria-label={catTip} title={catTip}
+          onClick={() => set({ cat: cat === 'vector' ? 'matrix' : 'vector' }, 'cat')}>
+          <Icon key={cat} name={cat === 'vector' ? 'catVector' : 'catMatrix'} />
         </button>
       )}
     </div>

@@ -31,6 +31,14 @@ const P: Record<string, string> = {
   menu: 'M4 7h16M4 12h16M4 17h16',
   link: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3A4 4 0 0 0 11 18.7l1-1',
   power: 'M12 3v8M7 6.5a7 7 0 1 0 10 0',
+  // The View button of the Calculus Engine: everything, the graph, the expressions, the results.
+  viewAll: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
+  viewGraph: 'M4 4v16h16M7 16c2.5-8 5-9 7-4.5s3 2.5 4-4',
+  viewExpr: 'M5 7h7M5 12h14M5 17h10',
+  viewResult: 'M6 9h12M6 15h12',
+  // The operation type of the Linear Algebra Engine: matrix operations (brackets), vector operations (an arrow).
+  catMatrix: 'M8 4H5v16h3M16 4h3v16h-3M9.5 9.5h1M13.5 9.5h1M9.5 14.5h1M13.5 14.5h1',
+  catVector: 'M5 19L19 5M19 5h-7M19 5v7',
   // The shape a module will take when the button is pressed: the square shape, or the default long one.
   shapeSquare: 'M8 5h8a3 3 0 0 1 3 3v8a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3V8a3 3 0 0 1 3-3z',
   shapeTall: 'M9.5 4h5A2.5 2.5 0 0 1 17 6.5v11a2.5 2.5 0 0 1-2.5 2.5h-5A2.5 2.5 0 0 1 7 17.5v-11A2.5 2.5 0 0 1 9.5 4z',

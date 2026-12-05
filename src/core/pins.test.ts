@@ -26,7 +26,8 @@ describe('setting pins', () => {
       const d = getDef(m.type, undefined, defaultParams(m))!;
       for (const p of paramDefsOf(m, defaultParams(m))) {
         const pin = d.inputs.find((q) => q.id === `p:${p.key}`);
-        if (p.kind === 'action' || p.hidden || p.pin === false) { expect(pin, `${m.type}.${p.key}`).toBeUndefined(); continue; }
+        // a hidden setting has no pin, unless it is one whose pin is kept on purpose (the pin of each matrix or vector of the Linear Algebra Engine: its entries are edited in the inspector's own section)
+        if (p.kind === 'action' || (p.hidden && !p.compatibility) || p.pin === false) { expect(pin, `${m.type}.${p.key}`).toBeUndefined(); continue; }
         expect(pin, `${m.type}.${p.key}`).toBeDefined();
         // a time setting also takes text such as “2 h 40 min”
         expect(pin!.type).toBe(p.pinType ?? (p.kind === 'number' && p.time ? 'any' : kindType[p.kind]));

@@ -9,7 +9,7 @@ import { unitsTw } from '../../src/i18n/hans/units';
 
 const conv = OpenCC.Converter({ from: 'cn', to: 'twp' });
 // Applied to the converted text. OpenCC reads 质量 as “quality”; in this app it is the physical mass.
-const FIX: [RegExp, string][] = [[/品質/g, '質量'], [/互動/g, '互動'], [/程式碼/g, '程式碼'], [/資料庫/g, '資料庫'], [/（儒略年/g, '（儒略年']];
+const FIX: [RegExp, string][] = [[/品質/g, '質量'], [/運算型別/g, '運算類型'], [/互動/g, '互動'], [/程式碼/g, '程式碼'], [/資料庫/g, '資料庫'], [/（儒略年/g, '（儒略年']];
 // Place names that Taiwan writes differently from the mainland (OpenCC only converts the script, not the name).
 const PLACES: Record<string, string> = {
   '悉尼': '雪梨', '墨尔本': '墨爾本', '纽约': '紐約', '洛杉矶': '洛杉磯', '休斯敦': '休士頓', '旧金山': '舊金山', '华盛顿': '華盛頓', '芝加哥': '芝加哥',

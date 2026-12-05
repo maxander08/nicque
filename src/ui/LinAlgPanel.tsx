@@ -70,7 +70,8 @@ export function LinAlgResult({ node }: { node: NodeInst }) {
       {lines.map((l, i) => (
         <div key={i} className="la-line">
           {l.k && <span className="la-k">{tr(l.k)}</span>}
-          {l.row ? <div className="la-v"><NesView row={l.row} size={15} /></div> : l.text ? <p className="la-t">{tr(l.text)}</p> : null}
+          {l.row ? <div className="la-v"><NesView row={l.row} size={15} /></div> : null}
+          {l.text ? <p className="la-t">{tr(l.text)}</p> : null}
         </div>
       ))}
     </div>

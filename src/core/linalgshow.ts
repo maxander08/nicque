@@ -3,6 +3,7 @@
 import { fn, group, id, matrix, num, op, pow, sub, type Node, type Row } from '../nes/model';
 import { fromPlain } from '../nes/convert';
 import type { Item, LaOp } from './linalgop';
+import type { VecOpDef } from './vecops';
 
 export interface LaShow { lhs: Row; rhs: Row; /** false: the two are separate statements (A x = b, then x = …), never joined by “=” */ join: boolean }
 
@@ -47,6 +48,42 @@ export function laShow(opName: LaOp, a: Item, b: Item | undefined, scalar: strin
     case 'gramschmidt': lhs = call('GS', A); break;
     case 'projection': lhs = [sub([fn('proj')], [id(a.name)]), group([B])]; break;
     case 'changebasis': lhs = [sub([group([B], '[', ']')], [id(a.name)])]; break;
+    case 'power': lhs = [pow([A], s)]; break;
+    case 'hadamard': lhs = call('hadamard', A, B); break;
+    case 'kronecker': lhs = call('kron', A, B); break;
+    case 'minors': lhs = call('minors', A); break;
+    case 'cofactors': lhs = call('cof', A); break;
+    case 'adjugate': lhs = call('adj', A); break;
+    case 'pinv': lhs = [pow([A], [op('+')])]; break;
+    case 'mnorm': lhs = [group([A], '‖', '‖')]; break;
+    case 'cond': lhs = call('cond', A); break;
+    case 'properties': lhs = call('props', A); break;
+    case 'cholesky': lhs = call('chol', A); break;
+    case 'definite': lhs = call('def', A); break;
+    case 'cramer': return { lhs: call('cramer', A, B), rhs: [id('x'), op('='), ...rhs], join: false };
+    default: lhs = call(String(opName), A);
   }
   return { lhs, rhs, join: true };
 }
+
+/** The same for a vector operation: the operands the operation reads, written the way it is on paper. */
+export function vecShow(def: VecOpDef, items: { a?: Item; b?: Item; c?: Item; d?: Item; set: Item[] }, scalar: string, fun: string, main: Row | undefined): LaShow {
+  const rhs: Row = main && main.length ? main : [id('?')];
+  const call = (name: string, args: Node[]): Row => [fn(name), group(args.flatMap((n, i) => (i ? [op(','), n] : [n])))];
+  const node = (it: Item | undefined): Node => (it ? itemNode(it) : id('?'));
+  const A = node(items.a), B = node(items.b);
+  const s: Row = scalar.trim() ? fromPlain(scalar.trim().slice(0, 24)).row : [id('c')];
+  let lhs: Row;
+  if (def.form === 'infix') lhs = [A, op(def.sym), B];
+  else if (def.form === 'smul') lhs = [...s, op('·'), A];
+  else if (def.form === 'sdiv') lhs = [A, op('÷'), ...s];
+  else if (def.form === 'norm') lhs = [group([A], '‖', '‖')];
+  else if (def.form === 'unit') lhs = [A, op('÷'), group([A], '‖', '‖')];
+  else if (def.need === 'none') lhs = [fn(def.sym), group(fromPlain(fun.trim().slice(0, 32)).row)];
+  else {
+    const args = def.need === 'set' ? items.set.map(itemNode) : def.need === 'setT' ? [A, ...items.set.map(itemNode)] : [A, B, node(items.c), node(items.d)].slice(0, def.need === 'a' ? 1 : def.need === 'ab' ? 2 : def.need === 'abc' || def.need === 'abM' ? 3 : 4);
+    lhs = call(def.sym, args);
+  }
+  return { lhs, rhs, join: true };
+}
+

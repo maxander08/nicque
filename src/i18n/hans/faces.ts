@@ -30,6 +30,9 @@ const words: Record<string, string> = {
   'face:indep': '线性无关', 'face:dep': '线性相关', 'face:charp': '特征多项式', 'face:eig': '特征值', 'face:diag': '对角化',
   'face:lu': '三角分解', 'face:qr': '正交三角分解', 'face:svd': '奇异值分解', 'face:lsq': '最小二乘', 'face:gs': '正交化', 'face:proj': '投影',
   'face:none': '无解', 'face:inf': '无穷多解',
+  'face:minors': '余子式', 'face:cof': '代数余子式', 'face:adj': '伴随', 'face:pinv': '伪逆', 'face:norm': '范数',
+  'face:cond': '条件数', 'face:props': '矩阵性质', 'face:def': '正定性', 'face:chol': '乔列斯基',
+  'face:cramer': '克拉默', 'face:defective': '亏损',
 };
 
 const text: Record<string, string> = {

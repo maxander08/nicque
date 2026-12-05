@@ -1026,6 +1026,7 @@ GUIDE['engine-calculus'] = {
     pn: 'How many parameters there are. The p buttons on the module change it too.',
     f1: 'Any expression in x. Each pin takes one equation, so add more pins for more equations.',
     show: 'Use Result only when you want a Meter to draw just the result.',
+    view: 'Press the view button on the module (above the 2D/3D button) to step through everything, the graph alone, the expressions alone and the results alone. The outputs never change.',
   },
   options: {
     mode: {

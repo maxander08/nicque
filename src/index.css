@@ -290,7 +290,22 @@ fieldset.driven { margin: 0; padding: 0; border: 0; min-width: 0; opacity: 0.5; 
 .expand.dim { bottom: 42px; }
 .expand.dim .dim-label { font-size: 9px; font-weight: 700; line-height: 1; letter-spacing: 0; }
 .expand.dim.on { background: #262626; border-color: #ffffffaa; }
+/* The view button of the Calculus Engine sits right above the 2D/3D button: same size, same 3 px gap (21 px pitch). */
+.expand.view { bottom: 63px; }
+.expand.la-cat.on { background: #262626; border-color: #ffffffaa; }
 @media (hover: none) { .expand { opacity: 1; pointer-events: auto; } }
+/* A finger needs more than 24 × 18 px: the touch area of every module button reaches past its outline (the outline itself does not change). */
+@media (pointer: coarse) { .expand::after { content: ''; position: absolute; inset: -5px -3px; } }
+/* The full-size 2D and 3D graphs: dragged, panned, zoomed (useGraphGestures). The picture takes every gesture; the page never scrolls or zooms under it. */
+.gv-wrap { position: relative; width: 100%; display: grid; place-items: center; }
+.gv-wrap > svg, .gv-wrap > .gv-plot { width: 100%; }
+.gv { touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; outline: none; }
+.gv.grabbing { cursor: grabbing; }
+.gv:focus-visible { outline: 2px solid var(--k-accent, #ff5a1f); outline-offset: 2px; border-radius: 6px; }
+.gv-tools { position: absolute; right: 6px; bottom: 6px; display: flex; align-items: center; gap: 4px; max-width: calc(100% - 12px); flex-wrap: wrap; justify-content: flex-end; }
+.gv-tools .icon-btn { background: #000d; border: 1px solid #ffffff44; border-radius: 9px; }
+.gv-hint { flex: 1 1 100%; text-align: right; font-size: 10.5px; line-height: 1.3; color: #ffffff80; pointer-events: none; }
+@media (max-width: 640px) { .gv-tools .icon-btn { width: 40px; height: 40px; } .gv-hint { display: none; } .graph-full { padding: 6px; min-height: 200px; } }
 .imgcv { width: 100%; height: 100%; object-fit: contain; border-radius: 6px; display: block; }
 .empty { width: 100%; height: 100%; }
 .meter-wrap { position: relative; width: 100%; height: 100%; } .meter-wrap .art { height: 100%; }

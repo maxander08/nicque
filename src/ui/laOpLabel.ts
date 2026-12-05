@@ -4,6 +4,7 @@ import { fromPlain } from '../nes/convert';
 import { fn, group, id, num, op, pow, sub, type Row } from '../nes/model';
 import { laItems, laOp } from '../core/modules/engines';
 import type { Params } from '../core/types';
+import { vecOpDef } from '../core/vecops';
 
 const call = (name: string, ...args: string[]): Row => {
   const inner: Row = [];
@@ -12,6 +13,7 @@ const call = (name: string, ...args: string[]): Row => {
 };
 
 export function laOpRow(p: Params): Row {
+  if (p.cat === 'vector') { const d = vecOpDef(p.vop); return call(d.sym, ...(laItems(p).filter((i) => i.vec).slice(0, 2).map((i) => i.name))); }
   const items = laItems(p), names = items.map((i) => i.name);
   const pick = (v: unknown, d: string) => (typeof v === 'string' && names.includes(v) ? v : d);
   const a = pick(p.a, names[0]), b = pick(p.b, names[1] ?? names[0]);
@@ -45,5 +47,18 @@ export function laOpRow(p: Params): Row {
     case 'gramschmidt': return call('GS', a);
     case 'projection': return [sub([fn('proj')], [A]), group([B])];
     case 'changebasis': return [sub([group([B], '[', ']')], [A])];
+    case 'power': return [pow([A], scalar)];
+    case 'hadamard': return call('hadamard', a, b);
+    case 'kronecker': return call('kron', a, b);
+    case 'minors': return call('minors', a);
+    case 'cofactors': return call('cof', a);
+    case 'adjugate': return call('adj', a);
+    case 'pinv': return [pow([A], [op('+')])];
+    case 'mnorm': return [group([A], '‖', '‖')];
+    case 'cond': return call('cond', a);
+    case 'properties': return call('props', a);
+    case 'cholesky': return call('chol', a);
+    case 'definite': return call('def', a);
+    case 'cramer': return call('cramer', a, b);
   }
 }

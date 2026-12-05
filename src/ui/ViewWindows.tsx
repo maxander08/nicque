@@ -8,8 +8,10 @@ import { fmtNum, isImage, unitFraction } from '../core/util';
 import { engine, useNodeVer } from '../runtime/session';
 import { useStore } from '../state/store';
 import { getLang, tr } from '../i18n';
-import { CURVE_COLORS, EquationPlot } from './EquationPlot';
+import { CURVE_COLORS } from './EquationPlot';
 import { Surface3D } from './Surface3D';
+import { PlotView } from './PlotView';
+import { VectorLegend, VectorPlot, type PlotVector } from './VectorPlot';
 import { NesView } from '../nes/NesUI';
 import { fromPlain } from '../nes/convert';
 import type { SurfaceSet } from '../core/multivar';
@@ -103,6 +105,7 @@ export function MeterWindow({ onClose }: { onClose: () => void }) {
   const { view, params, running } = useNode();
   const plot = view.plot as Plot | undefined;
   const surf = view.surf as SurfaceSet | undefined;
+  const vectors = view.vectors as PlotVector[] | undefined;
   const hist = view.hist as number[] | undefined;
   const series = view.series as FileSeries | undefined;
   const stats = useMemo(() => (hist && hist.length ? { last: hist[hist.length - 1], min: Math.min(...hist), max: Math.max(...hist), n: hist.length } : null), [hist]);
@@ -110,19 +113,21 @@ export function MeterWindow({ onClose }: { onClose: () => void }) {
     <FullWindow title={tr('Graph')} label={tr('Meter, full size')} onClose={onClose}>
       <div className="pw-col">
         <div className="graph-full" aria-live="polite" style={{ flex: '1 1 auto', minHeight: 0 }}>
-          {surf ? <Surface3D surf={surf} detail />
-            : plot ? <EquationPlot plot={plot} detail />
+          {vectors?.length ? <VectorPlot vectors={vectors} dim={view.dim === '3d' ? '3d' : '2d'} detail />
+            : surf ? <Surface3D surf={surf} detail />
+            : plot ? <PlotView plot={plot} />
             : series ? <SeriesPlot series={series} detail />
             : stats ? <History hist={hist!} auto={params.auto !== false} />
             : <p className="muted">{running ? tr('Nothing has arrived at this Meter yet.') : tr('Press Run to see what this Meter receives.')}</p>}
         </div>
-        {surf && (
+        {vectors?.length ? <VectorLegend vectors={vectors} /> : null}
+        {surf && !vectors?.length && (
           <ul className="graph-legend">
             {surf.surfaces.map((sf, i) => <li key={i}><i style={{ background: CURVE_COLORS[i % CURVE_COLORS.length] }} /><NesView row={fromPlain(`z = ${sf.expr}`).row} size={13} /></li>)}
-            <li className="muted">{tr('Drag, or use the arrow keys, to turn the surface.')}</li>
+            <li className="muted">{tr('Drag, or use the arrow keys, to turn the surface; scroll or pinch to zoom.')}</li>
           </ul>
         )}
-        {plot && !surf && (
+        {plot && !surf && !vectors?.length && (
           <ul className="graph-legend">
             {plot.curves.map((c, i) => <li key={i}><i style={{ background: CURVE_COLORS[i % CURVE_COLORS.length] }} /><NesView row={fromPlain(c.expr).row} size={13} /></li>)}
             <li className="muted">x ∈ [{fmtNum(plot.xMin)}, {fmtNum(plot.xMax)}] · y ∈ [{fmtNum(plot.yMin, 3)}, {fmtNum(plot.yMax, 3)}]{plot.usesT ? ` · t = ${fmtNum(plot.t, 2)} s` : ''}</li>
@@ -133,7 +138,7 @@ export function MeterWindow({ onClose }: { onClose: () => void }) {
             {seriesFacts(series, String(view.fileName ?? '')).map(([k, v]) => <li key={k}>{k} <code>{v}</code></li>)}
           </ul>
         )}
-        {stats && !plot && !series && (
+        {stats && !plot && !series && !vectors?.length && (
           <ul className="graph-legend">
             <li>{tr('Latest')} <code>{String(view.lastText ?? fmtNum(stats.last, 6))}</code></li>
             <li>{tr('Lowest')} <code>{fmtNum(stats.min, 6)}</code></li>

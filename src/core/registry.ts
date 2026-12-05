@@ -121,7 +121,8 @@ const settingCache = new WeakMap<ModuleDef, Map<string, ModuleDef>>();
 function withSettingPins(def: ModuleDef, params: ParamDef[]): ModuleDef {
   // Modules whose choices depend on other settings (the Actors) list the choices in the key, so each variant keeps its own pin hints.
   // A setting that is hidden has no pin, so the same list with other settings hidden is another variant (the Color module's models).
-  const sig = params.map((p) => (def.dynamicParams && p.kind === 'select' ? `${p.key}:${p.options.map((o) => o.value).join(',')}` : p.hidden ? `${p.key}!${p.compatibility ? 'pin' : ''}` : p.key)).join('|');
+  // A setting pin whose name follows the module's contents (the pin of a matrix or vector of the Linear Algebra Engine) is another variant when it is renamed.
+  const sig = params.map((p) => (def.dynamicParams && p.kind === 'select' ? `${p.key}:${p.options.map((o) => o.value).join(',')}` : p.hidden ? `${p.key}!${p.compatibility ? `pin${def.dynamicParams && p.kind === 'text' ? p.label : ''}` : ''}` : p.key)).join('|');
   let m = settingCache.get(def);
   if (!m) settingCache.set(def, (m = new Map()));
   let d = m.get(sig);
