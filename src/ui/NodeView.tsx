@@ -25,6 +25,7 @@ import { PROVIDER_BY_TYPE, type MusicItem, type VideoItem } from '../core/thirdp
 import { EngineSteps, LinAlgSteps } from './EngineSteps';
 import { LaFace } from './LaFace';
 import { EngineButtons, EngineFace } from './EngineFace';
+import { EngineLines, engineExprBox } from './EngineMath';
 import type { LaShow } from '../core/linalgshow';
 import { calcView, laCat, laItems, laShowFor, type CalcView } from '../core/modules/engines';
 import { baseDataObject } from '../core/nesobject';
@@ -400,6 +401,7 @@ function NodeViewImpl({ node, def, selected, conn, prefix, ro }: Props) {
       const viewTip = tr('View: {name}. Press to show {next}.', { name: tr(CALC_VIEW_NAME[cv]), next: tr(CALC_VIEW_NAME[nextView]) });
       const cap = showGraph ? 4 : 5; // lines of text that fit beside a graph, or alone
       const dim3 = params.dim === '3d';
+      const exprBox = engineExprBox(size.w, size.h, { ro, graph: showGraph });
       body = (
         <EngineFace
           ctl={!ro}
@@ -410,8 +412,7 @@ function NodeViewImpl({ node, def, selected, conn, prefix, ro }: Props) {
           expr={showText ? (
             <div className="eng-lines" data-i18n-exempt="math">
               {textOn
-                ? <>{(lines as Row[]).slice(0, cap).map((r, i) => <div className="calc-line" key={i}><NesView row={r} size={showGraph ? 12 : 13} /></div>)}
-                  {(lines as Row[]).length > cap && <div className="calc-more">+{(lines as Row[]).length - cap}</div>}</>
+                ? <EngineLines rows={lines as Row[]} cap={cap} availW={exprBox.availW} availH={exprBox.availH} />
                 : <span className="calc-none" aria-hidden="true">—</span>}
             </div>
           ) : undefined}

@@ -11,15 +11,14 @@ import { tr } from '../i18n';
 import { useStore } from '../state/store';
 import { Icon } from './icons';
 import { EngineButtons, EngineFace } from './EngineFace';
+import { ENGINE_EQ_SIZES, ENGINE_LINES_MIN, engineExprBox, engineLadder } from './EngineMath';
 import type { NodeInst } from '../core/types';
 
-/** Type sizes tried, largest first. Below the last one the expression is shrunk in half-point steps (never past MIN_SIZE) before anything is clipped. */
-const SIZES = [15, 14, 13, 12, 11, 10];
-/** On the roomy Engine face (the shared 264 px wide size) the expression may start larger, so it fills the pane instead of floating in it. */
-const ROOMY_SIZES = [20, 18, 16, ...SIZES];
-const MIN_SIZE = 6;
+/** Type sizes tried, largest first: the ladder both Engines share (EngineMath.ts). Below its last rung the expression is shrunk in half-point
+ *  steps (never past ENGINE_EQ_MIN) before anything is clipped. */
+const SIZES = ENGINE_EQ_SIZES;
 /** The smallest size at which the whole equation is still preferred on one line over a larger, stacked one. */
-const INLINE_MIN = 12;
+const INLINE_MIN = ENGINE_LINES_MIN;
 /** While there is no result yet, the layout leaves room for a short one (like “= −56”), so the unresolved and resolved faces share a composition. */
 const RESERVE: Row = [op('='), id('?'), id('?'), id('?')];
 
@@ -41,8 +40,7 @@ export function LaLines({ show, avail, availH, sizes = SIZES, dim }: { show: LaS
     const oneLine = (m: ReturnType<typeof at>) => show.join && m.wa + m.wbFit - m.pad <= avail && tall(Math.max(m.ha, m.hb));
     const stacked = (m: ReturnType<typeof at>) => Math.max(m.wa, m.wb) <= avail && tall(m.ha + m.gap + m.hb);
     // with a height to respect, keep shrinking past the ladder in half-point steps; without one (the vector plot above) the ladder is all there is
-    const last = sizes[sizes.length - 1];
-    const ladder = availH === undefined ? sizes : [...sizes, ...Array.from({ length: Math.max(0, Math.floor((last - MIN_SIZE) * 2)) }, (_, k) => last - 0.5 * (k + 1))];
+    const ladder = availH === undefined ? sizes : engineLadder(sizes);
     for (const s of ladder) if (s >= (availH === undefined ? 0 : INLINE_MIN)) { const m = at(s); if (oneLine(m)) return { inline: true, m, rhs }; }
     for (const s of ladder) { const m = at(s); if (oneLine(m)) return { inline: true, m, rhs }; if (stacked(m)) return { inline: false, m, rhs }; }
     return { inline: false, m: at(ladder[ladder.length - 1]), rhs };
@@ -58,18 +56,12 @@ export function LaLines({ show, avail, availH, sizes = SIZES, dim }: { show: LaS
   );
 }
 
-/** Face geometry shared with the Calculus Engine (see “Engine faces” in nes.css): the node's chrome around the content region, the stepper row
- *  and the right-hand gutter that keeps the expressions clear of the button column, the gaps around the divider, and the graph's share. */
-const CHROME_W = 27, GUTTER = 28, CHROME_H = 47, CTL_ROW = 24, GAP = 8, RULE = 1, GRAPH_SHARE = 0.52, AIR = 4;
-
 export function LaFace({ node, show, hasResult, vectors, dim, cat, ro, width, height, steps, onOpen, sq }: {
   node: NodeInst; show: LaShow; hasResult: boolean; vectors?: PlotVector[]; dim: '2d' | '3d'; cat: 'matrix' | 'vector'; ro: boolean; width: number; height?: number; steps: React.ReactNode; onOpen?: () => void; sq?: boolean;
 }) {
   const plot = !!vectors?.length;
-  const avail = width - CHROME_W - GUTTER;
-  // The room the expression has: the content region less the stepper row, and, under a graph, the graph's share and the divider's gaps.
-  const free = height === undefined ? undefined : height - CHROME_H - (ro ? 0 : CTL_ROW);
-  const availH = free === undefined ? undefined : Math.max(40, plot ? free - Math.round(free * GRAPH_SHARE) - 2 * GAP - RULE : free - AIR);
+  // The room the expression has: the same sums as the Calculus Engine's (EngineMath.ts), so an equation is fitted to the same pane on both.
+  const { availW: avail, availH } = engineExprBox(width, height, { ro, graph: plot });
   const set = (patch: Record<string, unknown>, key: string) => useStore.getState().setNodeParams(node.id, patch, key);
   const catName = cat === 'vector' ? tr('Vector operations') : tr('Matrix operations'), catNext = cat === 'vector' ? tr('Matrix operations') : tr('Vector operations');
   const catTip = tr('Operation type: {name}. Press for {next}.', { name: catName, next: catNext });
@@ -81,7 +73,7 @@ export function LaFace({ node, show, hasResult, vectors, dim, cat, ro, width, he
       exprClassName="la-body"
       graphClassName="la-graph"
       graph={plot ? <VectorPlot vectors={vectors!} dim={dim} /> : undefined}
-      expr={<LaLines show={show} avail={avail} availH={availH} sizes={availH === undefined || availH >= 110 ? ROOMY_SIZES : SIZES} dim={!hasResult} />}
+      expr={<LaLines show={show} avail={avail} availH={availH} dim={!hasResult} />}
     >
       {!ro && steps}
       {!ro && (

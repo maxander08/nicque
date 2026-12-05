@@ -12,6 +12,7 @@ import { toPlain } from '../nes/convert';
 import { id, num, op } from '../nes/model';
 import { withNewItem, lastOfKind } from './laItems';
 import { LaLines } from './LaFace';
+import { ENGINE_EQ_SIZES } from './EngineMath';
 import { laOpRow } from './laOpLabel';
 import { NodeView } from './NodeView';
 
@@ -61,7 +62,10 @@ describe('Linear Algebra Engine node controls', () => {
     try {
       await render(45, 60);
       expect(host.querySelector('.la-eq')?.classList.contains('inline')).toBe(false);
-      expect((host.querySelector('.la-eq') as HTMLElement).style.gap).toBe('8px');
+      // stacked at the largest rung of the shared Engine ladder that fits; the gap is half that size
+      const stackedSize = Number(host.querySelector('.la-eq svg.nes text')?.getAttribute('font-size'));
+      expect(ENGINE_EQ_SIZES).toContain(stackedSize);
+      expect((host.querySelector('.la-eq') as HTMLElement).style.gap).toBe(`${Math.round(stackedSize * 0.5)}px`);
 
       await render(100, 60);
       expect(host.querySelector('.la-eq')?.classList.contains('inline')).toBe(true);
