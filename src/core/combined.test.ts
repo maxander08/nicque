@@ -119,10 +119,16 @@ describe('combined units: conversion', () => {
     expect(convert('0.0000025 s', 's', { tn: 1, tpre1: 'auto' }).text).toBe('2.5μs');
   });
 
-  it('reports units that measure different things, naming both', () => {
+  it('detects what a quantity is when the To unit measures something else, and converts it into SI', () => {
     const e = run([['c', 'constant', { kind: 'text', value: '5 kg' }], ['u', 'actor-unitconv', { group: 'combined' }]], [['c', 'out', 'u', 'in']]);
+    expect(e.nodes.get('u')!.status.level).not.toBe('error');
+    expect(e.nodes.get('u')!.outputs.unit?.v).toBe('kg');
+    expect(e.nodes.get('u')!.outputs.quantity?.v).toBe('5kg');
+  });
+  it('still reports units that measure different things when both are set by hand', () => {
+    const p = { group: 'combined', fn: 1, tn: 1, ...termSettings('f', terms('kg')), ...termSettings('t', terms('m')) };
+    const e = run([['u', 'actor-unitconv', p]], []);
     expect(e.nodes.get('u')!.status.message ?? '').toContain('kg');
-    expect(e.nodes.get('u')!.status.message ?? '').toContain('m/s');
   });
 
   it('keeps the temperature scales exact on their own, and as differences inside a combination', () => {

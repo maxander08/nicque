@@ -39,6 +39,8 @@ export interface Doc { nes: typeof NES_VERSION; row: Row }
 export const num = (v: string): Node => ({ t: 'num', v });
 export const id = (v: string): Node => ({ t: 'id', v });
 export const cst = (v: string): Node => ({ t: 'const', v });
+/** A unit symbol (m, kg, min, °C …): a class of its own next to numbers, variables and constants. It is never a variable: it names what an amount is measured in. */
+export const unit = (v: string): Node => ({ t: 'unit', v });
 export const op = (v: string): Node => ({ t: 'op', v });
 export const fn = (v: string): Node => ({ t: 'fn', v });
 export const group = (x: Row, o = '(', c = ')'): Node => ({ t: 'group', a: { o, c }, s: { x } });
@@ -68,7 +70,7 @@ export function cases(n: number): Node {
 export interface Construct {
   id: string;
   /** Semantic category, for the keyboard and the documentation. */
-  category: 'atom' | 'algebra' | 'function' | 'calculus' | 'linear' | 'logic' | 'other';
+  category: 'atom' | 'unit' | 'algebra' | 'function' | 'calculus' | 'linear' | 'logic' | 'other';
   /** Slots in cursor order. */
   slots(n: Node): string[];
   /** Which slot is above/below which (arrow keys). Undefined = no vertical neighbour. */
@@ -97,6 +99,7 @@ const BASE: Construct[] = [
   { id: 'num', category: 'atom', slots: fixed(), describe: (n) => `number ${n.v}`, support: ALL },
   { id: 'id', category: 'atom', slots: fixed(), describe: (n) => `variable ${n.v}`, support: ALL },
   { id: 'const', category: 'atom', slots: fixed(), describe: (n) => `constant ${n.v}`, support: ALL },
+  { id: 'unit', category: 'unit', slots: fixed(), describe: (n) => `unit ${n.v}`, support: { render: true, symbolic: false, numeric: false, graph: false } },
   { id: 'op', category: 'atom', slots: fixed(), describe: (n) => `operator ${n.v}`, support: ALL },
   { id: 'fn', category: 'function', slots: fixed(), describe: (n) => `function ${n.v}`, support: ALL },
   { id: 'frac', category: 'algebra', slots: fixed('n', 'd'), vertical: vert('n', 'd'), required: ['n', 'd'], describe: () => 'fraction', support: ALL },
@@ -112,6 +115,26 @@ const BASE: Construct[] = [
   { id: 'cases', category: 'logic', slots: grid, describe: () => 'piecewise definition', support: RENDER_ONLY },
 ];
 BASE.forEach(registerConstruct);
+
+/** True for a unit symbol, or a power of one (m²). Rows saved before units were a class of their own marked them with the attribute `u`. */
+export const isUnitNode = (n: Node | undefined): boolean => !!n && (n.t === 'unit' || !!n.a?.u);
+
+/** Rows saved before units were a class of their own wrote a unit as a styled identifier (`id` with the attribute `u`): read them as units. */
+export function migrateUnits(row: Row): Row {
+  let hits = 0;
+  const fix = (r: Row): Row => r.map((n) => {
+    let m = n;
+    if (n.t === 'id' && n.a?.u) { hits++; m = { t: 'unit', v: n.v }; }
+    if (m.s) {
+      const s: Record<string, Row> = {};
+      for (const k of Object.keys(m.s)) s[k] = fix(m.s[k]);
+      m = { ...m, s };
+    }
+    return m;
+  });
+  const next = fix(row);
+  return hits ? next : row;
+}
 
 /** Slots of a node in cursor order. Unknown constructs expose whatever slots they carry, so they stay editable and survive a round trip. */
 export function slotsOf(n: Node): string[] {

@@ -99,7 +99,7 @@ describe('Equation node and NES objects', () => {
 describe('Quantities as NES', () => {
   it('sets an amount and its units as mathematics, with real powers', () => {
     const row = quantityRow('1m¹⁵/s');
-    expect(row.map((n) => n.t)).toEqual(['num', 'op', 'pow', 'op', 'id']); // the amount and its unit are written apart (1 m¹⁵/s)
+    expect(row.map((n) => n.t)).toEqual(['num', 'op', 'pow', 'op', 'unit']); // the amount and its unit are written apart (1 m¹⁵/s)
     expect(toPlain(row)).toBe('1 m^15/s');
     expect(toPlain(quantityRow('9.8m/s²'))).toBe('9.8 m/s^2');
     expect(toPlain(quantityRow('5kN·m'))).toBe('5 kN*m');

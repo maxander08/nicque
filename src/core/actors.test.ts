@@ -212,12 +212,33 @@ describe('Unit Converter', () => {
     expect(e.out('u', 'quantity')).toBe('4.5359237kg');
   });
 
-  it('refuses a unit of another kind, naming both kinds', () => {
+  it('detects the kind and the unit of the Quantity it receives, whatever kind it is set to', () => {
     const { e } = conv({ group: 'length', from: 'm', to: 'ft' }, [['c', 'constant', { kind: 'text', value: '5kg' }]], [['c', 'out', 'u', 'in']]);
     e.runFor(100);
-    const st = e.nodes.get('u')!.status;
-    expect(st.level).toBe('error');
-    expect(st.message).toMatch(/kg is a unit of mass, not length/);
+    expect(e.nodes.get('u')!.status.level).not.toBe('error');
+    expect(e.out('u', 'unit')).toBe('lb');
+    expect(String(e.out('u', 'quantity'))).toMatch(/^11\.0231/);
+    expect(e.out('u', 'base')).toBe(5);
+  });
+
+  it('reads a Time quantity as minutes, not as milli-inches, in a converter that is set to Length', () => {
+    const { e } = conv({ group: 'length', from: 'm', to: 'ft' }, [['t', 'qty-time', { span: '40min' }]], [['t', 'quantity', 'u', 'in']]);
+    e.runFor(200);
+    expect(e.nodes.get('u')!.status.level).not.toBe('error');
+    expect(e.out('u', 'quantity')).toBe('2400s');
+    const nes = conv({ group: 'mass', from: 'g', to: 'g' }, [['t', 'qty-time', { span: '2h 40min' }]], [['t', 'nes', 'u', 'in']]);
+    nes.e.runFor(200);
+    expect(nes.e.out('u', 'quantity')).toBe('9600s');
+  });
+
+  it('takes the kind from a quantity that arrives on the Quantity, From unit and To unit setting pins', () => {
+    const a = conv({ group: 'length' }, [['t', 'qty-time', { span: '40min' }]], [['t', 'quantity', 'u', 'p:group']]);
+    a.e.runFor(200);
+    expect(a.e.nodes.get('u')!.status.level).not.toBe('error');
+    expect(a.e.out('u', 'unit')).toBe('min');
+    const b = conv({ group: 'length' }, [['t', 'qty-time', { span: '40min' }]], [['t', 'unit', 'u', 'p:to']]);
+    b.e.runFor(200);
+    expect(b.e.out('u', 'unit')).toBe('s');
   });
 
   it('picks the best prefix with "auto"', () => {

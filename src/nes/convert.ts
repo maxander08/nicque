@@ -93,6 +93,7 @@ export function nesToAst(row: Row, o: AstOpts = {}): Ast {
       case 'num': { const v = Number(n.v); if (!Number.isFinite(v)) throw new NesUnsupported(`“${n.v}” is not a number.`); return N(v); }
       case 'id': return sym(latinName(n.v ?? ''));
       case 'const': { const name = CONST_NAMES[n.v ?? ''] ?? n.v ?? ''; return name === 'inf' ? N(Infinity) : sym(name); }
+      case 'unit': throw new NesUnsupported(`“${n.v}” is a unit. A unit says what an amount is measured in, so it is not calculated with here.`);
       case 'fn': {
         let name = ALIAS[n.v ?? ''] ?? n.v ?? '';
         let args: Ast[];
@@ -148,7 +149,7 @@ const describeKind = (n: Node) => (n.t === 'big' ? ({ sum: 'summation', prod: 'p
 // Plain text (the legacy interchange: what the existing parsers read)
 // ====================================================================================================================
 const OPS_PLAIN: Record<string, string> = { '−': '-', '×': '*', '·': '*', '÷': '/', '≤': '<=', '≥': '>=', '≠': '!=', '→': '->' };
-const single = (r: Row) => r.length === 1 && (r[0].t === 'num' || r[0].t === 'id' || r[0].t === 'const' || r[0].t === 'group');
+const single = (r: Row) => r.length === 1 && (r[0].t === 'num' || r[0].t === 'id' || r[0].t === 'const' || r[0].t === 'unit' || r[0].t === 'group');
 const par = (r: Row) => (single(r) ? toPlain(r) : `(${toPlain(r)})`);
 
 /** The canonical text form. Evaluators that only read text receive this; it is derived from the structure, never the other way round. */
@@ -160,6 +161,7 @@ export function toPlain(row: Row): string {
       case 'num': out += n.v ?? ''; break;
       case 'id': out += latinName(n.v ?? ''); break;
       case 'const': out += CONST_NAMES[n.v ?? ''] ?? n.v ?? ''; break;
+      case 'unit': out += n.v ?? ''; break;
       case 'op': out += (n.v === ',' ? ', ' : OPS_PLAIN[n.v ?? ''] ?? n.v ?? ''); break;
       case 'fn': out += ALIAS_BACK(n.v ?? ''); break;
       case 'frac': out += `${par(n.s?.n ?? [])}/${par(n.s?.d ?? [])}`; break;
@@ -179,6 +181,7 @@ export function toPlain(row: Row): string {
     const nx = row[i + 1];
     if (nx && (n.t === 'id' || n.t === 'const' || n.t === 'num') && (nx.t === 'id' || nx.t === 'const' || nx.t === 'fn') && n.t !== 'num') out += ' * ';
     else if (nx && n.t === 'num' && nx.t === 'num') out += ' * ';
+    else if (nx && n.t === 'unit' && nx.t === 'unit') out += ' ';
   }
   return out;
 }
@@ -374,6 +377,7 @@ export function toLatex(row: Row): string {
       case 'num': return n.v ?? '';
       case 'id': { if (SET_TEX[n.v ?? '']) return SET_TEX[n.v ?? '']; const g = GREEK_TO_NAME[n.v ?? '']; return g ? `\\${g}` : (n.v ?? '').length > 1 ? `\\mathrm{${n.v}}` : n.v ?? ''; }
       case 'const': return TEX_CONST[n.v ?? ''] ?? n.v ?? '';
+      case 'unit': return `\\mathrm{${n.v ?? ''}}`;
       case 'op': return TEX_OPS[n.v ?? ''] ?? SYM_TEX[n.v ?? ''] ?? n.v ?? '';
       case 'fn': return (TEX_FN[n.v ?? ''] ?? `\\operatorname{${n.v}}`) + ' ';
       case 'frac': return `\\frac{${S(n.s?.n ?? [])}}{${S(n.s?.d ?? [])}}`;
@@ -529,6 +533,7 @@ export function toMathMLBody(row: Row): string {
     switch (n.t) {
       case 'num': return `<mn>${esc(n.v ?? '')}</mn>`;
       case 'id': case 'const': return `<mi>${esc(n.v ?? '')}</mi>`;
+      case 'unit': return `<mi mathvariant="normal">${esc(n.v ?? '')}</mi>`;
       case 'op': return `<mo>${esc(n.v ?? '')}</mo>`;
       case 'fn': return `<mi mathvariant="normal">${esc(n.v ?? '')}</mi><mo>&#x2061;</mo>`;
       case 'frac': return `<mfrac>${M(n.s?.n ?? [])}${M(n.s?.d ?? [])}</mfrac>`;

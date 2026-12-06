@@ -4,7 +4,7 @@
 // workspace is never reinterpreted silently and an old one keeps its meaning.
 
 import { fromPlain, toPlain } from './convert';
-import { NES_VERSION, type Row } from './model';
+import { NES_VERSION, migrateUnits, type Row } from './model';
 
 export interface Encoded { text: string; json: string }
 export function encodeRows(rows: Row[]): Encoded {
@@ -23,7 +23,7 @@ export function decodeRows(text: string, json?: unknown): Row[] {
     try {
       const d = JSON.parse(json) as { nes?: number; rows?: unknown };
       const rows = typeof d.nes === 'number' && d.nes >= 1 && d.nes <= NES_VERSION ? cleanRows(d.rows) : null;
-      if (rows && rows.length === lines.length && rows.every((r, i) => toPlain(r) === lines[i])) return rows;
+      if (rows && rows.length === lines.length && rows.every((r, i) => toPlain(r) === lines[i])) return rows.map(migrateUnits);
     } catch { /* fall through to the text */ }
   }
   const rows = lines.map((l) => (l.trim() === '' ? [] : fromPlain(l.replace(/\/\/.*$/, '')).row));

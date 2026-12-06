@@ -6,6 +6,7 @@ import { DEFAULT_SYMBOLS, MAX_BASE, checkSymbols, countDigits, formatBased, pars
 import { FILE_KIND_BY_ID, isFileDescriptor, type FileKindId } from '../files';
 import { SOURCE_KINDS, formatLabel, formatsOf, isKindId, requestConversion, routeLabel, targetsOf } from '../convert';
 import { PREFIXES, autoPrefixDec, fmtQuantityDec } from '../quantities';
+import { parseDuration } from '../duration';
 import { CONV_BY_SYM, CONV_GROUPS, CONV_GROUP_BY_ID, cFromBaseDec, cToBaseDec, ignoresPrefix, parseConv } from '../units';
 import { autoPrefixForDec, dimension, fmtCombinedDec, formatUnit, fromBaseDec as combinedFromBase, parseCombined, sameKind, siSymbol, toBaseDec as combinedToBase, type Term } from '../combined';
 import { LEGACY_GROUPS, defaultTerm, legacyTerms, readTerms, termCount, termParams, termSettings } from './combinedkit';
@@ -238,15 +239,16 @@ function runCombined(c: Ctx, settings?: { from: Term[]; to: Term[]; auto: boolea
 function runCombinedExact(c: Ctx, settings?: { from: Term[]; to: Term[]; auto: boolean; label?: string }) {
   let from = settings?.from ?? readTerms(c, 'f', termCount(c.params.fn)).terms;
   const configuredTo = readTerms(c, 't', termCount(c.params.tn));
-  const to = settings?.to ?? configuredTo.terms;
+  let to = settings?.to ?? configuredTo.terms;
   const auto = settings?.auto ?? configuredTo.auto;
+  let detectedFrom = false;
   let amount: Dec;
   if (c.has('in')) {
     const v = nesQuantityInput(c.get('in'));
     if (typeof v === 'string') {
       const r = parseCombined(v);
       if (!r.ok) return c.fail(r.error);
-      if (r.terms) from = r.terms;
+      if (r.terms) { from = r.terms; detectedFrom = true; }
       amount = r.dec;
     } else {
       const x = toDec(v);
@@ -254,6 +256,8 @@ function runCombinedExact(c: Ctx, settings?: { from: Term[]; to: Term[]; auto: b
       amount = x;
     }
   } else amount = c.dec('amount');
+  // A quantity that says what it is (km/h, m/s², N·m, min) is converted into the coherent SI unit of its kind when the To unit measures something else.
+  if (detectedFrom && !sameKind(from, to)) { const si = parseCombined(`1${siSymbol(dimension(from))}`); if (si.ok && si.terms && sameKind(from, si.terms)) to = si.terms; }
   if (!sameKind(from, to)) return c.fail(`${formatUnit(from)} (${siSymbol(dimension(from))} in SI) and ${formatUnit(to)} (${siSymbol(dimension(to))} in SI) don’t measure the same thing, so one can’t be converted into the other. Change the units so that both measure the same.`);
   const base = combinedToBase(amount, from)!;
   const shown = auto && to.length ? [{ ...to[0], prefix: autoPrefixForDec(base, to) }, ...to.slice(1)] : to;
@@ -283,27 +287,72 @@ function runStandard(c: Ctx, gid: string, override?: { from: string; fromPrefix:
   }
 }
 
-function runStandardExact(c: Ctx, gid: string, override?: { from: string; fromPrefix: string; to: string; toPrefix: string }) {
-  const g = CONV_GROUP_BY_ID.get(gid)!;
+type Detected = { group: string; unit: string; prefix: string };
+/** What a quantity says about itself: its kind (Time), its unit (min) and its prefix, read from the quantity alone. A spelling that fits two units (min is the minute, and
+ *  also milli-inch) is read as the unit that needs no prefix, whatever kind the converter happens to be set to. */
+function detectQuantity(v: unknown): Detected | undefined {
+  const x = nesQuantityInput(v);
+  const text = typeof x === 'string' ? x.trim() : '';
+  if (!text) return undefined;
+  const r = parseConv(/^[+-]?[\d.]/.test(text) ? text : `1${text}`, '');
+  if (r.ok) return r.q ? { group: r.q.group, unit: r.q.unit, prefix: r.q.prefix } : undefined;
+  // A span of time written the way you say it (2 h 40 min, 1h30m, 1:30:00) is Time, read in seconds: the To unit then
+  // falls to the first unit that is not the claimed one, seconds, so a duration comes out as 9600s.
+  if (parseDuration(text).ok) return { group: 'time', unit: 'min', prefix: '' };
+  return undefined;
+}
+
+/** The kind, unit and prefix chosen by a quantity that arrives on a setting pin of the converter: Quantity (kind), From unit or To unit. */
+function detectOnPins(c: Ctx): { group?: string; from?: Detected; to?: Detected } {
+  const out: { group?: string; from?: Detected; to?: Detected } = {};
+  const kindId = (t: unknown) => typeof t === 'string' && (CONV_GROUP_BY_ID.has(t) || t === COMBINED);
+  const g = c.get('p:group');
+  if (g !== undefined && !kindId(nesQuantityInput(g))) out.group = detectQuantity(g)?.group;
+  const f = c.get('p:from');
+  if (f !== undefined) { const d = detectQuantity(f); if (d) { out.from = d; out.group ??= d.group; } }
+  const t = c.get('p:to');
+  if (t !== undefined) { const d = detectQuantity(t); if (d) { out.to = d; out.group ??= d.group; } }
+  return out;
+}
+
+function runStandardExact(c: Ctx, gid0: string, override?: { from: string; fromPrefix: string; to: string; toPrefix: string }) {
+  let gid = gid0;
+  let g = CONV_GROUP_BY_ID.get(gid)!;
   let from = override?.from ?? c.str('from');
   let fp = prefixSym(override?.fromPrefix ?? c.str('fromPrefix'));
-  const to = override?.to ?? c.str('to');
-  const choice = override?.toPrefix ?? c.str('toPrefix');
+  let to = override?.to ?? c.str('to');
+  const choice0 = override?.toPrefix ?? c.str('toPrefix');
+  let toPrefixPinned: string | undefined;
+  // Auto-detect, by default: whatever arrives (a quantity on the Quantity pin, or on the Quantity, From unit and To unit setting pins) says which kind and unit it is.
+  const pins = override ? {} : detectOnPins(c);
+  let detected: Detected | undefined = c.has('in') ? detectQuantity(c.get('in')) : undefined;
+  detected ??= pins.from;
+  const wanted = detected?.group ?? pins.group ?? pins.to?.group;
+  if (wanted && wanted !== gid) {
+    if (LEGACY_GROUPS.has(wanted) || !CONV_GROUP_BY_ID.has(wanted)) return runCombined(c);
+    gid = wanted; g = CONV_GROUP_BY_ID.get(gid)!;
+    if (!g.units.includes(from)) { from = g.units[0]; fp = ''; }
+    if (!g.units.includes(to)) to = g.units.find((u) => u !== (detected?.unit ?? from)) ?? g.units[0];
+  }
+  if (pins.from && pins.from.unit && g.units.includes(pins.from.unit)) { from = pins.from.unit; fp = pins.from.prefix; }
+  if (pins.to && g.units.includes(pins.to.unit)) { to = pins.to.unit; toPrefixPinned = pins.to.prefix || NONE; }
   if (!g.units.includes(from)) from = g.units[0];
   let amount: Dec;
   let parsedBase: Dec | undefined;
   if (c.has('in')) {
     const v = nesQuantityInput(c.get('in'));
     if (typeof v === 'string') {
-      const r = parseConv(v, gid);
-      if (!r.ok) return c.fail(r.error);
-      if (r.q) {
-        if (r.q.group !== gid) {
-          const other = CONV_GROUP_BY_ID.get(r.q.group)?.name ?? r.q.group;
-          return c.fail(`${r.q.prefix}${r.q.unit} is a unit of ${other.toLowerCase()}, not ${g.name.toLowerCase()}. Set “Quantity” to ${other}, or send a ${g.name.toLowerCase()} (${g.units.slice(0, 4).join(', ')}).`);
-        }
-        from = r.q.unit; fp = r.q.prefix; amount = r.q.dec; parsedBase = r.q.baseDec;
-      } else amount = r.dec;
+      const r = parseConv(v, '');
+      if (r.ok) {
+        if (r.q) { from = r.q.unit; fp = r.q.prefix; amount = r.q.dec; parsedBase = r.q.baseDec; } else amount = r.dec;
+      } else {
+        // Not one amount and one unit: a span of time (2h 40min) is read as seconds, the base of Time.
+        const dur = parseDuration(v);
+        const sec = dur.ok ? parseDec(String(dur.seconds)) : undefined;
+        if (!sec?.ok) return c.fail(r.error);
+        from = 's'; fp = '';
+        amount = sec.dec; parsedBase = sec.dec;
+      }
     } else {
       const x = toDec(v);
       if (!x) return c.fail('The Quantity pin needs text like 5280ft or a number.');
@@ -313,6 +362,7 @@ function runStandardExact(c: Ctx, gid: string, override?: { from: string; fromPr
   // A prefix explicitly typed with a non-prefixable unit (for example 1kft) is valid input; only the From prefix setting is ignored.
   if (parsedBase === undefined && ignoresPrefix(from)) fp = '';
   const base = parsedBase ?? cToBaseDec(amount, fp, from)!;
+  const choice = toPrefixPinned ?? choice0;
   let tp = prefixSym(choice);
   if (!g.units.includes(to)) return c.fail(`“${to}” isn’t a unit of ${g.name.toLowerCase()}.`);
   if (ignoresPrefix(to)) tp = '';

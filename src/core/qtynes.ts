@@ -3,7 +3,7 @@
 // reads an NES object arriving on the Quantity pin back into the text the unit engine already understands. It never converts anything.
 import { isNesObject, nesObject } from './nesobject';
 import { toPlain } from '../nes/convert';
-import { num, op, pow, type Node, type Row } from '../nes/model';
+import { isUnitNode, num, op, pow, unit, type Node, type Row } from '../nes/model';
 import type { EquationData } from './equation';
 
 const SUP: Record<string, string> = { '⁰': '0', '¹': '1', '²': '2', '³': '3', '⁴': '4', '⁵': '5', '⁶': '6', '⁷': '7', '⁸': '8', '⁹': '9', '⁻': '-', '⁺': '+' };
@@ -12,11 +12,11 @@ const unsup = (s: string) => Array.from(s).map((c) => SUP[c] ?? c).join('');
 const NUM = /^(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+|\s*×\s*10[⁻⁺⁰¹²³⁴⁵⁶⁷⁸⁹]+)?/i;
 const EXP = new RegExp(`^(?:\\^\\(?([+-]?\\d+)\\)?|([${SUPCH}]+))`);
 
-/** A unit symbol is a node of its own kind of style: extra bold (b) and lighter (u), so it never reads like a variable or like the text around it. */
-export const UNIT_ATTR = { b: 1, u: 1 } as const;
-export const unitId = (v: string): Node => ({ t: 'id', v, a: { ...UNIT_ATTR } });
-/** True for a unit symbol, or a power of one (m²). */
-export const isUnitNode = (n: Node | undefined): boolean => !!n?.a?.u;
+/** A unit symbol is a node of its own class (`unit`, see nes/model.ts), set in extra bold and a lighter tint so it never reads like a variable or like the text around it.
+ *  A power of a unit (m²) keeps the unit style for its exponent. */
+export const UNIT_ATTR = { u: 1 } as const;
+export const unitId = (v: string): Node => unit(v);
+export { isUnitNode };
 
 /** The exponent as a row: a minus sign and the digits. */
 const expRow = (e: string): Row => (e.startsWith('-') ? [op('−'), num(e.slice(1))] : [num(e.replace(/^\+/, ''))]);

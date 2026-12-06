@@ -10,7 +10,7 @@
 // and descent d (below it). All lengths are in px for the size the layout was asked for.
 
 import { MONO_FONT, MONO_RANGES } from './fontcoverage.generated';
-import { DISPLAY_FN, slotsOf, type Node, type Row } from './model';
+import { DISPLAY_FN, isUnitNode, slotsOf, type Node, type Row } from './model';
 import { SYM_BIN, SYM_REL, SYM_SETS } from './symbols';
 
 export const MATH_FONT_FAMILY = '"Nicque Math Mono"';
@@ -238,11 +238,14 @@ export function layoutRow(row: Row, ctx: Ctx, forcePh = true): Box {
       if (REL.has(n.v) || SYM_REL.has(n.v)) pre = post = 0.28 * s; else if ((ARITH.has(n.v) || SYM_BIN.has(n.v)) && !unary && i < row.length - 1) pre = post = 0.2 * s; else if (n.v === ',' || n.v === ';') post = 0.18 * s;
     }
     if (n.t === 'fn') post = 0.06 * s;
+    // A unit stands apart from the number it measures (2 h 40 min) without a space being typed: the gap is drawn, not stored.
+    if (n.t === 'unit' && prev && (prev.t === 'num' || prev.t === 'unit')) pre = 0.3 * s;
+    else if (n.t === 'num' && prev && prev.t === 'unit') pre = 0.3 * s;
     x += pre;
     // A bold node makes its whole subtree bold (its text in the bold face, its drawn strokes heavier); inside one already, nothing more is added.
     const own = !!n.a?.b && !ctx.bold;
     // A unit symbol (Node.a.u) is set in its own style, and so is everything inside it (its exponent).
-    const inUnit = !!n.a?.u && !ctx.unit;
+    const inUnit = isUnitNode(n) && !ctx.unit;
     const nb = layoutNode(n, i, own || inUnit ? { ...ctx, ...(own || inUnit ? { bold: true } : {}), ...(inUnit ? { unit: true } : {}) } : ctx);
     if (own) nb.items = nb.items.map((it) => (it.k === 'p' ? { ...it, w: it.w * BOLD_STROKE } : it));
     put(b, nb, x, 0);
@@ -264,7 +267,7 @@ function layoutNode(n: Node, i: number, ctx: Ctx): Box {
   const s = ctx.size;
   const rowAt = (k: string, scale = 1, fd = ctx.fd) => layoutRow(slot(n, k), sub1(ctx, i, k, scale, fd));
   switch (n.t) {
-    case 'num': case 'id': case 'const': return textBox(n.v ?? '', ctx);
+    case 'num': case 'id': case 'const': case 'unit': return textBox(n.v ?? '', ctx);
     case 'op': return textBox(n.v === '-' ? '−' : n.v === '*' ? '×' : (n.v ?? ''), ctx);
     case 'fn': return textBox(DISPLAY_FN[n.v ?? ''] ?? n.v ?? '', ctx);
     case 'frac': {

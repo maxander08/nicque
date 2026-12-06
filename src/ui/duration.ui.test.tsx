@@ -124,7 +124,7 @@ describe('QuantityFace number/unit structure', () => {
     const row = quantityRow(text);
     return [
       row.filter((t) => t.t === 'num').map((t) => (t as { v: string }).v),
-      row.filter((t) => t.t === 'id').map((t) => (t as { v: string }).v),
+      row.filter((t) => t.t === 'unit').map((t) => (t as { v: string }).v),
     ];
   };
   const face = (host: HTMLElement) => host.querySelector('.qty-val');

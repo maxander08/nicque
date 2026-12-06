@@ -489,6 +489,7 @@ function buildRow<T>(row: Row, A: Algebra<T>, st: RowState, top = false): T {
         if (raw.length > 1 && /^[xtXT]+$/.test(raw) && st.vars) return [...raw].map((ch) => name(ch)).reduce((a, b) => A.mul(a, b));
         return name(raw);
       }
+      case 'unit': throw new RowError(`“${n.v}” is a unit. A unit says what an amount is measured in, so it is not calculated with here: use a Quantities module or the Unit Converter.`);
       case 'const': {
         const c = CONST_NAMES[n.v ?? ''] ?? n.v ?? '';
         if (c === 'inf') throw new RowError('∞ is not a number, so it cannot be calculated with.');
@@ -578,10 +579,11 @@ const OBJECT_KINDS = new Set(['matrix', 'over', 'cases']);
 /** What a row is. Matrices, vectors, bars and cases are data to show (never an error); summations, limits and derivatives are drawn but not worked out here. */
 export function analyseRow(row: Row, o: { vars?: boolean; precision?: number } = {}): RowInfo {
   if (!row.length) return { kind: 'empty' };
-  let object = false, display: string | undefined, unknown: string | undefined;
+  let object = false, display: string | undefined, unknown: string | undefined, unitSym: string | undefined;
   const visit = (r: Row) => {
     for (const n of r) {
-      if (OBJECT_KINDS.has(n.t)) object = true;
+      if (n.t === 'unit') unitSym ??= n.v ?? '';
+      else if (OBJECT_KINDS.has(n.t)) object = true;
       else if (CALC_ONLY.has(n.t)) display ??= KIND_NAMES[n.t];
       else if (!['num', 'id', 'const', 'op', 'fn', 'frac', 'pow', 'sub', 'root', 'group'].includes(n.t)) unknown ??= n.t;
       if (n.s) for (const k of Object.keys(n.s)) visit(n.s[k]);
@@ -589,6 +591,8 @@ export function analyseRow(row: Row, o: { vars?: boolean; precision?: number } =
   };
   visit(row);
   if (object) return { kind: 'object' };
+  // A unit is its own kind of symbol: a quantity (5 m, 2 h 40 min) is drawn as it is, and is read by the Quantities modules and the Unit Converter, not by an equation.
+  if (unitSym !== undefined) return { kind: 'display', note: `“${unitSym}” is a unit. Units are shown as they are and are read by the Quantities modules and the Unit Converter; an equation does not calculate with them.` };
   if (display) return { kind: 'display', note: `The ${display} is drawn, but this node does not work it out. Use a Calculus Engine for that.` };
   if (unknown) return { kind: 'display', note: `This build can draw “${unknown}” but does not know how to work it out.` };
   // Text that could not be read as structure is kept as a flat run of atoms: say what is wrong with the text, in the text reader's words.

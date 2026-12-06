@@ -168,7 +168,7 @@ function makeTime(spec: QuantitySpec): ModuleDef {
       ...timeParts('time'),
     ],
     params: [
-      ...amountParams('How long, typed the way you’d say it: 2 h 40 min, 1h30m, 90 s, 1:30:00, 2.5 hours, 1d 4h. A plain number is seconds.', '1', 'Duration', 'span'),
+      ...amountParams('How long, typed the way you’d say it: 2 h 40 min, 1h30m, 90 s, 1:30:00, 2.5 hours, 1d 4h. A plain number is seconds.', '1', 'Duration', 'span').map((q, i) => (i === 0 ? ({ ...q, duration: true } as ParamDef) : q)),
       sel('prefix', 'Prefix', NONE, PREFIX_OPTIONS, 'The SI prefix for a single unit (m + s = milliseconds). It does nothing with “h · min · s”. “auto” picks the step of 1000 that keeps the amount between 1 and 999.'),
       sel('unit', 'Show as', HMS, unitOptions, `How Quantity and Amount are written: as hours, minutes and seconds together (2h 40min), or in a single unit: ${unitNames}. The Hours, Minutes, Seconds and Milliseconds pins always come out separately, whatever this says.`),
     ],

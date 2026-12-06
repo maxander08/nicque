@@ -24,6 +24,9 @@ add('us', ['us', 'µs', 'μs', 'usec', 'microsecond', 'microseconds']);
 add('y', ['年']); add('w', ['周', '週', '星期']); add('d', ['天', '日']); add('h', ['小时', '小時', '时', '時']);
 add('min', ['分钟', '分鐘', '分']); add('s', ['秒', '秒钟', '秒鐘']); add('ms', ['毫秒']); add('us', ['微秒']);
 
+/** Is this word a unit of time in any of its spellings (h, hr, hours, min, s, ms, d, wk, yr, µs …)? */
+export const isTimeUnitWord = (w: string): boolean => Object.prototype.hasOwnProperty.call(UNITS, w.toLowerCase());
+
 /** After “2h” a lone “40” means 40 minutes: the unit one step down. */
 const NEXT: Record<Key, Key> = { y: 'd', w: 'd', d: 'h', h: 'min', min: 's', s: 'ms', ms: 'us', us: 'us' };
 

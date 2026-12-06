@@ -4,10 +4,11 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExterna
 import './nes.css';
 import { tr } from '../i18n';
 import { useStore } from '../state/store';
-import { NesEditor, placeCaret } from './editor';
+import { NesEditor, placeCaret, type EditorOptions } from './editor';
+import { normalizeTime } from './timeunits';
 import { MATH_FONT_FAMILY, typeset, type Box, type PathStep, type Stop } from './typeset';
 import { SYM_ARROWS, SYM_LOGIC, SYM_MARKS, SYM_RELATIONS, SYM_SETS } from './symbols';
-import { big, cases, cst, deriv, frac, fn, group, id, lim, matrix, num, op, over, pow, root, sub, type Row } from './model';
+import { big, cases, cst, deriv, frac, fn, group, id, lim, matrix, num, op, over, pow, root, sub, unit, type Row } from './model';
 
 void MATH_FONT_FAMILY;
 
@@ -137,6 +138,7 @@ const faceOf = (token: string): Row => {
   if (kind === 'const') return [cst(v)];
   if (kind === 'op') return [op(v)];
   if (kind === 'id') return [id(v)];
+  if (kind === 'unit') return [op('+'), unit(v)];
   if (kind === 'char') return /\d/.test(v) ? [num(v)] : [op(v)];
   return /^\d$/.test(token) ? [num(token)] : /^\.$/.test(token) ? [op('.')] : [id(token)];
 };
@@ -163,10 +165,18 @@ export const KEY_TABS: Tab[] = [
   { id: 'sym', label: 'Math symbols', cols: 5, keys: [...SYM_MARKS.map((x) => `op:${x.ch}`), ...SYM_SETS.map((x) => `id:${x.ch}`)] },
   { id: 'mat', label: 'Matrices and vectors', cols: 3, keys: ['matrix2', 'matrix3', 'vector2', 'vector3', 'det2', 'cases2'] },
 ];
+/** The editor options of a time field: letters that spell a unit of time become unit symbols, and the space bar is not needed. */
+export const TIME_EDITOR: EditorOptions = { normalize: normalizeTime, unitLetters: true };
+/** The keyboard section of the Time editor: the number pad with a key for each commonly used unit of time (+d, +hr, +min, +s, +ms …). A key adds the unit symbol after the amount before the caret. */
+export const TIME_TAB: Tab = {
+  id: 'time', label: 'Time', pad: 16,
+  keys: ['7', '8', '9', 'unit:d', '4', '5', '6', 'unit:hr', '1', '2', '3', 'unit:min', '0', 'char:.', 'op::', 'unit:s', 'unit:ms', 'unit:wk', 'unit:yr', 'unit:µs'],
+};
 const KEY_NAMES: Record<string, string> = {
   bar: 'Overbar', vec: 'Vector arrow',
   frac: 'Fraction', pow: 'Power', square: 'Square', sub: 'Subscript', sqrt: 'Square root', nroot: 'Root with an index', paren: 'Parentheses', bracket: 'Brackets', brace: 'Braces', abs: 'Absolute value', norm: 'Norm',
   sum: 'Summation', prod: 'Product', int: 'Integral', iint: 'Double integral', iiint: 'Triple integral', oint: 'Contour integral', lim: 'Limit', deriv: 'Derivative', partial: 'Partial derivative',
+  'unit:d': 'Add days', 'unit:hr': 'Add hours', 'unit:min': 'Add minutes', 'unit:s': 'Add seconds', 'unit:ms': 'Add milliseconds', 'unit:wk': 'Add weeks', 'unit:yr': 'Add years', 'unit:µs': 'Add microseconds', 'op::': 'Colon (for 1:30:00)',
   matrix2: 'Matrix 2×2', matrix3: 'Matrix 3×3', vector2: 'Vector of 2', vector3: 'Vector of 3', det2: 'Determinant 2×2', cases2: 'Piecewise definition',
 };
 // The extended symbols (symbols.ts) name their keys the same way as the templates above.
@@ -186,10 +196,10 @@ const PAD_OPERATORS = new Set(['op:÷', 'op:×', 'op:−', 'op:+']);
 const NAV_CURSOR = NAV.filter((n) => ['left', 'right', 'up', 'down'].includes(n.token));
 const NAV_DELETE = NAV.filter((n) => ['backspace', 'delete', 'clear'].includes(n.token));
 
-export function NesKeyboard({ extraTabs }: { extraTabs?: Tab[] }) {
+export function NesKeyboard({ extraTabs, lead }: { extraTabs?: Tab[]; /** Sections that come first, the first of them open: the Time editor's Time section. */ lead?: Tab[] }) {
   const act = useActive();
-  const [tab, setTab] = useState('arith');
-  const tabs = extraTabs ? [...KEY_TABS, ...extraTabs] : KEY_TABS;
+  const [tab, setTab] = useState(lead?.[0]?.id ?? 'arith');
+  const tabs = [...(lead ?? []), ...KEY_TABS, ...(extraTabs ?? [])];
   const cur = tabs.find((t) => t.id === tab) ?? tabs[0];
   const run = useCallback((token: string) => { if (!active) return; active.editor.token(token); active.focus(); }, []);
   const noDown = (e: React.SyntheticEvent) => e.preventDefault();
@@ -204,11 +214,13 @@ export function NesKeyboard({ extraTabs }: { extraTabs?: Tab[] }) {
       </div>
       <div className="nes-panel" role="tabpanel">
         {groups.map((keys, g) => (
-          <div key={g} className={`nes-keys${cur.id === 'arith' && g === 0 ? ' nes-pad' : ''}`} style={{ '--cols': cols } as React.CSSProperties}>
+          <div key={g} className={`nes-keys${(cur.id === 'arith' || cur.id === 'time') && g === 0 ? ' nes-pad' : ''}`} style={{ '--cols': cols } as React.CSSProperties}>
             {keys.map((tk) => {
-              const digit = cur.id === 'arith' && g === 0 && /^\d$/.test(tk);
+              const padded = (cur.id === 'arith' || cur.id === 'time') && g === 0;
+              const digit = padded && /^\d$/.test(tk);
+              const tinted = (PAD_OPERATORS.has(tk) && padded && cur.id === 'arith') || (cur.id === 'time' && tk.startsWith('unit:'));
               return (
-                <button key={tk} type="button" className={`nes-key${PAD_OPERATORS.has(tk) && g === 0 && cur.id === 'arith' ? ' opr' : ''}`} disabled={!act} aria-label={nameOf(tk)} title={nameOf(tk)} onMouseDown={noDown} onClick={() => run(tk)}>
+                <button key={tk} type="button" className={`nes-key${tinted ? ' opr' : ''}`} disabled={!act} aria-label={nameOf(tk)} title={nameOf(tk)} onMouseDown={noDown} onClick={() => run(tk)}>
                   <NesView row={faceOf(tk)} size={tk in KEY_FACES ? 12 : digit ? 17 : 15} label={nameOf(tk)} />
                 </button>
               );
@@ -233,7 +245,7 @@ export function NesKeyboard({ extraTabs }: { extraTabs?: Tab[] }) {
  * The field the inspector shows for an equation setting. `rows` is the stored structure; every change reports the new list.
  * With `multi`, expressions can be added and removed without any limit.
  */
-export function NesField({ rows, onChange, multi = false, label, errors }: { rows: Row[]; onChange: (rows: Row[]) => void; multi?: boolean; label: string; errors?: (string | undefined)[] }) {
+export function NesField({ rows, onChange, multi = false, label, errors, time = false }: { rows: Row[]; onChange: (rows: Row[]) => void; multi?: boolean; label: string; errors?: (string | undefined)[]; /** A span of time: units are symbols, letters that spell a unit are gathered into one. */ time?: boolean }) {
   const editors = useRef<NesEditor[]>([]);
   const [, bump] = useState(0);
   const lastEmitted = useRef<string>('');
@@ -241,13 +253,13 @@ export function NesField({ rows, onChange, multi = false, label, errors }: { row
   const key = JSON.stringify(rows);
   if (key !== lastEmitted.current) {
     const ed = editors.current;
-    rows.forEach((r, i) => { if (!ed[i] || JSON.stringify(ed[i].state.root) !== JSON.stringify(r)) ed[i] = new NesEditor(r); });
+    rows.forEach((r, i) => { if (!ed[i] || JSON.stringify(ed[i].state.root) !== JSON.stringify(r)) ed[i] = new NesEditor(r, time ? TIME_EDITOR : undefined); });
     ed.length = rows.length;
   }
   useEffect(() => { const e = editors.current[0]; if (e && !active) setActive({ editor: e, focus: () => {} }); }, []);
   const emit = useCallback(() => { const next = editors.current.map((e) => e.state.root); lastEmitted.current = JSON.stringify(next); onChange(next); }, [onChange]);
-  const add = () => { editors.current.push(new NesEditor([])); emit(); bump((n) => n + 1); };
-  const remove = (i: number) => { editors.current.splice(i, 1); if (!editors.current.length) editors.current.push(new NesEditor([])); emit(); bump((n) => n + 1); };
+  const add = () => { editors.current.push(new NesEditor([], time ? TIME_EDITOR : undefined)); emit(); bump((n) => n + 1); };
+  const remove = (i: number) => { editors.current.splice(i, 1); if (!editors.current.length) editors.current.push(new NesEditor([], time ? TIME_EDITOR : undefined)); emit(); bump((n) => n + 1); };
   return (
     <div className="nes-field">
       {editors.current.map((ed, i) => (

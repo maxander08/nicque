@@ -3,7 +3,7 @@
 // Nothing here knows about the DOM or about fonts, so it is fully testable in Node.
 
 import {
-  CONSTRUCTS, FUNCTION_LIST, GREEK_NAMES, big, cases, cst, deriv, frac, fn, group, id, isAtom, isBlank, isBoldNode, lim, matrix, num, op, over, pow, root, setBold, slotsOf, sub,
+  CONSTRUCTS, FUNCTION_LIST, GREEK_NAMES, big, cases, cst, deriv, frac, fn, group, id, isAtom, isBlank, isBoldNode, lim, matrix, num, op, over, pow, root, setBold, slotsOf, sub, unit,
   type BigKind, type Node, type Row,
 } from './model';
 import type { PathStep } from './typeset';
@@ -167,6 +167,12 @@ export const insertFunction = (st: EState, name: string): EState => {
   const start = idx;
   return { root: setRowAt(s.root, s.caret.path, [...row.slice(0, start), fn(name), group([]), ...row.slice(idx)]), caret: { path: [...s.caret.path, { i: start + 1, slot: 'x' }], index: 0 }, anchor: null };
 };
+/** A letter typed where only a unit can follow a number (the Time editor): it is kept as a plain letter, never turned into a function (m·i·n is not min(…)) or a constant. */
+export function typeLetter(st: EState, ch: string): EState {
+  const s = removeSelection(st);
+  const row = rowAt(s.root, s.caret.path), idx = s.caret.index;
+  return withRow(s, [...row.slice(0, idx), id(ch), ...row.slice(idx)], idx + 1);
+}
 export const insertAtom = (st: EState, n: Node): EState => { const s = removeSelection(st); const row = rowAt(s.root, s.caret.path); return withRow(s, [...row.slice(0, s.caret.index), n, ...row.slice(s.caret.index)], s.caret.index + 1); };
 
 // ---- movement -------------------------------------------------------------------------------------------------------------------
@@ -326,25 +332,33 @@ export function runToken(st: EState, token: string): EState {
   if (kind === 'const') return insertAtom(st, cst(v));
   if (kind === 'op') return insertAtom(st, op(v));
   if (kind === 'id') return insertAtom(st, id(v));
+  if (kind === 'unit') return insertAtom(st, unit(v));
   if (kind === 'char') return typeChar(st, v);
   return typeChar(st, token);
 }
 export const GREEK_GLYPHS = Object.values(GREEK_NAMES);
 
 // ---- controller (history) ---------------------------------------------------------------------------------------------------------
+/** How an editor treats what is typed. `normalize` tidies the expression after every change (the caret follows); `unitLetters` makes letters plain letters
+ *  that `normalize` can gather into units, and ignores the space bar (the gap between an amount and its unit is drawn, not typed). */
+export interface EditorOptions { normalize?: (s: EState) => EState; unitLetters?: boolean }
+
 export class NesEditor {
   state: EState;
   private undos: EState[] = [];
   private redos: EState[] = [];
   private subs = new Set<() => void>();
-  constructor(root: Row = []) { this.state = initialState(root); }
+  private opts: EditorOptions;
+  constructor(root: Row = [], opts: EditorOptions = {}) { this.state = initialState(root); this.opts = opts; }
   subscribe = (f: () => void) => { this.subs.add(f); return () => { this.subs.delete(f); }; };
   getState = () => this.state;
   private emit() { this.subs.forEach((f) => f()); }
   /** Applies a transition and records it for undo when the expression changed. */
   apply(f: (s: EState) => EState) {
-    const prev = this.state, next = f(prev);
+    const prev = this.state;
+    let next = f(prev);
     if (next === prev) return;
+    if (this.opts.normalize && next.root !== prev.root) next = this.opts.normalize(next);
     if (next.root !== prev.root) { this.undos.push(prev); if (this.undos.length > 500) this.undos.shift(); this.redos = []; }
     this.state = next; this.emit();
   }
@@ -371,6 +385,10 @@ export class NesEditor {
     if (e.key === 'Backspace') { this.apply(backspace); return true; }
     if (e.key === 'Delete') { this.apply(deleteForward); return true; }
     if (e.key === 'Escape') { this.apply((s) => ({ ...s, anchor: null })); return false; }
+    if (this.opts.unitLetters) {
+      if (e.key === ' ') return true;
+      if (/^\p{L}$/u.test(e.key)) { this.apply((s) => typeLetter(s, e.key)); return true; }
+    }
     if (e.key.length === 1) { this.apply((s) => typeChar(s, e.key)); return true; }
     return false;
   }

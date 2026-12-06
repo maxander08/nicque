@@ -6,6 +6,7 @@ import * as D from './decmath';
 import { DecError } from './decmath';
 import { analyseRow } from './equation';
 import { parseDuration } from './duration';
+import { spokenOf } from '../nes/timeunits';
 import { decodeRows } from '../nes/store';
 import { toPlain as rowPlain } from '../nes/convert';
 import { isNesObject } from './nesobject';
@@ -44,17 +45,24 @@ export function readAmount(text: unknown, json?: unknown): Amount {
   }
 }
 
-/** A time typed the way you say it (2 h 40 min, 1:30:00) is not a calculation: when the expression is not one, the duration reader gets the text. */
+/** A time typed the way you say it (2 h 40 min, 1:30:00) is not a calculation. Units are symbols of their own class in the Time editor, so a row that has units
+ *  (or letters) is read as spoken text first; a row that is a plain number or a calculation (90, 3/4 × 60) is worked out as an amount. */
 export function readSpan(text: unknown, json?: unknown): Amount {
+  const rows = decodeRows(String(text ?? ''), json).filter((r) => r.length > 0);
+  if (!rows.length) return { ok: false, error: 'Type a time, for example 2 h 40 min.' };
+  if (rows.length > 1) return { ok: false, error: 'A time is one expression: remove the extra lines.' };
+  const said = spokenOf(rows[0]);
+  // The row first (units are symbols there); then the stored text as it is, which is how older projects and setting pins carry a time (“2h 40min”).
+  const heard = [said, String(text ?? '').trim()].filter((t, i, all) => t && all.indexOf(t) === i).map((t) => parseDuration(t, 's'));
+  const ok = heard.find((d) => d.ok);
+  const spoken = (): Amount | null => { if (ok && ok.ok) { const x = D.toDec(ok.seconds); if (x) return { ok: true, dec: canon(x) }; } return null; };
+  const wordy = rows[0].some((n) => n.t === 'unit' || n.t === 'id' || n.t === 'fn');
+  const first = wordy ? spoken() : null;
+  if (first) return first;
   const a = readAmount(text, json);
   if (a.ok) return a;
-  const rows = decodeRows(String(text ?? ''), json).filter((r) => r.length > 0);
-  const said = rows.length === 1 ? rowPlain(rows[0]) : '';
-  if (said) {
-    const d = parseDuration(said, 's');
-    if (d.ok) { const x = D.toDec(d.seconds); if (x) return { ok: true, dec: canon(x) }; }
-  }
-  return a;
+  if (wordy) { const bad = heard.find((d) => !d.ok); return { ok: false, error: bad && !bad.ok ? bad.error : 'That isn’t a time. Try 2 h 40 min, 90 s or 1:30:00.' }; }
+  return spoken() ?? a;
 }
 
 export interface FaceNumber { text: string; /** Written in scientific notation. */ sci: boolean; /** Every digit of the number is in the text. */ exact: boolean }

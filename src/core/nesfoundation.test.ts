@@ -205,7 +205,7 @@ describe('#4 scientific notation instead of “…”', () => {
     expect(view(e, 'i').text).toBe('1Qcd');
     expect(view(e, 'i').sub).toBe('= 1 × 10³⁰ cd');
     const row = quantitySubRow(view(e, 'i').sub)!;
-    expect(row.map((n) => n.t)).toEqual(['op', 'num', 'op', 'pow', 'op', 'id']);
+    expect(row.map((n) => n.t)).toEqual(['op', 'num', 'op', 'pow', 'op', 'unit']);
     expect(e.out('i', 'quantity')).toBe('1Qcd'); // the text output is unchanged
   });
   it('with no prefix, the unit’s name is shown instead', () => {
@@ -230,12 +230,11 @@ describe('#4 scientific notation instead of “…”', () => {
 describe('#2 units are set apart and set bold', () => {
   it('a space separates the amount from its unit, and the unit symbol is a unit node', () => {
     const row = quantityRow('1mol');
-    expect(row.map((n) => n.t)).toEqual(['num', 'op', 'id']);
+    expect(row.map((n) => n.t)).toEqual(['num', 'op', 'unit']);
     expect(row[1].v).toBe(' ');
-    expect(row[2].a).toMatchObject({ b: 1, u: 1 });
     expect(quantityRow('10min 51s').map((n) => n.v)).toEqual(['10', ' ', 'min', ' ', '51', ' ', 's']);
     expect(quantityRow('9.8m/s²').some((n) => n.t === 'pow' && n.a?.u === 1)).toBe(true);
-    expect(quantityRow('1.5 × 10³m').map((n) => n.t)).toEqual(['num', 'op', 'pow', 'op', 'id']);
+    expect(quantityRow('1.5 × 10³m').map((n) => n.t)).toEqual(['num', 'op', 'pow', 'op', 'unit']);
   });
   it('the typesetter marks a unit’s text bold and as a unit (and its exponent), and nothing else', () => {
     const items = typeset(quantityRow('5m²/s'), 20).box.items.filter((i) => i.k === 't') as { s: string; b?: boolean; u?: boolean }[];
