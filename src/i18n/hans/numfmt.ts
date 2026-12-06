@@ -38,6 +38,7 @@ export const numfmt: Record<string, string> = {
   'Decimal Text → Number Formatter (Engineering) → Exponent output: pick the power of three for a unit prefix.': '小数“文本” → 数字格式化器（工程记数）→ “指数”输出：为单位前缀选出 3 的倍数幂。',
   'The number to format. Text keeps every digit it has (for example the Text output of a Decimal), so the rounding is done once, on the full value. A plain number is read by its shortest exact text. It replaces Value while it’s connected.': '要格式化的数。文本会保留它的每一位数字（例如小数的“文本”输出），因此舍入只在完整数值上进行一次。普通数字按其最短的精确文本读取。连接后会替代“值”。',
   'Formatted': '格式化结果',
+  'Formatted (NES)': '格式化结果（NES）',
   'The number written as text in the chosen format, like 3.14, 1.235e+3 or 12.35e+3. Every digit you asked for is there, trailing zeros included.': '按所选格式写成文本的数，例如 3.14、1.235e+3 或 12.35e+3。所要求的每一位都在其中，包括末尾的 0。',
   'The rounded value as a number. A number holds about 15–17 significant digits, so a longer result is rounded to the nearest one that fits. Use Formatted to keep every digit.': '舍入后的数值。数值约有 15–17 位有效数字，更长的结果会取最接近的数；要保留每一位，请使用“格式化结果”。',
   'Mantissa': '尾数',
