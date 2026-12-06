@@ -5,6 +5,7 @@ import { createRoot } from 'react-dom/client';
 import { Inspector } from './Inspector';
 import { NodeView, PreviewNode } from './NodeView';
 import { getDef } from '../core/registry';
+import { quantityRow } from '../core/qtynes';
 import { useStore } from '../state/store';
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
@@ -117,8 +118,21 @@ function qtySpans(host: HTMLElement): [string, string][] {
   return [...host.querySelectorAll('.qty-val > span')].map((s) => [s.className, s.textContent ?? '']);
 }
 
-describe('QuantityFace number/unit coloring', () => {
-  it('colors every number as .qa and every unit as .qu in English and Chinese compound times', async () => {
+// The face sets the amount and its units as NES mathematics (quantityRow in core/qtynes): numbers become numbers and unit symbols
+// become symbols — the separation the old .qa/.qu HTML spans did, now in the typeset row — and the plain localised text stays on
+// the face as its title.
+describe('QuantityFace number/unit structure', () => {
+  /** A quantity text's numbers and units as NES atoms: [numbers, units]. */
+  const atoms = (text: string): [string[], string[]] => {
+    const row = quantityRow(text);
+    return [
+      row.filter((t) => t.t === 'num').map((t) => (t as { v: string }).v),
+      row.filter((t) => t.t === 'id').map((t) => (t as { v: string }).v),
+    ];
+  };
+  const face = (host: HTMLElement) => host.querySelector('.qty-val');
+
+  it('sets every number and every unit of a compound time as separate NES atoms, localised in Chinese', async () => {
     const st = useStore.getState();
     let id = '';
     await act(async () => {
@@ -132,28 +146,28 @@ describe('QuantityFace number/unit coloring', () => {
     const r = renderEl(<NodeView node={node()} def={def} selected={false} conn="" prefix="" ro={false} />);
     await r.mount();
     try {
-      expect(qtySpans(r.host)).toEqual([
-        ['qa', '1'], ['qu', 'min '], ['qa', '11'], ['qu', 's'],
-      ]);
+      const f = face(r.host)!;
+      expect(f.className).toContain('qty-math');
+      expect(f.getAttribute('title')).toMatch(/^1\s*min\s*11\s*s$/);
+      expect(atoms(f.getAttribute('title')!)).toEqual([['1', '11'], ['min', 's']]);
 
       await act(async () => { useStore.getState().setNodeParams(id, { span: 9600 }); }); // 2h 40min
       const r2 = renderEl(<NodeView node={node()} def={def} selected={false} conn="" prefix="" ro={false} />);
       await r2.mount();
       try {
-        expect(qtySpans(r2.host)).toEqual([
-          ['qa', '2'], ['qu', 'h '], ['qa', '40'], ['qu', 'min'],
-        ]);
+        const t2 = face(r2.host)!.getAttribute('title')!;
+        expect(t2).toMatch(/^2\s*h\s*40\s*min$/);
+        expect(atoms(t2)).toEqual([['2', '40'], ['h', 'min']]);
 
         await act(async () => { useStore.getState().setSettings({ language: 'zh-Hans' }); });
-        expect(qtySpans(r2.host)).toEqual([
-          ['qa', '2'], ['qu', '小时 '], ['qa', '40'], ['qu', '分钟'],
-        ]);
-        expect(r2.host.querySelector('.qty-val')?.className).toContain('n2');
+        const zh = face(r2.host)!.getAttribute('title')!;
+        expect(zh).toMatch(/^2\s*小时\s*40\s*分钟$/);
+        expect(atoms(zh)).toEqual([['2', '40'], ['小时', '分钟']]);
 
         await act(async () => { useStore.getState().setSettings({ language: 'zh-Hant' }); });
-        expect(qtySpans(r2.host)).toEqual([
-          ['qa', '2'], ['qu', '小時 '], ['qa', '40'], ['qu', '分鐘'],
-        ]);
+        const hant = face(r2.host)!.getAttribute('title')!;
+        expect(hant).toMatch(/^2\s*小時\s*40\s*分鐘$/);
+        expect(atoms(hant)).toEqual([['2', '40'], ['小時', '分鐘']]);
       } finally {
         await r2.unmount();
       }
@@ -163,7 +177,7 @@ describe('QuantityFace number/unit coloring', () => {
     }
   });
 
-  it('keeps scientific notation (both e and × 10^n) in .qa and preserves standard units in .qu', async () => {
+  it('keeps scientific notation and standard units as NES atoms while the number formatter keeps HTML', async () => {
     const st = useStore.getState();
     let nfId = '', tempId = '', energyId = '', badNfId = '';
     await act(async () => {
@@ -179,11 +193,10 @@ describe('QuantityFace number/unit coloring', () => {
       st.setNodeParams(energyId, { amount: 1, prefix: 'none', unit: 'eV' });
     });
     const nodes = useStore.getState().project.graph.nodes;
+    // The number formatter keeps the plain HTML face: the number itself in .qa.
     for (const [id, expected] of [
       [nfId, [['qa', '-1.235 × 10⁻⁴']]],
       [badNfId, [['qa', 'abc']]],
-      [tempId, [['qa', '-273.15'], ['qu', '°C']]],
-      [energyId, [['qa', '1'], ['qu', 'eV']]],
     ] as [string, [string, string][]][]) {
       const n = nodes[id];
       const def = getDef(n.type, undefined, n.params)!;
@@ -195,15 +208,37 @@ describe('QuantityFace number/unit coloring', () => {
         await r.unmount();
       }
     }
+    // The quantities set their amount and units as NES mathematics: number and unit as separate atoms of the row.
+    for (const [id, title, expected] of [
+      [tempId, '-273.15°C', [['273.15'], ['°C']]],
+      [energyId, '1eV', [['1'], ['eV']]],
+    ] as [string, string, [string[], string[]]][]) {
+      const n = nodes[id];
+      const def = getDef(n.type, undefined, n.params)!;
+      const r = renderEl(<NodeView node={n} def={def} selected={false} conn="" prefix="" ro={false} />);
+      await r.mount();
+      try {
+        const f = face(r.host)!;
+        expect(f.className).toContain('qty-math');
+        expect(f.getAttribute('title')).toBe(title);
+        expect(atoms(f.getAttribute('title')!)).toEqual(expected);
+      } finally {
+        await r.unmount();
+      }
+    }
   });
 
-  it('localizes qty-time PreviewNode in Chinese while coloring number and unit separately', async () => {
+  it('localises qty-time PreviewNode in Chinese with the number and the unit as separate atoms', async () => {
     const def = getDef('qty-time')!;
     await act(async () => { useStore.getState().setSettings({ language: 'zh-Hans' }); });
     const r = renderEl(<PreviewNode def={def} />);
     await r.mount();
     try {
-      expect(qtySpans(r.host)).toEqual([['qa', '1'], ['qu', '秒']]);
+      const f = face(r.host)!;
+      expect(f.className).toContain('qty-math');
+      const title = f.getAttribute('title') ?? '';
+      expect(title).toMatch(/^1\s*秒$/);
+      expect(atoms(title)).toEqual([['1'], ['秒']]);
     } finally {
       await act(async () => { useStore.getState().setSettings({ language: 'en' }); });
       await r.unmount();

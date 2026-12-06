@@ -121,7 +121,7 @@ describe('Meter number display', () => {
     }
   });
 
-  it('keeps equation plots free of a numeric title readout', async () => {
+  it('points equations at the 2D and 3D Graph instead of plotting them', async () => {
     let graph = addNode(emptyGraph(), 'equation', 0, 0, { expr: 'sin(x)' }, undefined, 'q').graph;
     graph = addNode(graph, 'meter', 200, 0, {}, undefined, 'm').graph;
     graph = wire(graph, 'q', 'eq', 'm', 'in').graph;
@@ -129,10 +129,12 @@ describe('Meter number display', () => {
     const r = meterView();
     await r.render(graph);
     try {
-      expect(engine.nodes.get('m')!.viewData.plot).toBeDefined();
-      expect(r.host.querySelector('.eqplot')).not.toBeNull();
-      expect(r.host.querySelector('.meter-num')).toBeNull();
-      expect(r.host.querySelector('button[aria-label="Open graph full size"]')).not.toBeNull();
+      const node = engine.nodes.get('m')!;
+      expect(node.viewData.plot).toBeUndefined(); // the graph lives on the 2D Graph and 3D Graph nodes now
+      expect(node.status.level).toBe('warn');
+      expect(node.status.message).toMatch(/2D Graph and 3D Graph/);
+      expect(r.host.querySelector('.eqplot')).toBeNull();
+      expect(r.host.querySelector('.node-title .meter-num')).toBeNull();
     } finally {
       await r.unmount();
     }

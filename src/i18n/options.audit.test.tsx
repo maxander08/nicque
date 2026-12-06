@@ -5,6 +5,7 @@ import { it, expect } from 'vitest';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from '../App';
+import { tr } from '../i18n';
 import { useStore } from '../state/store';
 import { MODULES, getDef } from '../core/registry';
 import { play, stop } from '../runtime/session';
@@ -86,6 +87,8 @@ it.each(['zh-Hans', 'zh-Hant'] as const)('%s: every node face on the canvas is t
   }
   stop();
   const lines = [...found.entries()].sort().map(([s, w]) => `${JSON.stringify(s)}  ←  ${[...w].slice(0, 3).join(', ')}${w.size > 3 ? ` (+${w.size - 3})` : ''}`);
+  root.unmount(); // release this language's root so the next case renders into a clean container
   expect(scanned).toBe(specs.length);
-  expect(lines.join('\n')).toBe('');
+  // A miss carries the live language state in the message, so a failure shows which language actually scanned.
+  expect(lines.join('\n'), `lang=${lang} htmlLang=${document.documentElement.lang} probe=${tr('Linear Algebra')}`).toBe('');
 }, 170000);
