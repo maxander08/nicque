@@ -6,6 +6,7 @@ import { engine, useNodeVer } from '../runtime/session';
 import { getBlob } from '../runtime/files';
 import { useStore } from '../state/store';
 import { tr } from '../i18n';
+import { localizeDuration } from '../core/duration';
 import { Icon } from './icons';
 import { saveBlob } from './saveBlob';
 import { swapSettings } from '../core/modules/combinedkit';
@@ -55,7 +56,7 @@ export function UnitConverterPanel({ node }: { node: NodeInst }) {
   return (
     <div className="field">
       {view.text !== undefined
-        ? <p className="status-line ok"><span>{String(view.src)} = <b>{String(view.text)}</b></span></p>
+        ? <p className="status-line ok"><span>{view.saidSrc ? localizeDuration(String(view.src)) : String(view.src)} = <b>{view.said ? localizeDuration(String(view.text)) : String(view.text)}</b></span></p>
         : <p className="status-line warn">{tr('Press Run to see the result.')}</p>}
       <div className="btn-row"><button type="button" className="btn sm" onClick={swap}><Icon name="redo" size={13} />{tr('Swap units')}</button></div>
     </div>

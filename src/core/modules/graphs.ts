@@ -44,7 +44,7 @@ export const graph2d: ModuleDef = {
   },
   doc: {
     summary: 'Draws an Equation as a 2D graph: its curves, y against x, on dimmed gray axes.',
-    runtime: 'The Equation input takes the NES output of an Equation node or a Calculus Engine. By default the graph uses the x and y range the Equation carries; switch on Own window to use the range and samples set here instead. Curves that use t move with the simulation time. The expand button opens the full-size graph (drag to pan, scroll or pinch to zoom, double-click to reset) and the full-screen button takes it to the whole screen.',
+    runtime: 'The Equation input takes the NES output of an Equation node or a Calculus Engine. By default the graph uses the x and y range the Equation carries; switch on Own window to use the range and samples set here instead. Curves that use t move with the simulation time. The expand button opens the full-size graph (drag to pan, scroll or pinch to zoom, double-click to reset); that window has a full-screen button that takes it to the whole screen.',
     errors: ['An input that is not an Equation (NES) gives an error.', 'A matrix or a vector is not a curve and gives an error: show it with a Projector.', 'An equation that cannot be parsed, or an x max not greater than x min, gives an error naming the problem.'],
     examples: ['Equation → 2D Graph: sin(x) drawn on its axes.', 'Calculus Engine NES → 2D Graph: a function and its derivative together.'],
   },
@@ -91,7 +91,7 @@ export const graph3d: ModuleDef = {
   },
   doc: {
     summary: 'Draws surfaces z = ƒ(x, y) as a 3D graph.',
-    runtime: 'Type the surface in the Equation setting (or connect the NES output of a Calculus Engine set to 3D); the grid is worked out over the x and y range set here. The face shows a still picture; the expand button opens the full-size graph, which you can turn, pan and zoom, and the full-screen button takes it to the whole screen.',
+    runtime: 'Type the surface in the Equation setting (or connect the NES output of a Calculus Engine set to 3D); the grid is worked out over the x and y range set here. The face shows a still picture; the expand button opens the full-size graph, which you can turn, pan and zoom; that window has a full-screen button that takes it to the whole screen.',
     errors: ['An expression that cannot be read, or a range whose max is not greater than its min, gives an error naming the problem.', 'Parts of the surface that are undefined (a pole, a square root of a negative) are left as gaps, with a warning.'],
     examples: ['sin(x) * cos(y)', 'x^2 - y^2 (a saddle)', 'exp(-(x^2 + y^2) / 4)'],
   },

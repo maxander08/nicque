@@ -7,7 +7,7 @@ import { liveRows } from '../nes/store';
 import { Markdown, MarkdownLogo, looksLikeMarkdown } from './Markdown';
 import type { ModuleDef, NodeInst } from '../core/types';
 import { SIZES } from '../core/types';
-import { localizeDuration } from '../core/duration';
+import { formatDuration, localizeDuration } from '../core/duration';
 import { SETTING_PREFIX, defaultParams, faceName, faceTitle, isSquare, isThirdParty, nodeDims, portSide } from '../core/registry';
 import { clamp, fmtNum, isImage, toText, unitFraction } from '../core/util';
 import { engine, useNodeVer } from '../runtime/session';
@@ -35,8 +35,8 @@ import { fmtCoords, placeLabel, type Place } from '../core/geo';
 import { FileFace, FilePreview, Thumb, useFileDrop } from './FilePanel';
 import { FILE_KIND_BY_TYPE, fmtBytes, fmtDuration, type FileDescriptor } from '../core/files';
 import { routeLabel } from '../core/convert';
-import { formatDec, formatOptionsOf } from '../core/decimal';
-import { readAmount } from '../core/qtyamount';
+import { formatDec, formatOptionsOf, toNumber as decNumber } from '../core/decimal';
+import { readAmount, readSpan } from '../core/qtyamount';
 import { formatUnit } from '../core/combined';
 import { EQUATION_SIZE } from '../nes/sizes';
 import { quantityRow, quantitySubRow } from '../core/qtynes';
@@ -129,20 +129,6 @@ function QuantityFace({ text, sub, dim, hideSub, plain, math }: { text: string; 
       {!hideSub && <div className="qty-sub clamp1" title={sub}>{sub || ' '}</div>}
     </div>
   );
-}
-
-/** Opens a graph node's full-size graph and takes the browser to full screen (a second press, or Esc, leaves it). Browsers that cannot do full screen keep the full-size window and say so. */
-export function openGraphFullscreen(rid: string) {
-  const st = useStore.getState();
-  const say = () => st.toast(tr('This browser wouldn’t go full screen.'), 'info');
-  if (typeof document !== 'undefined' && document.fullscreenElement) { void document.exitFullscreen().catch(() => undefined); return; }
-  st.openDialog('meter', rid);
-  const go = (left: number) => {
-    const el = document.querySelector<HTMLElement>('.modal.full');
-    if (el) { if (typeof el.requestFullscreen === 'function') el.requestFullscreen().catch(say); else say(); return; }
-    if (left > 0) setTimeout(() => go(left - 1), 50);
-  };
-  setTimeout(() => go(10), 30);
 }
 
 /** What a Number Formatter is set to do, in a few words for under its number. */
@@ -425,15 +411,14 @@ function NodeViewImpl({ node, def, selected, conn, prefix, ro }: Props) {
       );
       break;
     case 'graph2d': case 'graph3d': {
-      // The compact graph of the node: the curves, or the surface as a still picture. The expand button opens the full-size graph (pan, turn, zoom), and
-      // the full-screen button opens it and takes the browser to full screen. Nothing runs here but the drawing, and it goes with the node.
+      // The compact graph of the node: the curves, or the surface as a still picture. The expand button opens the full-size graph (pan, turn, zoom; its
+      // window has the full-screen button). Nothing runs here but the drawing, and it goes with the node.
       const three = def.type === 'graph3d';
-      const gtip = tr('Open graph full size'), ftip = tr('Show the graph full screen');
+      const gtip = tr('Open graph full size');
       body = (
         <div className="meter-wrap graph-node">
           {three ? (view.surf ? <Surface3D surf={view.surf} /> : <svg className="art meter" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><path d="M8 26 L34 12 L62 20 L90 8 M8 34 L34 22 L62 30 L90 18 M8 26 L8 34 M34 12 L34 22 M62 20 L62 30 M90 8 L90 18" fill="none" stroke="currentColor" strokeWidth="1.2" vectorEffect="non-scaling-stroke" strokeLinejoin="round" opacity=".45" /></svg>)
             : (view.plot ? <EquationPlot plot={view.plot} /> : <svg className="art meter" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><polyline points="0,30 18,25 36,13 50,9 64,13 82,25 100,30" fill="none" stroke="currentColor" strokeWidth="1.4" vectorEffect="non-scaling-stroke" strokeLinejoin="round" opacity=".45" /></svg>)}
-          {!ro && <button className="expand fs" data-interactive aria-label={ftip} title={ftip} onClick={() => openGraphFullscreen(rid)}><Icon name="fit" /></button>}
           {!ro && <button className="expand" data-interactive aria-label={gtip} title={gtip} onClick={() => useStore.getState().openDialog('meter', rid)}><Icon name="expand" /></button>}
         </div>
       );
@@ -559,9 +544,17 @@ function NodeViewImpl({ node, def, selected, conn, prefix, ro }: Props) {
     case 'actor-fileconv': body = (
       <ConverterFace route={String(view.route ?? routeLabel(params.from as FileKindId, params.to as FileKindId, String(params.format)))} name={String(view.name ?? '')} state={String(view.state ?? 'idle')} size={Number(view.size) || 0} more={more} />
     ); break;
-    case 'actor-unitconv': body = (
-      <QuantityFace math text={String(view.text ?? `${fmtNum(Number(params.amount), 6)}${params.group === 'combined' ? formatUnit(termsOf(params, 'f', termCount(params.fn))) : params.from}`)} sub={view.src !== undefined ? `← ${view.src}` : ''} dim={view.text === undefined} hideSub={!more} />
-    ); break;
+    case 'actor-unitconv': {
+      // Time said the way you say it (2h 40min) is written in the interface language, as on the Time module's face.
+      const said = (t: string, on: unknown) => (on ? localizeDuration(t) : t);
+      const idle = params.group === 'time' && params.from === 'hms'
+        ? (() => { const a = readSpan(params.span, params.spanNes); return a.ok ? formatDuration(decNumber(a.dec), { compact: true, plain: true }) : String(params.span ?? ''); })()
+        : `${fmtNum(Number(params.amount), 6)}${params.group === 'combined' ? formatUnit(termsOf(params, 'f', termCount(params.fn))) : params.from}`;
+      body = (
+        <QuantityFace math text={view.text !== undefined ? said(String(view.text), view.said) : params.group === 'time' && params.from === 'hms' ? localizeDuration(idle) : idle} sub={view.src !== undefined ? `← ${said(String(view.src), view.saidSrc)}` : ''} dim={view.text === undefined} hideSub={!more} />
+      );
+      break;
+    }
     case 'actor-numfmt': {
       const shown = typeof view.text === 'string' ? view.text : (() => { const a = readAmount(params.value, params.valueNes); return a.ok ? formatDec(a.dec, formatOptionsOf(params)).text : String(params.value); })();
       body = <QuantityFace math text={shown} sub={numFmtSub(String(view.mode ?? params.mode), Number(view.n ?? params.n))} dim={view.text === undefined} hideSub={!more} />;

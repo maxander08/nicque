@@ -1,18 +1,18 @@
 import type { Ctx, ModuleDef, ParamDef, Params } from '../types';
 import { toExactText, toText } from '../util';
 import { canon, decFromValue, formatDec, formatOptionsOf, isDec, packDec, parseDec, ratToDec, toPlain, type Dec } from '../decimal';
-import { DecError, toDec } from '../decmath';
+import { DecError, ZERO, cmp as decCmp, toDec, toNumber as decNumber } from '../decmath';
 import { DEFAULT_SYMBOLS, MAX_BASE, checkSymbols, countDigits, formatBased, parseBased } from '../baseconv';
 import { FILE_KIND_BY_ID, isFileDescriptor, type FileKindId } from '../files';
 import { SOURCE_KINDS, formatLabel, formatsOf, isKindId, requestConversion, routeLabel, targetsOf } from '../convert';
 import { PREFIXES, autoPrefixDec, fmtQuantityDec } from '../quantities';
-import { parseDuration } from '../duration';
+import { formatDuration, parseDuration } from '../duration';
 import { CONV_BY_SYM, CONV_GROUPS, CONV_GROUP_BY_ID, cFromBaseDec, cToBaseDec, ignoresPrefix, parseConv } from '../units';
 import { autoPrefixForDec, dimension, fmtCombinedDec, formatUnit, fromBaseDec as combinedFromBase, parseCombined, sameKind, siSymbol, toBaseDec as combinedToBase, type Term } from '../combined';
 import { LEGACY_GROUPS, defaultTerm, legacyTerms, readTerms, termCount, termParams, termSettings } from './combinedkit';
 import { bol, details, dnum, inp, num, out, sel, txt } from './kit';
 import { nesQuantityInput, quantityNes, quantityRow } from '../qtynes';
-import { amountParams, readAmount, readNesObject, type Amount } from '../qtyamount';
+import { amountParams, readAmount, readNesObject, readSpan, type Amount } from '../qtyamount';
 import { nesObject } from '../nesobject';
 import { toPlain as rowPlain } from '../../nes/convert';
 
@@ -116,6 +116,11 @@ const FROM_PREFIXES: [string, string][] = [[NONE, 'none (×1)'], ...PREFIX_CHOIC
 const TO_PREFIXES: [string, string][] = [[NONE, 'none (×1)'], [AUTO, 'auto (best fit)'], ...PREFIX_CHOICES];
 
 const COMBINED = 'combined';
+/** Time can also be written the way you say it (2h 40min), as the Time module does: the “h · min · s” choice of the From and To unit. It is not a unit of the table,
+ *  it stands for seconds written as hours, minutes and seconds, and only the kind Time offers it. */
+const HMS = 'hms';
+const HMS_LABEL = 'h · min · s (as you say it)';
+const takesHms = (gid: unknown) => gid === 'time';
 /** The kinds of quantity the converter offers: each one has units of its own, and “Combined units” takes the rest (speed, acceleration, viscosity …). */
 const GROUP_CHOICES: [string, string][] = [...CONV_GROUPS.filter((q) => !LEGACY_GROUPS.has(q.id)).map((q) => [q.id, q.name] as [string, string]), [COMBINED, 'Combined units']];
 const GROUP_DOC = 'The kind of quantity to convert: Length, Mass, Time, Temperature, Pressure, Energy, Area, Volume and the rest of the Quantities section, or Combined units for anything made of several units, like km/h, m/s² or N·m. Only units of that kind are offered below, since those are the only ones that can be converted into each other.';
@@ -125,6 +130,11 @@ const toDefault = (i: number) => (i === 1 ? { prefix: 'k', unit: 'm', exp: 1 } :
 const FROM_UNIT_DOC = 'The unit the amount is written in. The choices are the units of the chosen kind of quantity.';
 const FROM_PREFIX_DOC = 'SI prefix of the “From” unit, a power of ten placed in front of it: k + m is the kilometre. Units like ft, lb and psi don’t take prefixes, so it’s ignored for them.';
 const TO_UNIT_DOC = 'The unit to convert into. The choices are the units of the chosen kind of quantity.';
+const FROM_UNIT_DOC_TIME = 'The unit the amount is written in. The choices are the units of the chosen kind of quantity. “h · min · s” means the way you say it: the amount is then typed as 2 h 40 min and shown as Duration.';
+const TO_UNIT_DOC_TIME = 'The unit to convert into. The choices are the units of the chosen kind of quantity. “h · min · s” writes the result the way you say it (2h 40min), ready for a Time module; its Amount is then the total in seconds.';
+const FROM_PREFIX_DOC_TIME = 'SI prefix of the “From” unit, a power of ten placed in front of it: m + s is the millisecond. Units like min and h don’t take prefixes, so it’s ignored for them, and for “h · min · s”.';
+const TO_PREFIX_DOC_TIME = 'SI prefix of the “To” unit. “auto” picks the step of 1000 that keeps the result between 1 and 999. Ignored for units that don’t take a prefix, and for “h · min · s”.';
+const SPAN_DOC = 'How long, typed the way you’d say it: 2 h 40 min, 1h30m, 90 s, 1:30:00, 2.5 hours, 1d 4h. A plain number is seconds. Used when the Quantity pin has no signal and the From unit is “h · min · s”.';
 const TO_PREFIX_DOC = 'SI prefix of the “To” unit. “auto” picks the step of 1000 that keeps the result between 1 and 999. Ignored for units that don’t take a prefix.';
 
 /** Hidden parameters and pins used only to keep pre-Combined-Quantity Unit Converter wires working. */
@@ -162,14 +172,24 @@ function unitConverterParams(p: Params): ParamDef[] {
   }
   const gid = CONV_GROUP_BY_ID.has(String(p.group)) && !LEGACY_GROUPS.has(String(p.group)) ? String(p.group) : 'length';
   const g = CONV_GROUP_BY_ID.get(gid)!;
-  const choices = g.units.map((s) => [s, `${s} · ${CONV_BY_SYM.get(s)!.name}`] as [string, string]);
+  const spoken = takesHms(gid);
+  const plain = g.units.map((s) => [s, `${s} · ${CONV_BY_SYM.get(s)!.name}`] as [string, string]);
+  // Time can be said (2h 40min): the choice comes first, as in the Time module's Show as.
+  const choices: [string, string][] = spoken ? [[HMS, HMS_LABEL], ...plain] : plain;
+  const fromHms = spoken && p.from === HMS;
+  // The amount is a number, except for “h · min · s”, where it is a duration typed as 2 h 40 min (the Time module's Duration). The other one stays as a hidden
+  // setting, so the value is still there when a signal on the From unit pin switches between them while the program runs.
+  const hide = (q: ParamDef): ParamDef => ({ ...q, hidden: true, pin: false } as ParamDef);
+  const amount = dnum('amount', 'Amount', 1, -1e15, 1e15, 0.1, 'How much there is to convert, in the “From” unit. Used when the Quantity pin has no signal.');
+  const span = amountParams(SPAN_DOC, '1', 'Duration', 'span').map((q, i) => (i === 0 ? ({ ...q, duration: true } as ParamDef) : q));
+  const value: ParamDef[] = !spoken ? [amount] : fromHms ? [...span, hide(amount)] : [amount, ...span.map(hide)];
   return [
     sel('group', 'Quantity', 'length', GROUP_CHOICES, GROUP_DOC),
-    dnum('amount', 'Amount', 1, -1e15, 1e15, 0.1, 'How much there is to convert, in the “From” unit. Used when the Quantity pin has no signal.'),
-    sel('from', 'From unit', g.units[0], choices, FROM_UNIT_DOC),
-    sel('fromPrefix', 'From prefix', NONE, FROM_PREFIXES, FROM_PREFIX_DOC),
-    sel('to', 'To unit', g.units[1] ?? g.units[0], choices, TO_UNIT_DOC),
-    sel('toPrefix', 'To prefix', NONE, TO_PREFIXES, TO_PREFIX_DOC),
+    ...value,
+    sel('from', 'From unit', g.units[0], choices, spoken ? FROM_UNIT_DOC_TIME : FROM_UNIT_DOC),
+    sel('fromPrefix', 'From prefix', NONE, FROM_PREFIXES, spoken ? FROM_PREFIX_DOC_TIME : FROM_PREFIX_DOC),
+    sel('to', 'To unit', g.units[1] ?? g.units[0], choices, spoken ? TO_UNIT_DOC_TIME : TO_UNIT_DOC),
+    sel('toPrefix', 'To prefix', NONE, TO_PREFIXES, spoken ? TO_PREFIX_DOC_TIME : TO_PREFIX_DOC),
     ...legacyConverterParams(p),
     details('the quantity that was converted'),
   ];
@@ -297,8 +317,9 @@ function detectQuantity(v: unknown): Detected | undefined {
   const r = parseConv(/^[+-]?[\d.]/.test(text) ? text : `1${text}`, '');
   if (r.ok) return r.q ? { group: r.q.group, unit: r.q.unit, prefix: r.q.prefix } : undefined;
   // A span of time written the way you say it (2 h 40 min, 1h30m, 1:30:00) is Time, read in seconds: the To unit then
-  // falls to the first unit that is not the claimed one, seconds, so a duration comes out as 9600s.
-  if (parseDuration(text).ok) return { group: 'time', unit: 'min', prefix: '' };
+  // falls to the first unit that is not the claimed one, seconds, so a duration comes out as 9600s. On a From or To unit pin it chooses “h · min · s”: the
+  // converter then reads, or writes, the time the way you say it.
+  if (parseDuration(text).ok) return { group: 'time', unit: HMS, prefix: '' };
   return undefined;
 }
 
@@ -318,6 +339,8 @@ function detectOnPins(c: Ctx): { group?: string; from?: Detected; to?: Detected 
 function runStandardExact(c: Ctx, gid0: string, override?: { from: string; fromPrefix: string; to: string; toPrefix: string }) {
   let gid = gid0;
   let g = CONV_GROUP_BY_ID.get(gid)!;
+  // A unit of the kind, or (Time only) “h · min · s”: time as you say it.
+  const has = (u: string) => g.units.includes(u) || (takesHms(g.id) && u === HMS);
   let from = override?.from ?? c.str('from');
   let fp = prefixSym(override?.fromPrefix ?? c.str('fromPrefix'));
   let to = override?.to ?? c.str('to');
@@ -331,12 +354,15 @@ function runStandardExact(c: Ctx, gid0: string, override?: { from: string; fromP
   if (wanted && wanted !== gid) {
     if (LEGACY_GROUPS.has(wanted) || !CONV_GROUP_BY_ID.has(wanted)) return runCombined(c);
     gid = wanted; g = CONV_GROUP_BY_ID.get(gid)!;
-    if (!g.units.includes(from)) { from = g.units[0]; fp = ''; }
-    if (!g.units.includes(to)) to = g.units.find((u) => u !== (detected?.unit ?? from)) ?? g.units[0];
+    if (!has(from)) { from = g.units[0]; fp = ''; }
+    if (!has(to)) to = g.units.find((u) => u !== (detected?.unit ?? from)) ?? g.units[0];
   }
-  if (pins.from && pins.from.unit && g.units.includes(pins.from.unit)) { from = pins.from.unit; fp = pins.from.prefix; }
-  if (pins.to && g.units.includes(pins.to.unit)) { to = pins.to.unit; toPrefixPinned = pins.to.prefix || NONE; }
-  if (!g.units.includes(from)) from = g.units[0];
+  if (pins.from && pins.from.unit && has(pins.from.unit)) { from = pins.from.unit; fp = pins.from.prefix; }
+  if (pins.to && has(pins.to.unit)) { to = pins.to.unit; toPrefixPinned = pins.to.prefix || NONE; }
+  if (!has(from)) from = g.units[0];
+  // Time said as hours, minutes and seconds, in or out: seconds underneath, as in the Time module.
+  let saidIn = takesHms(g.id) && from === HMS;
+  const saidOut = takesHms(g.id) && to === HMS;
   let amount: Dec;
   let parsedBase: Dec | undefined;
   if (c.has('in')) {
@@ -344,13 +370,13 @@ function runStandardExact(c: Ctx, gid0: string, override?: { from: string; fromP
     if (typeof v === 'string') {
       const r = parseConv(v, '');
       if (r.ok) {
-        if (r.q) { from = r.q.unit; fp = r.q.prefix; amount = r.q.dec; parsedBase = r.q.baseDec; } else amount = r.dec;
+        if (r.q) { from = r.q.unit; fp = r.q.prefix; amount = r.q.dec; parsedBase = r.q.baseDec; saidIn = false; } else amount = r.dec;
       } else {
         // Not one amount and one unit: a span of time (2h 40min) is read as seconds, the base of Time.
         const dur = parseDuration(v);
         const sec = dur.ok ? parseDec(String(dur.seconds)) : undefined;
         if (!sec?.ok) return c.fail(r.error);
-        from = 's'; fp = '';
+        from = 's'; fp = ''; saidIn = true;
         amount = sec.dec; parsedBase = sec.dec;
       }
     } else {
@@ -358,13 +384,34 @@ function runStandardExact(c: Ctx, gid0: string, override?: { from: string; fromP
       if (!x) return c.fail('The Quantity pin needs text like 5280ft or a number.');
       amount = x;
     }
+  } else if (saidIn) {
+    // The Duration setting (typed as 2 h 40 min). When a signal on the From unit pin turned a numeric converter into “h · min · s”, the Amount setting is still the one in use, in seconds.
+    const useAmount = !c.has('p:span') && (c.has('p:amount') || c.has('p:from'));
+    if (useAmount) amount = c.dec('amount');
+    else { const a = readSpan(c.str('span'), c.str('spanNes')); if (!a.ok) return c.fail(a.error); amount = a.dec; }
   } else amount = c.dec('amount');
+  // “h · min · s” stands for seconds: no unit table entry and no prefix.
+  const fromUnit = from === HMS ? 's' : from;
+  if (from === HMS) fp = '';
   // A prefix explicitly typed with a non-prefixable unit (for example 1kft) is valid input; only the From prefix setting is ignored.
-  if (parsedBase === undefined && ignoresPrefix(from)) fp = '';
-  const base = parsedBase ?? cToBaseDec(amount, fp, from)!;
+  if (parsedBase === undefined && ignoresPrefix(fromUnit)) fp = '';
+  const base = parsedBase ?? cToBaseDec(amount, fp, fromUnit)!;
+  if ((saidIn || saidOut) && decCmp(base, ZERO) < 0) return c.fail('A time can’t be negative.');
   const choice = toPrefixPinned ?? choice0;
   let tp = prefixSym(choice);
-  if (!g.units.includes(to)) return c.fail(`“${to}” isn’t a unit of ${g.name.toLowerCase()}.`);
+  if (!has(to)) return c.fail(`“${to}” isn’t a unit of ${g.name.toLowerCase()}.`);
+  const srcText = saidIn ? formatDuration(decNumber(base), { compact: true, plain: true }) : fmtQuantityDec(canon(amount), fp, fromUnit);
+  if (saidOut) {
+    // Written the way you say it, exactly as the Time module writes it: 2h 40min. Amount is the total in seconds.
+    const text = formatDuration(decNumber(base), { compact: true, plain: true });
+    c.emit('quantity', text);
+    c.emit('nes', quantityNes(text));
+    c.emit('amount', packDec(canon(base)));
+    c.emit('unit', 's');
+    c.emit('base', packDec(canon(base)));
+    c.view({ text, src: srcText, from: saidIn ? HMS_LABEL : fp + fromUnit, to: HMS_LABEL, group: g.name, said: true, saidSrc: saidIn });
+    return;
+  }
   if (ignoresPrefix(to)) tp = '';
   else if (choice === AUTO) tp = autoPrefixDec(cFromBaseDec(base, '', to)!);
   const result = canon(cFromBaseDec(base, tp, to)!);
@@ -374,7 +421,7 @@ function runStandardExact(c: Ctx, gid0: string, override?: { from: string; fromP
   c.emit('amount', packDec(result));
   c.emit('unit', tp + to);
   c.emit('base', packDec(canon(base)));
-  c.view({ text, src: fmtQuantityDec(canon(amount), fp, from), from: fp + from, to: tp + to, group: g.name });
+  c.view({ text, src: srcText, from: saidIn ? HMS_LABEL : fp + fromUnit, to: tp + to, group: g.name, saidSrc: saidIn });
 }
 
 const unitConverter: ModuleDef = {

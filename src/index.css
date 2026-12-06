@@ -282,7 +282,6 @@ fieldset.driven { margin: 0; padding: 0; border: 0; min-width: 0; opacity: 0.5; 
 .expand svg { width: 12px; height: 12px; display: block; }
 /* Like the Calculus steppers, the button shows only while its module is hovered, selected or focused (always on touch screens). */
 .node:hover .expand, .node.sel .expand, .node.wire-over .expand, .expand:focus-visible { opacity: 1; pointer-events: auto; }
-.expand.fs { right: 27px; }
 .expand:hover { background: #262626; border-color: #ffffff88; }
 /* The Engines' buttons are stacked from the bottom edge in 21 px steps (18 px tall, 3 px apart) by EngineButtons, which sets `bottom` for each. */
 .expand.shape svg { animation: fade-in var(--dur-micro) var(--ease) both; }

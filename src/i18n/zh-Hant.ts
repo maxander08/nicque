@@ -4,7 +4,6 @@ export const zhHant: Record<string, string> = {
  "2D Graph": "二維圖",
  "3D Graph": "三維圖",
  "Own window": "自定義視窗",
- "Show the graph full screen": "全屏顯示圖形",
  "Quantity (NES)": "數量（NES）",
  "y(x) (NES)": "y(x)（NES）",
  "The Equation input needs an NES object from an Equation node or a Calculus Engine.": "“方程”輸入需要來自方程節點或微積分引擎的 NES 物件。",
