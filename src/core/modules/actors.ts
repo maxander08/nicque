@@ -10,7 +10,10 @@ import { CONV_BY_SYM, CONV_GROUPS, CONV_GROUP_BY_ID, cFromBaseDec, cToBaseDec, i
 import { autoPrefixForDec, dimension, fmtCombinedDec, formatUnit, fromBaseDec as combinedFromBase, parseCombined, sameKind, siSymbol, toBaseDec as combinedToBase, type Term } from '../combined';
 import { LEGACY_GROUPS, defaultTerm, legacyTerms, readTerms, termCount, termParams, termSettings } from './combinedkit';
 import { bol, details, dnum, inp, num, out, sel, txt } from './kit';
-import { nesQuantityInput, quantityNes } from '../qtynes';
+import { nesQuantityInput, quantityNes, quantityRow } from '../qtynes';
+import { amountParams, readAmount, readNesObject, type Amount } from '../qtyamount';
+import { nesObject } from '../nesobject';
+import { toPlain as rowPlain } from '../../nes/convert';
 
 // The Actors section: modules that carry out one predefined job. Like every module they keep their settings in the inspector and
 // show each of them as a setting pin on the node (the registry derives the pins from the parameter list), so a signal can choose
@@ -388,7 +391,7 @@ const NF_ROUNDING: [string, string][] = [
 const numberFormatter: ModuleDef = {
   type: 'actor-numfmt', operands: ['in'], name: 'Number Formatter', caption: 'Number Formatter', category: 'Actors', family: 'actor', glyph: 'FMT', size: 'square', source: true,
   keywords: 'number format formatter round rounding decimal places digits significant figures scientific engineering notation exponent mantissa precision truncate ceiling floor banker',
-  inputs: [inp('in', 'Number', 'any', 'The number to format. Text keeps every digit it has (for example the Text output of a Decimal), so the rounding is done once, on the full value. A plain number is read by its shortest exact text. It replaces Value while it’s connected.', 'top', true)],
+  inputs: [inp('in', 'Number', 'any', 'The number to format: text, a number, or an NES object (an Equation’s y(x) (NES), a Quantity, a calculation like 1/3). Text keeps every digit it has (for example the Text output of a Decimal), so the rounding is done once, on the full value. A plain number is read by its shortest exact text. It replaces Value while it’s connected.', 'top', true)],
   outputs: [
     out('text', 'Formatted', 'text', 'The number written as text in the chosen format, like 3.14, 1.235e+3 or 12.35e+3. Every digit you asked for is there, trailing zeros included.', 'bottom'),
     out('number', 'Number', 'num', 'The rounded value as a number, with every digit of it. The arithmetic nodes carry on from exactly this value.', 'bottom'),
@@ -396,7 +399,7 @@ const numberFormatter: ModuleDef = {
     out('exponent', 'Exponent', 'num', 'The power of ten that goes with Mantissa. In engineering notation it’s always a multiple of three.', 'right'),
   ],
   params: [
-    txt('value', 'Value', '1234.56789', 'The number to format, with as many digits as you like. Used when the Number pin has no signal.', { maxLength: 5000, placeholder: 'Any number, any number of digits' }),
+    ...amountParams('The number to format, with as many digits as you like. Used when the Number pin has no signal.', '1234.56789', 'Value', 'value', { maxLength: 5000, placeholder: 'Any number, any number of digits' }),
     sel('mode', 'Format', 'places', NF_MODES, 'What to do with the number. Round to n decimal places and Round to n significant digits shorten it. Scientific and Engineering notation write it with a power of ten. Exact only rewrites it and drops nothing.'),
     num('n', 'Digits (n)', 2, 0, Infinity, 1, 'How many decimal places (Round to n decimal places) or significant digits (the other formats) to keep. For decimal places, 0 gives a whole number. For significant digits and the two notations, 0 means keep every digit.'),
     sel('rounding', 'Rounding', 'nearest', NF_ROUNDING, 'How to round a number that doesn’t fit. It decides what 2.5 and −2.5 become at 0 places, and whether a leftover digit pushes the last kept digit up.'),
@@ -407,22 +410,32 @@ const numberFormatter: ModuleDef = {
   run(c) {
     const viaPin = c.has('in');
     const src = viaPin ? c.get('in') : c.str('value');
-    const r = decFromValue(src);
+    // A number keeps every digit it is written with. An NES object (an Equation's value, a Quantity) or an expression (1/3, √2, 25!) is worked out exactly first.
+    let r: { ok: true; dec: Dec } | { ok: false; error: string };
+    if (viaPin) {
+      const direct = decFromValue(src);
+      const nes: Amount | null = direct.ok ? null : readNesObject(src) ?? (typeof src === 'string' ? readAmount(src) : null);
+      r = direct.ok ? direct : nes?.ok ? nes : { ok: false, error: `“${toText(src).slice(0, 40)}” isn’t a number, so it can’t be formatted.` };
+    } else r = readAmount(c.str('value'), c.str('valueNes'));
     if (!r.ok) {
       c.view({ state: 'error' });
-      return c.fail(`${viaPin ? `“${toText(src).slice(0, 40)}”` : 'This'} isn’t a number, so it can’t be formatted.`);
+      return c.fail(r.error);
     }
-    const f = formatDec(r.dec, formatOptionsOf(c.params));
+    const opts = formatOptionsOf(c.params);
+    const f = formatDec(r.dec, opts);
     c.emit('text', f.text);
     c.emit('number', packDec(f.rounded));
     const m = parseDec(f.mantissa);
     c.emit('mantissa', m.ok ? packDec(m.dec) : undefined);
     c.emit('exponent', f.exponent);
+    // The same number as NES mathematics: a power of ten is a real superscript (1.235 × 10³), whatever the text style says.
+    const row = quantityRow(formatDec(r.dec, { ...opts, style: 'x10' }).text);
+    c.emit('nes', nesObject([row], [rowPlain(row.filter((n) => n.v !== '…'))]));
     c.view({ text: f.text, mode: c.str('mode'), n: c.num('n') });
   },
   doc: {
     summary: 'Rounds a number to n decimal places or n significant digits, or writes it in scientific or engineering notation. This is the only place where numbers get rounded.',
-    runtime: 'Takes the number on the Number pin (or the Value setting), keeps every digit it has, and applies the chosen Format once. The result comes out as text on Formatted, as a number on Number, and as Mantissa and Exponent. Decimals never round by themselves, so wire a Decimal’s Text output here to round it exactly, however many digits it has. Every setting is also a pin on the left, so signals can change the number of digits while the program runs.',
+    runtime: 'Takes the number on the Number pin (or the Value setting, which is an NES equation: 1234.5, 1/3, √2 or 25! are all worked out exactly), keeps every digit it has, and applies the chosen Format once. The result comes out as text on Formatted, as a number on Number, as Mantissa and Exponent, and as an NES object on Formatted (NES), where a power of ten is a real superscript. Decimals never round by themselves, so wire a Decimal’s Text output here to round it exactly, however many digits it has. Every setting is also a pin on the left, so signals can change the number of digits while the program runs.',
     errors: [
       'An input that isn’t a number (for example “1,5” with a comma, or “abc”) gives an error.',
     ],
@@ -433,6 +446,9 @@ const numberFormatter: ModuleDef = {
     ],
   },
 };
+
+/** The Number Formatter also sends the formatted number out as an NES object, set as mathematics. */
+const numberFormatterNes: ModuleDef = { ...numberFormatter, outputs: [...numberFormatter.outputs, out('nes', 'Formatted (NES)', 'nes', 'The formatted number as an NES object: set as mathematics, with scientific and engineering notation written as a real power of ten (1.235 × 10³). It can feed an Equation, a Quantities module, a Projector or another Number Formatter.', 'bottom')] };
 
 // ---- Base Converter --------------------------------------------------------------------------------------------------------
 
@@ -502,4 +518,4 @@ const baseConverter: ModuleDef = {
 
 /** The Unit Converter also sends the converted quantity out as an NES object (mathematical notation); the Base Converter is left as it was. */
 const unitConverterNes: ModuleDef = { ...unitConverter, outputs: [...unitConverter.outputs, out('nes', 'Quantity (NES)', 'nes', 'The converted quantity as an NES object: the amount and its unit set as mathematics, with the text form kept beside it. It can feed an Equation, a Projector or a Quantities module.', 'right')] };
-export const actors: ModuleDef[] = [fileConverter, unitConverterNes, numberFormatter, baseConverter];
+export const actors: ModuleDef[] = [fileConverter, unitConverterNes, numberFormatterNes, baseConverter];

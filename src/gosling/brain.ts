@@ -109,9 +109,10 @@ function parseSettings(def: ModuleDef, text: string, raw: string): Record<string
     const tp = params.find((p) => p.kind === 'text' && /text|value|note|content|message|title|label|author/i.test(p.key)) ?? params.find((p) => p.kind === 'text');
     if (tp) out[tp.key] = quoted[1];
   }
-  const dur = params.find((p) => p.kind === 'number' && p.time === 's' && (p.key === 'duration' || p.key === 'span'));
+  // A Time module's Duration is an NES expression now (text, in seconds); every other duration is still a number setting.
+  const dur = params.find((p) => (p.kind === 'number' && p.time === 's' && (p.key === 'duration' || p.key === 'span')) || (p.kind === 'text' && p.key === 'span' && !!p.nesKey));
   const secs = durationSeconds(t) ?? (dur ? clockDurationSeconds(raw) : null);
-  if (dur && secs !== null) out[dur.key] = secs;
+  if (dur && secs !== null) out[dur.key] = secs; // a number: the setting reads it as seconds either way
   const byLen = [...params].sort((a, b) => b.label.length - a.label.length);
   for (const p of byLen) {
     if (p.key in out) continue;

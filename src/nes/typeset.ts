@@ -44,13 +44,13 @@ export function covered(cp: number): boolean {
 
 export type PathStep = { i: number; slot: string };
 export type Item =
-  | { k: 't'; s: string; x: number; y: number; z: number; b?: boolean }
+  | { k: 't'; s: string; x: number; y: number; z: number; b?: boolean; /** A unit symbol: set extra bold and in a lighter colour (see Node.a.u). */ u?: boolean }
   | { k: 'p'; d: string; w: number; fill?: boolean }
   | { k: 'r'; x: number; y: number; w: number; h: number; dashed?: boolean };
 export interface Stop { path: PathStep[]; index: number; x: number; y0: number; y1: number }
 export interface Box { w: number; a: number; d: number; items: Item[]; stops: Stop[] }
 /** `bold` is inherited down the tree: a node with the attribute `b` makes everything inside it (scripts, fractions, matrix cells …) bold. */
-export interface Ctx { size: number; fd: number; path: PathStep[] | null; edit: boolean; miss: Set<string>; bold?: boolean }
+export interface Ctx { size: number; fd: number; path: PathStep[] | null; edit: boolean; miss: Set<string>; bold?: boolean; /** Inside a unit (Node.a.u): inherited down the tree like bold. */ unit?: boolean }
 
 const f = (n: number) => String(Math.round(n * 1000) / 1000);
 const empty = (): Box => ({ w: 0, a: 0, d: 0, items: [], stops: [] });
@@ -163,7 +163,7 @@ function textBox(str: string, ctx: Ctx, size = ctx.size): Box {
   const chars = Array.from(str);
   const b: Box = { w: chars.length * ADV * size, a: ASC * size, d: DESC * size, items: [], stops: [] };
   let run = '', runX = 0;
-  const flush = () => { if (run) { b.items.push({ k: 't', s: run, x: runX, y: 0, z: size, ...(ctx.bold ? { b: true } : {}) }); run = ''; } };
+  const flush = () => { if (run) { b.items.push({ k: 't', s: run, x: runX, y: 0, z: size, ...(ctx.bold ? { b: true } : {}), ...(ctx.unit ? { u: true } : {}) }); run = ''; } };
   chars.forEach((ch, i) => {
     const x = i * ADV * size;
     const cp = ch.codePointAt(0)!;
@@ -171,7 +171,7 @@ function textBox(str: string, ctx: Ctx, size = ctx.size): Box {
     flush();
     const g = geo(ch, x, size);
     if (g) {
-      if (g.glyph) { const bb = ctx.bold ? { b: true } : {}; b.items.push({ k: 't', s: g.glyph, x, y: 0, z: size, ...bb }); if (g.dbl) b.items.push({ k: 't', s: g.glyph, x: x + g.dbl * size, y: 0, z: size, ...bb }); }
+      if (g.glyph) { const bb = { ...(ctx.bold ? { b: true } : {}), ...(ctx.unit ? { u: true } : {}) }; b.items.push({ k: 't', s: g.glyph, x, y: 0, z: size, ...bb }); if (g.dbl) b.items.push({ k: 't', s: g.glyph, x: x + g.dbl * size, y: 0, z: size, ...bb }); }
       for (const d of g.paths) b.items.push({ k: 'p', d, w: (ch === '√' || ch === '∫' ? STEM_BOLD : STEM) * size });
     } else { ctx.miss.add(ch); b.items.push({ k: 'r', x: x + 0.06 * size, y: -CAP * size, w: (ADV - 0.12) * size, h: CAP * size, dashed: true }); }
   });
@@ -213,7 +213,7 @@ const sub1 = (ctx: Ctx, i: number, slot: string, scale = 1, fd = ctx.fd): Ctx =>
 const cache = new WeakMap<Row, Map<string, Box>>();
 
 export function layoutRow(row: Row, ctx: Ctx, forcePh = true): Box {
-  const key = `${f(ctx.size)}|${ctx.fd}|${forcePh ? 1 : 0}|${ctx.bold ? 'b' : ''}`;
+  const key = `${f(ctx.size)}|${ctx.fd}|${forcePh ? 1 : 0}|${ctx.bold ? 'b' : ''}${ctx.unit ? 'u' : ''}`;
   if (!ctx.path && !ctx.edit && row.length) { const hit = cache.get(row)?.get(key); if (hit) { void hit; /* cached boxes carry no stops, safe to reuse */ return hit; } }
   const s = ctx.size;
   const b: Box = { w: 0, a: ASC * s, d: DESC * s, items: [], stops: [] };
@@ -241,7 +241,9 @@ export function layoutRow(row: Row, ctx: Ctx, forcePh = true): Box {
     x += pre;
     // A bold node makes its whole subtree bold (its text in the bold face, its drawn strokes heavier); inside one already, nothing more is added.
     const own = !!n.a?.b && !ctx.bold;
-    const nb = layoutNode(n, i, own ? { ...ctx, bold: true } : ctx);
+    // A unit symbol (Node.a.u) is set in its own style, and so is everything inside it (its exponent).
+    const inUnit = !!n.a?.u && !ctx.unit;
+    const nb = layoutNode(n, i, own || inUnit ? { ...ctx, ...(own || inUnit ? { bold: true } : {}), ...(inUnit ? { unit: true } : {}) } : ctx);
     if (own) nb.items = nb.items.map((it) => (it.k === 'p' ? { ...it, w: it.w * BOLD_STROKE } : it));
     put(b, nb, x, 0);
     x += nb.w;

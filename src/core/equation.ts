@@ -2,7 +2,10 @@
 // sampler used by the Equation node and the Meter's graph view. Pure logic, testable in Node.
 
 import { exactAlgebra, type ExactFn } from './equationexact';
-import type { Row } from '../nes/model';
+import { CONST_NAMES, GREEK_TO_NAME, type Node, type Row } from '../nes/model';
+import { fromPlain, toPlain as rowToPlain } from '../nes/convert';
+import { DecError } from './decmath';
+import { parseDec } from './decimal';
 
 // ---- evaluation -----------------------------------------------------------------------------------------------
 
@@ -57,6 +60,23 @@ const FUNCS: Record<string, [(...a: number[]) => number, number, number]> = {
   sqr: [(a) => (a - Math.floor(a) < 0.5 ? 1 : -1), 1, 1],
 };
 export const FUNCTION_NAMES = Object.keys(FUNCS);
+
+/** Functions an NES expression can use that the typed-text reader does not list (kept out of FUNCS so the documented list is unchanged). */
+const LANCZOS = [676.5203681218851, -1259.1392167224028, 771.32342877765313, -176.61502916214059, 12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7];
+const gammaD = (z: number): number => {
+  if (z < 0.5) return Math.PI / (Math.sin(Math.PI * z) * gammaD(1 - z));
+  z -= 1;
+  let a = 0.99999999999980993;
+  const t = z + 7.5;
+  for (let i = 0; i < LANCZOS.length; i++) a += LANCZOS[i] / (z + i + 1);
+  return Math.sqrt(2 * Math.PI) * Math.pow(t, z + 0.5) * Math.exp(-t) * a;
+};
+const factD = (a: number): number => {
+  if (Number.isInteger(a)) { if (a < 0) return NaN; if (a > 170) return Infinity; let r = 1; for (let i = 2; i <= a; i++) r *= i; return r; }
+  return gammaD(a + 1);
+};
+const EXTRA: Record<string, [(...a: number[]) => number, number, number]> = { fact: [factD, 1, 1] };
+const funcInfo = (name: string) => FUNCS[name] ?? EXTRA[name];
 export const CONSTANT_NAMES = Object.keys(CONSTS);
 
 type Tok = { k: 'num'; v: number; s: string } | { k: 'id'; v: string } | { k: 'op'; v: string } | { k: 'end' };
@@ -123,7 +143,7 @@ export interface Algebra<T> {
   call(name: string, args: T[]): T;
 }
 
-const doubles: Algebra<EvalFn> = {
+export const doubles: Algebra<EvalFn> = {
   num: (_s, c) => () => c,
   x: () => (v) => v.x,
   t: () => (v) => v.t,
@@ -136,7 +156,7 @@ const doubles: Algebra<EvalFn> = {
   mod: (a, b) => (v) => ((a(v) % b(v)) + b(v)) % b(v),
   pow: (a, b) => (v) => Math.pow(a(v), b(v)),
   call: (name, args) => {
-    const impl = FUNCS[name][0];
+    const impl = funcInfo(name)[0];
     if (args.length === 1) { const [a] = args; return (v) => impl(a(v)); }
     return (v) => impl(...args.map((f) => f(v)));
   },
@@ -246,6 +266,13 @@ export function compileExpr(source: string): Compiled {
     // The same expression again, worked out on exact decimals for the y(x) output (the parse cannot fail now: it just succeeded).
     return { ok: true, fn, usesX, usesT, text, exact: parseWith(text, exactAlgebra()).value };
   } catch (err) {
+    // The text reader is the narrower one: when it cannot read what the structure reader can (5!, θ, a bracketed list …), the structure decides.
+    const read = fromPlain(text);
+    if (!read.error) {
+      const info = analyseRow(read.row);
+      if (info.kind === 'curve') return info.compiled;
+      if (info.kind === 'error') return { ok: false, error: info.error };
+    }
     return { ok: false, error: err instanceof Error ? err.message : String(err) };
   }
 }
@@ -296,8 +323,17 @@ export function samplePlot(eq: EquationData): { ok: true; plot: Plot } | { ok: f
   const n = Math.max(2, Math.min(4000, Math.round(eq.samples) || 200));
   const curves: Curve[] = [];
   let usesT = false;
-  for (const expr of eq.exprs) {
-    const c = compileExpr(expr);
+  for (let ei = 0; ei < eq.exprs.length; ei++) {
+    const expr = eq.exprs[ei];
+    // The structure, when there is one, is the truth: it is read as structure, so the plot and the node's own check agree.
+    const row = eq.nes && eq.nes.length === eq.exprs.length ? eq.nes[ei] : undefined;
+    let c: Compiled;
+    if (row && row.length) {
+      const info = analyseRow(row);
+      if (info.kind === 'object') return { ok: false, error: 'A matrix, vector or bar is data to read, not a curve to draw. Send it to a Projector.' };
+      if (info.kind === 'display') return { ok: false, error: info.note };
+      c = info.kind === 'curve' ? info.compiled : { ok: false, error: info.kind === 'error' ? info.error : 'The equation is empty.' };
+    } else c = compileExpr(expr);
     if (!c.ok) return { ok: false, error: `“${expr}”: ${c.error}` };
     usesT ||= c.usesT;
     const ys: (number | null)[] = [];
@@ -340,4 +376,226 @@ export function niceTicks(lo: number, hi: number, target = 5): number[] {
   const out: number[] = [];
   for (let v = Math.ceil(lo / step) * step; v <= hi + step * 1e-9; v += step) out.push(Math.abs(v) < step * 1e-9 ? 0 : Number(v.toPrecision(12)));
   return out;
+}
+
+// ---- NES rows ---------------------------------------------------------------------------------------------------------
+// An Equation is edited as NES structure, so it is read as structure: `compileRow` walks the row itself (fractions, powers, roots,
+// brackets, factorials, Greek names …) and builds the same two closures as the text reader: one in doubles for the plot, one on
+// exact decimals for every value other modules calculate with. Nothing is turned into text and read back, so a construct the text
+// reader could not tokenise (a “:”, a “!”, a Greek letter) is never mistaken for a mistake in the expression.
+//
+// `analyseRow` is the ONE place that decides what a row is: nothing, a curve, data to show (matrix, vector, bars, cases), a
+// construct that is drawn but not worked out, or a real mistake. The node, the inspector's message, the graphs and the Quantities
+// amount all read its answer, so they can never disagree about whether an expression is wrong.
+
+export class RowError extends Error {}
+const REL_OPS = new Set(['=', '≠', '<', '>', '≤', '≥', '≈']);
+const ROW_ALIAS: Record<string, string> = { arcsin: 'asin', arccos: 'acos', arctan: 'atan', arctan2: 'atan2', gamma: 'fact' };
+const latin = (v: string) => GREEK_TO_NAME[v] ?? v;
+const nameOf = (row: Row): string | null => {
+  let s = '';
+  for (const n of row) { if (n.t === 'num' || n.t === 'id') s += latin(n.v ?? ''); else return null; }
+  return s;
+};
+const KIND_NAMES: Record<string, string> = { big: 'summation, product or integral', lim: 'limit', deriv: 'derivative', matrix: 'matrix', cases: 'piecewise definition', over: 'bar or vector arrow' };
+
+interface RowState { usesX: boolean; usesT: boolean; vars: boolean }
+
+function buildRow<T>(row: Row, A: Algebra<T>, st: RowState, top = false): T {
+  // “y = …” and “f(x) = …” on the left are only a label; any other relation is an equation, not an expression to evaluate.
+  const rel = row.findIndex((n) => n.t === 'op' && REL_OPS.has(n.v ?? ''));
+  if (rel >= 0) {
+    const lhs = row.slice(0, rel);
+    const label = nameOf(lhs);
+    const fx = lhs.length === 2 && lhs[0].t === 'id' && lhs[1].t === 'group';
+    if (top && row[rel].v === '=' && (label?.toLowerCase() === 'y' || fx)) return buildRow(row.slice(rel + 1), A, st, false);
+    throw new RowError('This is an equation or inequality, not an expression to evaluate.');
+  }
+  if (row.length === 0) throw new RowError('The equation is empty.');
+  let p = 0;
+  const peekOp = () => (row[p]?.t === 'op' ? row[p].v : undefined);
+  const startsOperand = () => p < row.length && row[p].t !== 'op';
+  const slotOf = (n: Node, k: string, what: string): Row => {
+    const r = n.s?.[k] ?? [];
+    if (!r.length) throw new RowError(`The ${what} has an empty box.`);
+    return r;
+  };
+  const sum = (): T => {
+    let l = term();
+    for (;;) {
+      const v = peekOp();
+      if (v === '+') { p++; const a = l; l = A.add(a, term()); }
+      else if (v === '−' || v === '-') { p++; const a = l; l = A.sub(a, term()); }
+      else return l;
+    }
+  };
+  const term = (): T => {
+    let l = unary();
+    for (;;) {
+      const v = peekOp();
+      const a = l;
+      if (v === '×' || v === '·' || v === '*') { p++; l = A.mul(a, unary()); }
+      else if (v === '÷' || v === '/') { p++; l = A.div(a, unary()); }
+      else if (v === '%') { p++; l = A.mod(a, unary()); }
+      else if (startsOperand()) l = A.mul(a, unary());
+      else return l;
+    }
+  };
+  const unary = (): T => {
+    const v = peekOp();
+    if (v === '−' || v === '-') { p++; return A.neg(unary()); }
+    if (v === '+') { p++; return unary(); }
+    if (v === '±') throw new RowError('± gives two values, so it is not evaluated.');
+    return postfix();
+  };
+  const postfix = (): T => {
+    let a = atom();
+    while (peekOp() === '!') { p++; a = A.call('fact', [a]); }
+    return a;
+  };
+  const argsOf = (inner: Row): T[] => {
+    const parts: Row[] = [[]];
+    for (const n of inner) { if (n.t === 'op' && n.v === ',') parts.push([]); else parts[parts.length - 1].push(n); }
+    if (parts.length === 1 && parts[0].length === 0) return [];
+    return parts.map((r) => buildRow(r, A, st));
+  };
+  const name = (raw: string): T => {
+    const lname = raw.toLowerCase();
+    if (lname === 'x' || lname === 't') {
+      if (!st.vars) throw new RowError(`Unknown name “${raw}”. Here you can use numbers, constants (${CONSTANT_NAMES.join(', ')}) and functions.`);
+      if (lname === 'x') { st.usesX = true; return A.x(); }
+      st.usesT = true; return A.t();
+    }
+    if (lname in CONSTS) return A.konst(lname);
+    if (funcInfo(lname)) throw new RowError(`“${raw}” is a function: write ${raw}(…).`);
+    throw new RowError(st.vars
+      ? `Unknown name “${raw}”. Use x, t, a constant (${CONSTANT_NAMES.join(', ')}) or a function.`
+      : `Unknown name “${raw}”. Here you can use numbers, constants (${CONSTANT_NAMES.join(', ')}) and functions.`);
+  };
+  const atom = (): T => {
+    const n = row[p];
+    if (!n) throw new RowError('The equation ends too early.');
+    if (n.t === 'op') throw new RowError(`Unexpected “${n.v}”.`);
+    p++;
+    switch (n.t) {
+      case 'num': {
+        const r = parseDec(n.v ?? '');
+        if (!r.ok) throw new RowError(`“${n.v}” is not a number.`);
+        return A.num(n.v ?? '', Number(n.v));
+      }
+      case 'id': {
+        const raw = latin(n.v ?? '');
+        // a run of x and t letters (xt, xx) is a product of them, as in 2xt
+        if (raw.length > 1 && /^[xtXT]+$/.test(raw) && st.vars) return [...raw].map((ch) => name(ch)).reduce((a, b) => A.mul(a, b));
+        return name(raw);
+      }
+      case 'const': {
+        const c = CONST_NAMES[n.v ?? ''] ?? n.v ?? '';
+        if (c === 'inf') throw new RowError('∞ is not a number, so it cannot be calculated with.');
+        return name(c);
+      }
+      case 'fn': {
+        const raw = n.v ?? '';
+        let fname = ROW_ALIAS[raw] ?? raw;
+        let args: T[];
+        if (row[p]?.t === 'group') { args = argsOf(row[p].s?.x ?? []); p++; } else args = [unary()];
+        const one = (): T => { if (args.length !== 1) throw new RowError(`${fname}() takes 1 argument, got ${args.length}.`); return args[0]; };
+        if (fname === 'sec') return A.div(A.num('1', 1), A.call('cos', [one()]));
+        if (fname === 'csc') return A.div(A.num('1', 1), A.call('sin', [one()]));
+        if (fname === 'cot') { const a = one(); return A.div(A.call('cos', [a]), A.call('sin', [a])); }
+        if (fname === 'log' && args.length === 2) return A.div(A.call('ln', [args[1]]), A.call('ln', [args[0]]));
+        if (fname === 'cbrt' && args.length !== 1) throw new RowError(`cbrt() takes 1 argument, got ${args.length}.`);
+        const info = funcInfo(fname);
+        if (!info) throw new RowError(`The function ${fname}() is not available here.`);
+        fname = fname.toLowerCase();
+        const [, lo, hi] = info;
+        if (args.length < lo || args.length > hi) {
+          const want = lo === hi ? String(lo) : hi > 50 ? `${lo} or more` : `${lo}–${hi}`;
+          throw new RowError(`${fname}() takes ${want} argument${hi === 1 ? '' : 's'}, got ${args.length}.`);
+        }
+        return A.call(fname, args);
+      }
+      case 'frac': return A.div(buildRow(slotOf(n, 'n', 'fraction'), A, st), buildRow(slotOf(n, 'd', 'fraction'), A, st));
+      case 'pow': return A.pow(buildRow(slotOf(n, 'b', 'power'), A, st), buildRow(slotOf(n, 'e', 'power'), A, st));
+      case 'sub': {
+        const b = nameOf(n.s?.b ?? []), i = nameOf(n.s?.i ?? []);
+        if (!b || !i) throw new RowError('A subscript is only evaluated when it names a variable, like x₁.');
+        return name(`${b}_${i}`);
+      }
+      case 'root': {
+        const x = buildRow(slotOf(n, 'x', 'root'), A, st);
+        if (!n.s?.n) return A.call('sqrt', [x]);
+        const k = buildRow(slotOf(n, 'n', 'root'), A, st);
+        const kt = nameOf(n.s.n);
+        if (kt === '2') return A.call('sqrt', [x]);
+        if (kt === '3') return A.call('cbrt', [x]);
+        return A.pow(x, A.div(A.num('1', 1), k));
+      }
+      case 'group': {
+        const inner = n.s?.x ?? [];
+        const open = String(n.a?.o ?? '(');
+        if (!inner.length) throw new RowError('The brackets are empty.');
+        if (open === '|' || open === '‖') return A.call('abs', [buildRow(inner, A, st)]);
+        const parts = argsOf(inner);
+        if (parts.length !== 1) throw new RowError('A list in brackets is not a single value.');
+        return parts[0];
+      }
+      default:
+        throw new RowError(`The ${KIND_NAMES[n.t] ?? n.t} is drawn here, but it is not worked out by this evaluator.`);
+    }
+  };
+  const value = sum();
+  if (p < row.length) { const n = row[p]; throw new RowError(`Unexpected “${n.t === 'op' ? n.v : n.v ?? n.t}”.`); }
+  return value;
+}
+
+/** Compile one NES row. `vars: false` is for a plain number (a Quantities amount): x and t are then names nobody defined. */
+export function compileRow(row: Row, o: { vars?: boolean; precision?: number } = {}): Compiled {
+  const st = (): RowState => ({ usesX: false, usesT: false, vars: o.vars !== false });
+  try {
+    const a = st();
+    const fn = buildRow(row, doubles, a, true);
+    const exact = buildRow(row, exactAlgebra(o.precision), st(), true);
+    return { ok: true, fn, exact, usesX: a.usesX, usesT: a.usesT, text: rowToPlain(row) };
+  } catch (err) {
+    if (err instanceof RowError) return { ok: false, error: err.message };
+    if (err instanceof DecError) return { ok: false, error: err.message };
+    throw err;
+  }
+}
+
+export type RowInfo =
+  | { kind: 'empty' }
+  | { kind: 'curve'; compiled: Extract<Compiled, { ok: true }> }
+  | { kind: 'object' }
+  | { kind: 'display'; note: string }
+  | { kind: 'error'; error: string };
+
+const isAtomRow = (row: Row) => row.every((n) => !n.s || Object.keys(n.s).length === 0);
+const CALC_ONLY = new Set(['big', 'lim', 'deriv']);
+const OBJECT_KINDS = new Set(['matrix', 'over', 'cases']);
+
+/** What a row is. Matrices, vectors, bars and cases are data to show (never an error); summations, limits and derivatives are drawn but not worked out here. */
+export function analyseRow(row: Row, o: { vars?: boolean; precision?: number } = {}): RowInfo {
+  if (!row.length) return { kind: 'empty' };
+  let object = false, display: string | undefined, unknown: string | undefined;
+  const visit = (r: Row) => {
+    for (const n of r) {
+      if (OBJECT_KINDS.has(n.t)) object = true;
+      else if (CALC_ONLY.has(n.t)) display ??= KIND_NAMES[n.t];
+      else if (!['num', 'id', 'const', 'op', 'fn', 'frac', 'pow', 'sub', 'root', 'group'].includes(n.t)) unknown ??= n.t;
+      if (n.s) for (const k of Object.keys(n.s)) visit(n.s[k]);
+    }
+  };
+  visit(row);
+  if (object) return { kind: 'object' };
+  if (display) return { kind: 'display', note: `The ${display} is drawn, but this node does not work it out. Use a Calculus Engine for that.` };
+  if (unknown) return { kind: 'display', note: `This build can draw “${unknown}” but does not know how to work it out.` };
+  // Text that could not be read as structure is kept as a flat run of atoms: say what is wrong with the text, in the text reader's words.
+  if (isAtomRow(row)) {
+    const text = row.map((n) => n.v ?? '').join('');
+    if (fromPlain(text).error) { const c = compileExpr(text); if (!c.ok) return { kind: 'error', error: c.error }; }
+  }
+  const c = compileRow(row, o);
+  return c.ok ? { kind: 'curve', compiled: c } : { kind: 'error', error: c.error };
 }

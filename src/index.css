@@ -420,6 +420,8 @@ fieldset.driven { margin: 0; padding: 0; border: 0; min-width: 0; opacity: 0.5; 
 .qty-val .qa { color: #e9f7c4; } .qty-val .qu { color: var(--c, #b6e34a); margin-left: 1px; }
 .qty-sub { font-size: 10.5px; color: #8fa85a; max-width: 100%; min-height: 1.2em; font-variant-numeric: tabular-nums; }
 .qty.idle .qty-val { opacity: 0.72; }
+.qty-sub.qty-sub-math { display: flex; justify-content: center; align-items: center; overflow: hidden; line-height: 1; padding: 0 6px; }
+.qty-sub.qty-sub-math svg.nes { flex: none; max-width: 100%; height: auto; }
 /* NES quantities (Quantities, Combined Quantity, Unit Converter): the same mathematical type as the Equation node. A long quantity scrolls sideways inside the face
    (no scrollbar, kept centred while it fits) rather than being shrunk. */
 .qty-val.qty-math { display: flex; justify-content: safe center; align-items: center; padding: 0 6px; font-size: inherit; font-weight: 400; letter-spacing: 0; line-height: 1; text-overflow: clip; color: var(--c, #b6e34a); overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }

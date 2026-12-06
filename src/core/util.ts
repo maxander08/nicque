@@ -127,7 +127,7 @@ export function compatibility(from0: PortType, to0: PortType): { ok: boolean; co
   if (from === to) return { ok: true, coerce: false };
   if (from === 'any' || to === 'any') return { ok: true, coerce: false };
   const pair = `${from}>${to}`;
-  const coerce = ['num>bool', 'bool>num', 'data>num', 'data>bool', 'data>image', 'num>text', 'bool>text', 'data>text', 'text>data', 'num>data', 'bool>data', 'image>data', 'nes>data', 'data>nes', 'nes>text', 'text>nes'];
+  const coerce = ['num>bool', 'bool>num', 'data>num', 'data>bool', 'data>image', 'num>text', 'bool>text', 'data>text', 'text>data', 'num>data', 'bool>data', 'image>data', 'nes>data', 'data>nes', 'nes>text', 'text>nes', 'num>nes'];
   if (coerce.includes(pair)) return { ok: true, coerce: true };
   return { ok: false, coerce: false, reason: `${from} signals can’t drive a ${to} input` };
 }
@@ -160,6 +160,8 @@ export function coerceTo(v: unknown, to: PortType): unknown {
     case 'nes': {
       if (isEquationValue(v)) return v;
       if (Array.isArray(v)) return fromList(v);
+      // A number is an expression too (an amount, a value): it keeps every digit it is written with.
+      if ((typeof v === 'number' && Number.isFinite(v)) || isDec(v)) v = toExactText(v);
       if (typeof v !== 'string' || v.trim() === '') return undefined;
       // Text becomes an Equation: each line is read into NES structure, with a default plot window.
       const exprs = v.split(/[\n;]/).map((l) => l.replace(/\/\/.*$/, '').trim()).filter(Boolean);

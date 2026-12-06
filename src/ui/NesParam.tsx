@@ -3,15 +3,15 @@
 import { useMemo } from 'react';
 import { NesField } from '../nes/NesUI';
 import { decodeRows, encodeRows } from '../nes/store';
-import { toPlain } from '../nes/convert';
-import { compileExpr } from '../core/equation';
+import { analyseRow } from '../core/equation';
 import { tr } from '../i18n';
 import type { ParamDef } from '../core/types';
 
 export function NesParam({ p, value, companion, onChange, check }: { p: Extract<ParamDef, { kind: 'text' }>; value: unknown; companion?: unknown; onChange: (v: unknown) => void; check?: boolean }) {
   const text = String(value ?? '');
   const rows = useMemo(() => decodeRows(text, companion), [text, companion]);
-  const errors = useMemo(() => (check ? rows.map((r) => { if (!r.length) return undefined; const c = compileExpr(toPlain(r)); return c.ok ? undefined : tr(c.error); }) : undefined), [rows, check]);
+  // The same decision the node makes (analyseRow): data to show and constructs that are only drawn are not mistakes.
+  const errors = useMemo(() => (check || p.scalar ? rows.map((r) => { const info = analyseRow(r, { vars: !p.scalar }); return info.kind === 'error' ? tr(info.error) : undefined; }) : undefined), [rows, check, p.scalar]);
   return (
     <NesField rows={rows} multi={!!p.nesMulti} label={p.label} errors={errors}
       onChange={(next) => {

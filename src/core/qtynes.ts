@@ -3,7 +3,7 @@
 // reads an NES object arriving on the Quantity pin back into the text the unit engine already understands. It never converts anything.
 import { isNesObject, nesObject } from './nesobject';
 import { toPlain } from '../nes/convert';
-import { id, num, op, pow, type Row } from '../nes/model';
+import { num, op, pow, type Node, type Row } from '../nes/model';
 import type { EquationData } from './equation';
 
 const SUP: Record<string, string> = { '⁰': '0', '¹': '1', '²': '2', '³': '3', '⁴': '4', '⁵': '5', '⁶': '6', '⁷': '7', '⁸': '8', '⁹': '9', '⁻': '-', '⁺': '+' };
@@ -11,6 +11,12 @@ const SUPCH = '⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺';
 const unsup = (s: string) => Array.from(s).map((c) => SUP[c] ?? c).join('');
 const NUM = /^(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+|\s*×\s*10[⁻⁺⁰¹²³⁴⁵⁶⁷⁸⁹]+)?/i;
 const EXP = new RegExp(`^(?:\\^\\(?([+-]?\\d+)\\)?|([${SUPCH}]+))`);
+
+/** A unit symbol is a node of its own kind of style: extra bold (b) and lighter (u), so it never reads like a variable or like the text around it. */
+export const UNIT_ATTR = { b: 1, u: 1 } as const;
+export const unitId = (v: string): Node => ({ t: 'id', v, a: { ...UNIT_ATTR } });
+/** True for a unit symbol, or a power of one (m²). */
+export const isUnitNode = (n: Node | undefined): boolean => !!n?.a?.u;
 
 /** The exponent as a row: a minus sign and the digits. */
 const expRow = (e: string): Row => (e.startsWith('-') ? [op('−'), num(e.slice(1))] : [num(e.replace(/^\+/, ''))]);
@@ -35,6 +41,9 @@ export function quantityRow(text: string): Row {
       } else row.push(num(t));
       sawNumber = true; s = s.slice(t.length); continue;
     }
+    // the dots of a number that never ends (0.33333...) are punctuation, not a unit
+    const dots = /^(?:\.\.\.|…)/.exec(s);
+    if (dots) { row.push(op('…')); s = s.slice(dots[0].length); continue; }
     const c = s[0];
     if (c === '·' || c === '⋅' || c === '*') { row.push(op('·')); s = s.slice(1); continue; }
     if (c === '/') { row.push(op('/')); s = s.slice(1); continue; }
@@ -43,15 +52,26 @@ export function quantityRow(text: string): Row {
     if (e && row.length) {
       const last = row[row.length - 1];
       const exp = e[1] ?? unsup(e[2]);
-      row[row.length - 1] = pow([last], expRow(exp));
+      row[row.length - 1] = isUnitNode(last) ? { ...pow([last], expRow(exp)), a: { ...UNIT_ATTR } } : pow([last], expRow(exp));
       s = s.slice(e[0].length); continue;
     }
     // a unit symbol: everything up to the next digit, operator, bracket, space or superscript (so °C, µm, Ω, % and kg are each one symbol)
     const u = new RegExp(`^[^\\d\\s·⋅*/()^${SUPCH}]+`).exec(s);
-    if (u) { row.push(id(u[0])); s = s.slice(u[0].length); continue; }
+    if (u) {
+      // the amount and its unit are written apart: 1 mol, 10 min 51 s, 1.5 × 10³ m
+      const last = row[row.length - 1];
+      if (last && (last.t !== 'op' || last.v === '…')) row.push(op(' '));
+      row.push(unitId(u[0])); s = s.slice(u[0].length); continue;
+    }
     row.push(op(c)); s = s.slice(1);
   }
   return row;
+}
+
+/** The line under a quantity: “= 0.1 cd” (the same quantity in SI) as an NES row, units in unit style. Anything else (a unit's name) is plain text and gets no row. */
+export function quantitySubRow(text: string): Row | null {
+  const m = /^\s*([=≈])\s*(.+)$/.exec(String(text ?? ''));
+  return m ? [op(m[1]), ...quantityRow(m[2])] : null;
 }
 
 /** A quantity (as the text the unit engine sends out) as an NES object, ready for a pin of type NES. */

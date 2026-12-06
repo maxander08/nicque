@@ -36,7 +36,7 @@ describe('Actors in the library', () => {
   it('give every setting a setting pin, like every other module', () => {
     for (const type of ['actor-fileconv', 'actor-unitconv', 'actor-numfmt', 'actor-baseconv']) {
       const d = getDef(type)!;
-      const keys = paramDefsOf(d, {}).map((p) => p.key);
+      const keys = paramDefsOf(d, {}).filter((p) => !p.hidden).map((p) => p.key); // a hidden setting (the structure of an NES setting) has no pin
       expect(d.paramPins!.map((p) => p.param)).toEqual(keys);
       for (const k of keys) expect(d.inputs.some((p) => p.id === `p:${k}` && p.optional)).toBe(true);
     }

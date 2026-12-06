@@ -45,7 +45,7 @@ describe('Equation type contract', () => {
     expect(out.exprs).toContain('3*x^2');
     expect(out.nes.length).toBe(out.exprs.length);
     expect(compatibility('nes', 'num').ok).toBe(false);
-    expect(compatibility('num', 'nes').ok).toBe(false);
+    expect(compatibility('num', 'nes').ok).toBe(true); // a plain number coerces into an NES pin
     expect(compatibility('nes', 'nes')).toEqual({ ok: true, coerce: false });
     expect(coerceTo('x^2 + 1', 'nes')).toMatchObject({ kind: 'nes', exprs: ['x^2 + 1'] });
     expect(coerceTo({ kind: 'equation', exprs: ['x'] }, 'text')).toBe('x');

@@ -279,7 +279,7 @@ describe('Gosling: planner, replace-reset, and voice regressions', () => {
   it('parses natural durations for Time quantity, Delay, days/weeks, and clock syntax', () => {
     respond('add a time module of 2 hours 40 minutes');
     const q = Object.values(useStore.getState().project.graph.nodes).find((n) => n.type === 'qty-time')!;
-    expect(q.params.span).toBe(9600);
+    expect(q.params.span).toBe('9600'); // the Duration is an NES expression now: text, in seconds
 
     useStore.getState().newBlank();
     respond('add a delay of 2 seconds');

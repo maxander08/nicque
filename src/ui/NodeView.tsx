@@ -35,10 +35,11 @@ import { fmtCoords, placeLabel, type Place } from '../core/geo';
 import { FileFace, FilePreview, Thumb, useFileDrop } from './FilePanel';
 import { FILE_KIND_BY_TYPE, fmtBytes, fmtDuration, type FileDescriptor } from '../core/files';
 import { routeLabel } from '../core/convert';
-import { formatText } from '../core/decimal';
+import { formatDec, formatOptionsOf } from '../core/decimal';
+import { readAmount } from '../core/qtyamount';
 import { formatUnit } from '../core/combined';
 import { EQUATION_SIZE } from '../nes/sizes';
-import { quantityRow } from '../core/qtynes';
+import { quantityRow, quantitySubRow } from '../core/qtynes';
 import { termCount, termsOf } from '../core/modules/combinedkit';
 import type { FileKindId } from '../core/files';
 import { getLang, langInfo, normalizeLang, tr, trFace, trPlace } from '../i18n';
@@ -91,6 +92,8 @@ export function Art({ kind, level = 0.4, extra }: { kind: string; level?: number
   return <svg className="art" viewBox="0 0 100 70" preserveAspectRatio="xMidYMid meet" aria-hidden="true">{g}</svg>;
 }
 
+/** Type size of the line under a quantity, in px (the face's own 10.5px text, as NES). */
+const SUB_SIZE = 11;
 const QTY_NUM_SPLIT = /([+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+|\s*×\s*10[⁻⁰¹²³⁴⁵⁶⁷⁸⁹]+)?)/i;
 const QTY_NUM_EXACT = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+|\s*×\s*10[⁻⁰¹²³⁴⁵⁶⁷⁸⁹]+)?$/i;
 
@@ -98,11 +101,15 @@ const QTY_NUM_EXACT = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+|\s*×\s*10[⁻⁰¹
 function QuantityFace({ text, sub, dim, hideSub, plain, math }: { text: string; sub: string; dim?: boolean; hideSub?: boolean; plain?: boolean; math?: boolean }) {
   // Quantities and the Unit Converter set the amount and its units as NES mathematics, at the Equation node's size (the Base Converter's digits stay plain).
   const mrow = useMemo(() => (math && !plain ? quantityRow(text) : null), [math, plain, text]);
+  // The line under a quantity (= 1 × 10³⁰ cd) is set as NES too, its unit in unit style; a unit's name stays plain text.
+  const srow = useMemo(() => (math && !plain ? quantitySubRow(sub) : null), [math, plain, sub]);
   if (mrow) {
     return (
       <div className={`qty ${dim ? 'idle' : ''}`}>
         <div className="qty-val qty-math" title={text} data-i18n-exempt="math"><NesView row={mrow} size={EQUATION_SIZE} label={text} /></div>
-        {!hideSub && <div className="qty-sub clamp1" title={sub}>{sub || ' '}</div>}
+        {!hideSub && (srow
+          ? <div className="qty-sub qty-sub-math" title={sub} data-i18n-exempt="math"><NesView row={srow} size={SUB_SIZE} label={sub} /></div>
+          : <div className="qty-sub clamp1" title={sub}>{sub || ' '}</div>)}
       </div>
     );
   }
@@ -556,8 +563,8 @@ function NodeViewImpl({ node, def, selected, conn, prefix, ro }: Props) {
       <QuantityFace math text={String(view.text ?? `${fmtNum(Number(params.amount), 6)}${params.group === 'combined' ? formatUnit(termsOf(params, 'f', termCount(params.fn))) : params.from}`)} sub={view.src !== undefined ? `← ${view.src}` : ''} dim={view.text === undefined} hideSub={!more} />
     ); break;
     case 'actor-numfmt': {
-      const shown = typeof view.text === 'string' ? view.text : (formatText(String(params.value), params)?.text ?? String(params.value));
-      body = <QuantityFace text={shown} sub={numFmtSub(String(view.mode ?? params.mode), Number(view.n ?? params.n))} dim={view.text === undefined} hideSub={!more} />;
+      const shown = typeof view.text === 'string' ? view.text : (() => { const a = readAmount(params.value, params.valueNes); return a.ok ? formatDec(a.dec, formatOptionsOf(params)).text : String(params.value); })();
+      body = <QuantityFace math text={shown} sub={numFmtSub(String(view.mode ?? params.mode), Number(view.n ?? params.n))} dim={view.text === undefined} hideSub={!more} />;
       break;
     }
     case 'actor-baseconv': body = (
@@ -655,7 +662,7 @@ export function PreviewNode({ def, scale = 0.78, fillH }: { def: ModuleDef; scal
   else if (def.type === 'projector') body = <i className="grad" />;
   else if (def.type === 'actor-fileconv') body = <ConverterFace route="IMG → PDF" name="photo.png" state="done" size={48210} />;
   else if (def.type === 'actor-unitconv') body = <QuantityFace math text="3.28084ft" sub="" hideSub />;
-  else if (def.type === 'actor-numfmt') body = <QuantityFace text="1.235e+3" sub="" hideSub />;
+  else if (def.type === 'actor-numfmt') body = <QuantityFace math text="1.235e+3" sub="" hideSub />;
   else if (def.type === 'actor-baseconv') body = <QuantityFace text="FF" sub="" hideSub plain />;
   else if (def.type === 'engine-linalg') body = <div className="la-main"><NesView row={LA_PLACEHOLDER} size={12} /></div>;
   else if (def.type === 'matrix' || def.type === 'vector') body = <div className="text-body nes-obj"><NesView row={def.type === 'vector' ? VEC_PLACEHOLDER : LA_PLACEHOLDER} size={13} /></div>;

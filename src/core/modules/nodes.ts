@@ -3,7 +3,7 @@ import { clamp, fmtNum, toBool, toNum, toText } from '../util';
 import { exactText, leadExp, packDec, sameValue, toPlain, type Dec } from '../decimal';
 import * as D from '../decmath';
 import { DEFAULT_PRECISION, MAX_PRECISION, DecError, needDec, toDec } from '../decmath';
-import { FUNCTION_NAMES, compileExpr, splitEquations, type EquationData } from '../equation';
+import { FUNCTION_NAMES, analyseRow, splitEquations, type EquationData, type RowInfo } from '../equation';
 import { fromPlain, toPlain as nesPlain } from '../../nes/convert';
 import { isObjectRow, nesObject, objectText } from '../nesobject';
 import { decodeRows } from '../../nes/store';
@@ -538,10 +538,13 @@ export const nodes: ModuleDef[] = [
       if (!exprs.length) return c.fail('Enter an equation, for example sin(x).');
       // An expression with a matrix or a vector in it is data to display, not a curve: it is passed on as it is.
       const objects = nes.map(isObjectRow);
-      const compiled = exprs.map((e, i) => (objects[i] ? undefined : compileExpr(e)));
-      for (let i = 0; i < compiled.length; i++) { const r = compiled[i]; if (r && !r.ok) return c.fail(`“${exprs[i]}”: ${r.error}`); }
+      // One decision per expression (see analyseRow): data to show, a construct that is only drawn, a curve, or a real mistake.
+      const infos = nes.map((r, i) => (objects[i] ? ({ kind: 'object' } as RowInfo) : analyseRow(r)));
+      for (let i = 0; i < infos.length; i++) { const r = infos[i]; if (r.kind === 'error') return c.fail(`“${exprs[i]}”: ${r.error}`); }
       if (!(c.num('xMax') > c.num('xMin'))) return c.fail('x max must be greater than x min.');
-      const fns = compiled.map((r) => (r && r.ok ? r : undefined));
+      const note = infos.find((r) => r.kind === 'display');
+      if (note && note.kind === 'display') c.warn(note.note);
+      const fns = infos.map((r) => (r.kind === 'curve' ? r.compiled : undefined));
       const usesT = fns.some((f) => f?.usesT);
       const t = usesT ? c.time / 1000 : 0;
       const data: EquationData = { kind: 'nes', exprs, nes, xMin: c.num('xMin'), xMax: c.num('xMax'), yMin: c.num('yMin'), yMax: c.num('yMax'), yAuto: c.bool('yAuto'), samples: c.num('samples'), t };

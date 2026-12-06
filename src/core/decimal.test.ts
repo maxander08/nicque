@@ -127,9 +127,11 @@ describe('Number Formatter actor', () => {
   it('is in the Actors section with a pin for every setting', () => {
     const d = getDef('actor-numfmt')!;
     expect(d.category).toBe('Actors');
-    const keys = paramDefsOf(d, {}).map((p) => p.key);
-    expect(keys).toEqual(['value', 'mode', 'n', 'rounding', 'trim', 'style', 'details']);
+    const all = paramDefsOf(d, {});
+    expect(all.map((p) => p.key)).toEqual(['value', 'valueNes', 'mode', 'n', 'rounding', 'trim', 'style', 'details']); // Value is an NES equation: its structure is stored beside it, hidden
+    const keys = all.filter((p) => !p.hidden).map((p) => p.key);
     expect(d.paramPins!.map((p) => p.param)).toEqual(keys);
+    expect(d.paramPins!.find((p) => p.param === 'value')!.type).toBe('nes');
   });
   it('formats its Value setting', () => {
     const e = build([['f', 'actor-numfmt', { value: PI, mode: 'places', n: 10 }]]);

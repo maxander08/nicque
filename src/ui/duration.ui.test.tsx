@@ -85,7 +85,7 @@ describe('Inspector DurationField', () => {
     }
   });
 
-  it('shows clean readable metadata for qty-time without float64 remainder noise', async () => {
+  it('shows the Duration as free text, with no float64 range noise left to print', async () => {
     const st = useStore.getState();
     await act(async () => {
       st.setSettings({ language: 'en' });
@@ -96,9 +96,10 @@ describe('Inspector DurationField', () => {
     const m = mount();
     await m.render();
     try {
-      const meta = m.host.querySelector('.field .doc .meta')?.textContent ?? '';
-      expect(meta).toContain('Range 0 s to 1e+40 s');
-      expect(meta).not.toContain('1.1574');
+      // The duration is typed as an expression now (2 h 40 min, 90 s, 1:30:00): there is no numeric range line anymore,
+      // so the float64 remainder that used to leak into it cannot appear.
+      expect(m.host.querySelector('.field .doc')?.textContent ?? '').toContain('typed the way you');
+      expect(m.host.querySelector('.field .doc .meta')?.textContent ?? '').not.toContain('1.1574');
     } finally {
       await m.unmount();
     }
@@ -112,10 +113,6 @@ function renderEl(el: React.ReactElement) {
   const mount = () => act(async () => { root.render(el); });
   const unmount = () => act(async () => { root.unmount(); host.remove(); });
   return { host, mount, unmount };
-}
-
-function qtySpans(host: HTMLElement): [string, string][] {
-  return [...host.querySelectorAll('.qty-val > span')].map((s) => [s.className, s.textContent ?? '']);
 }
 
 // The face sets the amount and its units as NES mathematics (quantityRow in core/qtynes): numbers become numbers and unit symbols
@@ -193,23 +190,10 @@ describe('QuantityFace number/unit structure', () => {
       st.setNodeParams(energyId, { amount: 1, prefix: 'none', unit: 'eV' });
     });
     const nodes = useStore.getState().project.graph.nodes;
-    // The number formatter keeps the plain HTML face: the number itself in .qa.
-    for (const [id, expected] of [
-      [nfId, [['qa', '-1.235 × 10⁻⁴']]],
-      [badNfId, [['qa', 'abc']]],
-    ] as [string, [string, string][]][]) {
-      const n = nodes[id];
-      const def = getDef(n.type, undefined, n.params)!;
-      const r = renderEl(<NodeView node={n} def={def} selected={false} conn="" prefix="" ro={false} />);
-      await r.mount();
-      try {
-        expect(qtySpans(r.host)).toEqual(expected);
-      } finally {
-        await r.unmount();
-      }
-    }
-    // The quantities set their amount and units as NES mathematics: number and unit as separate atoms of the row.
+    // The number formatter and the quantities all set their amount as NES mathematics: number and unit as separate atoms of the row.
     for (const [id, title, expected] of [
+      [nfId, '-1.235 × 10⁻⁴', [['1.235'], []]],
+      [badNfId, 'abc', [[], ['abc']]],
       [tempId, '-273.15°C', [['273.15'], ['°C']]],
       [energyId, '1eV', [['1'], ['eV']]],
     ] as [string, string, [string[], string[]]][]) {

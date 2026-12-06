@@ -141,7 +141,8 @@ describe('quantities: the section', () => {
       const d = getDef(m.type, undefined, defaultParams(m))!;
       // Time is typed as “2 h 40 min”: its first setting is a Duration, and its pin takes text as well as numbers.
       expect(d.paramPins!.map((p) => p.param), m.type).toEqual([m.type === 'qty-time' ? 'span' : 'amount', 'prefix', 'unit']);
-      expect(d.paramPins!.map((p) => p.type)).toEqual([m.type === 'qty-time' ? 'any' : 'num', 'text', 'text']);
+      // The amount is an NES equation (the Equation editor), so its setting pin carries NES objects; numbers and text drive it too.
+      expect(d.paramPins!.map((p) => p.type)).toEqual(['nes', 'text', 'text']);
       const prefix = paramDefsOf(m, {}).find((p) => p.key === 'prefix')!;
       expect(prefix.kind === 'select' && SPEC_PREFIXES.every((s) => prefix.options.some((o) => o.value === s))).toBe(true);
     }
@@ -291,9 +292,9 @@ describe('quantities: Time is a duration you can say', () => {
   it('keeps a program saved with Amount, Prefix and Unit: same time, same unit', () => {
     const e = t({ amount: 1.5, prefix: 'k', unit: 'min' });
     expect(e.out('t', 'base')).toBe(1.5 * 60 * 1000);
-    expect(resolveParams(MODULES.find((m) => m.type === 'qty-time')!, { amount: 90, unit: 'min' })).toMatchObject({ span: 5400, unit: 'min' });
+    expect(resolveParams(MODULES.find((m) => m.type === 'qty-time')!, { amount: 90, unit: 'min' })).toMatchObject({ span: '5400', unit: 'min' }); // the Duration is an NES expression now: text, in seconds
     // Existing span takes precedence if a stray amount is also present.
-    expect(resolveParams(MODULES.find((m) => m.type === 'qty-time')!, { span: 120, amount: 90, unit: 'min' })).toMatchObject({ span: 120, unit: 'min' });
+    expect(resolveParams(MODULES.find((m) => m.type === 'qty-time')!, { span: 120, amount: 90, unit: 'min' })).toMatchObject({ span: '120', unit: 'min' });
   });
 
   it('handles huge spans without float64 remainder noise or overflow', () => {

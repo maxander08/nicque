@@ -91,6 +91,17 @@ export function exactAlgebra(P: number = D.DEFAULT_PRECISION): Algebra<ExactFn> 
     saw: ([a]) => D.sub(D.mul(TWO, frac(a)), D.ONE),
     tri: ([a]) => D.sub(D.ONE, D.mul(FOUR, D.abs(D.sub(frac(a), HALF)))),
     sqr: ([a]) => (D.cmp(frac(a), HALF) < 0 ? D.ONE : dec('-1')),
+    // n! on every digit: a whole number, zero or more (a BigInt product, so there is no rounding at all).
+    fact: ([a]) => {
+      const c = canon(a);
+      need(!c.neg || D.isZero(c), 'The factorial needs a whole number, zero or more.');
+      need(c.scale <= 0 && !c.tail, 'The factorial needs a whole number, zero or more.');
+      const n = BigInt(toIntText(c));
+      need(n <= 30000n, 'That factorial is too large to work out.');
+      let r = 1n;
+      for (let i = 2n; i <= n; i++) r *= i;
+      return D.fromBigInt(r);
+    },
   };
 
   const consts: Record<string, () => Dec> = {
