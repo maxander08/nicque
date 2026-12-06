@@ -2,6 +2,7 @@ import type { Plot } from '../core/equation';
 import { tr } from '../i18n';
 import { niceTicks } from '../core/equation';
 import { fmtNum } from '../core/util';
+import { labelWidth, thinTicks } from './labels';
 import '../nes/nes.css';
 
 /** Curve colours: the first is the Meter's white, the rest are the environment's family accents. */
@@ -40,15 +41,17 @@ export function EquationPlot({ plot, detail = false, className }: { plot: Plot; 
   const Y = (y: number) => pad.t + (1 - (y - plot.yMin) / (plot.yMax - plot.yMin)) * ih;
   const xAxis = plot.yMin < 0 && plot.yMax > 0;
   const yAxis = plot.xMin < 0 && plot.xMax > 0;
-  const xt = detail ? niceTicks(plot.xMin, plot.xMax, 8) : [];
-  const yt = detail ? niceTicks(plot.yMin, plot.yMax, 6) : [];
   const fs = 11;
+  // Tick numbers that would run into the one before are left out, so the axes never carry overlapping labels, at any width or zoom.
+  const allX = detail ? niceTicks(plot.xMin, plot.xMax, 8) : [], allY = detail ? niceTicks(plot.yMin, plot.yMax, 6) : [];
+  const xt = thinTicks(allX, X, Math.max(...allX.map((v) => labelWidth(fmtNum(v, 2), fs)), 0) + 10);
+  const yt = thinTicks([...allY].reverse(), (v) => -Y(v), fs * 1.7).reverse();
   const title = `${plot.curves.map((c) => c.expr).join(' ; ')}  ·  x ∈ [${fmtNum(plot.xMin)}, ${fmtNum(plot.xMax)}]  ·  y ∈ [${fmtNum(plot.yMin, 2)}, ${fmtNum(plot.yMax, 2)}]`;
   const clipId = `plotclip-${detail ? 'd' : 'n'}`;
   const axisProps = { stroke: AXIS, strokeOpacity: AXIS_OPACITY, strokeWidth: 1, vectorEffect: 'non-scaling-stroke' as const };
 
   return (
-    <svg className={className ?? 'art eqplot'} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio={detail ? 'xMidYMid meet' : 'none'} role="img" aria-label={tr('Graph of {title}', { title })}>
+    <svg className={className ?? 'art eqplot'} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio={detail ? 'xMidYMid meet' : 'none'} role="img" aria-label={tr('Graph of {title}', { title })} data-i18n-exempt="math">
       <title>{title}</title>
       <defs><clipPath id={clipId}><rect x={pad.l} y={pad.t} width={iw} height={ih} /></clipPath></defs>
       {detail && <rect x={pad.l} y={pad.t} width={iw} height={ih} fill="none" stroke={AXIS} strokeOpacity={0.18} />}

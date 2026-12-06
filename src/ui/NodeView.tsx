@@ -1,4 +1,4 @@
-import { memo, useEffect, useLayoutEffect, useRef, type ReactElement } from 'react';
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, type ReactElement } from 'react';
 import { NesView } from '../nes/NesUI';
 import { Surface3D } from './Surface3D';
 import { fromPlain } from '../nes/convert';
@@ -37,6 +37,8 @@ import { FILE_KIND_BY_TYPE, fmtBytes, fmtDuration, type FileDescriptor } from '.
 import { routeLabel } from '../core/convert';
 import { formatText } from '../core/decimal';
 import { formatUnit } from '../core/combined';
+import { EQUATION_SIZE } from '../nes/sizes';
+import { quantityRow } from '../core/qtynes';
 import { termCount, termsOf } from '../core/modules/combinedkit';
 import type { FileKindId } from '../core/files';
 import { getLang, langInfo, normalizeLang, tr, trFace, trPlace } from '../i18n';
@@ -93,7 +95,17 @@ const QTY_NUM_SPLIT = /([+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+|\s*×\s*10[⁻⁰¹
 const QTY_NUM_EXACT = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+|\s*×\s*10[⁻⁰¹²³⁴⁵⁶⁷⁸⁹]+)?$/i;
 
 /** The face of a Quantities module: <amount><unit> in large type, and the SI value (or the unit's name) underneath. */
-function QuantityFace({ text, sub, dim, hideSub, plain }: { text: string; sub: string; dim?: boolean; hideSub?: boolean; plain?: boolean }) {
+function QuantityFace({ text, sub, dim, hideSub, plain, math }: { text: string; sub: string; dim?: boolean; hideSub?: boolean; plain?: boolean; math?: boolean }) {
+  // Quantities and the Unit Converter set the amount and its units as NES mathematics, at the Equation node's size (the Base Converter's digits stay plain).
+  const mrow = useMemo(() => (math && !plain ? quantityRow(text) : null), [math, plain, text]);
+  if (mrow) {
+    return (
+      <div className={`qty ${dim ? 'idle' : ''}`}>
+        <div className="qty-val qty-math" title={text} data-i18n-exempt="math"><NesView row={mrow} size={EQUATION_SIZE} label={text} /></div>
+        {!hideSub && <div className="qty-sub clamp1" title={sub}>{sub || ' '}</div>}
+      </div>
+    );
+  }
   // Split the whole text into number / unit runs so that every number is one colour and every unit another. A compound
   // time such as "1min 11s" has two amounts and two units; matching only the first amount left the second number
   // (and everything after the first one) in the unit colour.
@@ -110,6 +122,20 @@ function QuantityFace({ text, sub, dim, hideSub, plain }: { text: string; sub: s
       {!hideSub && <div className="qty-sub clamp1" title={sub}>{sub || ' '}</div>}
     </div>
   );
+}
+
+/** Opens a graph node's full-size graph and takes the browser to full screen (a second press, or Esc, leaves it). Browsers that cannot do full screen keep the full-size window and say so. */
+export function openGraphFullscreen(rid: string) {
+  const st = useStore.getState();
+  const say = () => st.toast(tr('This browser wouldn’t go full screen.'), 'info');
+  if (typeof document !== 'undefined' && document.fullscreenElement) { void document.exitFullscreen().catch(() => undefined); return; }
+  st.openDialog('meter', rid);
+  const go = (left: number) => {
+    const el = document.querySelector<HTMLElement>('.modal.full');
+    if (el) { if (typeof el.requestFullscreen === 'function') el.requestFullscreen().catch(say); else say(); return; }
+    if (left > 0) setTimeout(() => go(left - 1), 50);
+  };
+  setTimeout(() => go(10), 30);
 }
 
 /** What a Number Formatter is set to do, in a few words for under its number. */
@@ -391,6 +417,21 @@ function NodeViewImpl({ node, def, selected, conn, prefix, ro }: Props) {
         </div>
       );
       break;
+    case 'graph2d': case 'graph3d': {
+      // The compact graph of the node: the curves, or the surface as a still picture. The expand button opens the full-size graph (pan, turn, zoom), and
+      // the full-screen button opens it and takes the browser to full screen. Nothing runs here but the drawing, and it goes with the node.
+      const three = def.type === 'graph3d';
+      const gtip = tr('Open graph full size'), ftip = tr('Show the graph full screen');
+      body = (
+        <div className="meter-wrap graph-node">
+          {three ? (view.surf ? <Surface3D surf={view.surf} /> : <svg className="art meter" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><path d="M8 26 L34 12 L62 20 L90 8 M8 34 L34 22 L62 30 L90 18 M8 26 L8 34 M34 12 L34 22 M62 20 L62 30 M90 8 L90 18" fill="none" stroke="currentColor" strokeWidth="1.2" vectorEffect="non-scaling-stroke" strokeLinejoin="round" opacity=".45" /></svg>)
+            : (view.plot ? <EquationPlot plot={view.plot} /> : <svg className="art meter" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><polyline points="0,30 18,25 36,13 50,9 64,13 82,25 100,30" fill="none" stroke="currentColor" strokeWidth="1.4" vectorEffect="non-scaling-stroke" strokeLinejoin="round" opacity=".45" /></svg>)}
+          {!ro && <button className="expand fs" data-interactive aria-label={ftip} title={ftip} onClick={() => openGraphFullscreen(rid)}><Icon name="fit" /></button>}
+          {!ro && <button className="expand" data-interactive aria-label={gtip} title={gtip} onClick={() => useStore.getState().openDialog('meter', rid)}><Icon name="expand" /></button>}
+        </div>
+      );
+      break;
+    }
     case 'engine-calculus': {
       // The View setting: everything, the graph alone, the expressions alone or the results alone. The expressions and results are written to the
       // right of the graph (below it on the square module); alone, they have the whole face.
@@ -446,7 +487,7 @@ function NodeViewImpl({ node, def, selected, conn, prefix, ro }: Props) {
     case 'equation': {
       // The equation is drawn from its structure (fractions, powers, roots) with the Mono glyphs, never as a raw string.
       const rows = liveRows(String(params.expr ?? ''), params.nes).rows;
-      body = <div className="text-body eq nes-face">{rows.length ? rows.slice(0, 2).map((r, i) => <NesView key={i} row={r} size={13} />) : <span className="ph"><NesView row={EQ_PLACEHOLDER} size={13} /></span>}</div>;
+      body = <div className="text-body eq nes-face">{rows.length ? rows.slice(0, 2).map((r, i) => <NesView key={i} row={r} size={EQUATION_SIZE} />) : <span className="ph"><NesView row={EQ_PLACEHOLDER} size={EQUATION_SIZE} /></span>}</div>;
       break;
     }
     case 'audio': body = <Art kind="audio" level={view.mute ? 0 : (view.amp ?? 0) * (rt?.evals ? 1 : 0)} />; break;
@@ -512,7 +553,7 @@ function NodeViewImpl({ node, def, selected, conn, prefix, ro }: Props) {
       <ConverterFace route={String(view.route ?? routeLabel(params.from as FileKindId, params.to as FileKindId, String(params.format)))} name={String(view.name ?? '')} state={String(view.state ?? 'idle')} size={Number(view.size) || 0} more={more} />
     ); break;
     case 'actor-unitconv': body = (
-      <QuantityFace text={String(view.text ?? `${fmtNum(Number(params.amount), 6)}${params.group === 'combined' ? formatUnit(termsOf(params, 'f', termCount(params.fn))) : params.from}`)} sub={view.src !== undefined ? `← ${view.src}` : ''} dim={view.text === undefined} hideSub={!more} />
+      <QuantityFace math text={String(view.text ?? `${fmtNum(Number(params.amount), 6)}${params.group === 'combined' ? formatUnit(termsOf(params, 'f', termCount(params.fn))) : params.from}`)} sub={view.src !== undefined ? `← ${view.src}` : ''} dim={view.text === undefined} hideSub={!more} />
     ); break;
     case 'actor-numfmt': {
       const shown = typeof view.text === 'string' ? view.text : (formatText(String(params.value), params)?.text ?? String(params.value));
@@ -522,7 +563,7 @@ function NodeViewImpl({ node, def, selected, conn, prefix, ro }: Props) {
     case 'actor-baseconv': body = (
       <QuantityFace text={String(view.text ?? params.value)} sub={tr('Base {a} → {b}', { a: Number(view.from ?? params.from), b: Number(view.to ?? params.to) })} dim={view.text === undefined} hideSub={!more} plain />
     ); break;
-    default: body = def.family === 'logic' ? <LogicFace node={node} def={def} view={view} h={size.h} ro={ro} params={params} /> : fileKind ? <FileFace node={node} kind={fileKind} ro={ro} more={more} /> : def.family === 'quantity' ? <QuantityFace text={def.type === 'qty-time' ? localizeDuration(String(view.text ?? def.chip?.(params) ?? '')) : String(view.text ?? def.chip?.(params) ?? '')} sub={tr(String(view.sub ?? ''))} dim={view.text === undefined} /> : null;
+    default: body = def.family === 'logic' ? <LogicFace node={node} def={def} view={view} h={size.h} ro={ro} params={params} /> : fileKind ? <FileFace node={node} kind={fileKind} ro={ro} more={more} /> : def.family === 'quantity' ? <QuantityFace math text={def.type === 'qty-time' ? localizeDuration(String(view.text ?? def.chip?.(params) ?? '')) : String(view.text ?? def.chip?.(params) ?? '')} sub={tr(String(view.sub ?? ''))} dim={view.text === undefined} /> : null;
   }
 
   // The Meter's latest value is drawn in the title row, level with its name (switch it off with the “Show number” setting).
@@ -613,12 +654,14 @@ export function PreviewNode({ def, scale = 0.78, fillH }: { def: ModuleDef; scal
   else if (def.type === 'color') body = <div className="hsv"><div><span>H</span><span>S</span><span>V</span></div><i style={{ background: '#0a7aff' }} /></div>;
   else if (def.type === 'projector') body = <i className="grad" />;
   else if (def.type === 'actor-fileconv') body = <ConverterFace route="IMG → PDF" name="photo.png" state="done" size={48210} />;
-  else if (def.type === 'actor-unitconv') body = <QuantityFace text="3.28084ft" sub="" hideSub />;
+  else if (def.type === 'actor-unitconv') body = <QuantityFace math text="3.28084ft" sub="" hideSub />;
   else if (def.type === 'actor-numfmt') body = <QuantityFace text="1.235e+3" sub="" hideSub />;
   else if (def.type === 'actor-baseconv') body = <QuantityFace text="FF" sub="" hideSub plain />;
   else if (def.type === 'engine-linalg') body = <div className="la-main"><NesView row={LA_PLACEHOLDER} size={12} /></div>;
   else if (def.type === 'matrix' || def.type === 'vector') body = <div className="text-body nes-obj"><NesView row={def.type === 'vector' ? VEC_PLACEHOLDER : LA_PLACEHOLDER} size={13} /></div>;
   else if (def.type === 'engine-calculus') body = <svg className="art meter" viewBox="0 0 100 40" preserveAspectRatio="none"><polyline points="0,30 14,27 28,15 40,8 52,13 66,27 80,33 100,24" fill="none" stroke="currentColor" strokeWidth="1.4" vectorEffect="non-scaling-stroke" /><polyline points="0,36 18,32 36,22 52,20 68,22 86,12 100,4" fill="none" stroke="#e6c48a" strokeWidth="1.4" vectorEffect="non-scaling-stroke" /></svg>;
+  else if (def.type === 'graph2d') body = <svg className="art meter" viewBox="0 0 100 40" preserveAspectRatio="none"><polyline points="0,30 14,27 28,15 40,8 52,13 66,27 80,33 100,24" fill="none" stroke="currentColor" strokeWidth="1.4" vectorEffect="non-scaling-stroke" strokeLinejoin="round" /></svg>;
+  else if (def.type === 'graph3d') body = <svg className="art meter" viewBox="0 0 100 40" preserveAspectRatio="none"><path d="M8 26 L34 12 L62 20 L90 8 M8 34 L34 22 L62 30 L90 18 M8 26 L8 34 M34 12 L34 22 M62 20 L62 30 M90 8 L90 18" fill="none" stroke="currentColor" strokeWidth="1.2" vectorEffect="non-scaling-stroke" strokeLinejoin="round" /></svg>;
   else if (def.type === 'meter') body = <svg className="art meter" viewBox="0 0 100 40" preserveAspectRatio="none"><polyline points="0,22 20,22 30,8 38,34 46,22 60,18 100,22" fill="none" stroke="currentColor" strokeWidth="1.4" vectorEffect="non-scaling-stroke" /></svg>;
   else if (def.type === 'map') body = <svg className="art" viewBox="0 0 100 70" aria-hidden="true"><g fill="none" stroke="currentColor" strokeWidth="1.2" opacity=".75"><path d="M6 14l30-6 28 8 30-6v46l-30 6-28-8-30 6zM36 8v46M64 16v46" /></g><path d="M50 40c-6-8-9-12-9-16a9 9 0 1 1 18 0c0 4-3 8-9 16z" fill="#fff" /><circle cx="50" cy="24" r="3.2" fill="#000" /></svg>;
   else if (def.type === 'globe') body = <svg className="art" viewBox="0 0 100 70" aria-hidden="true"><g fill="none" stroke="currentColor" strokeWidth="1.2"><circle cx="50" cy="35" r="30" /><ellipse cx="50" cy="35" rx="13" ry="30" opacity=".5" /><path d="M20 35h60M24 21h52M24 49h52" opacity=".5" /></g><circle cx="58" cy="28" r="3" fill="#fff" /></svg>;
@@ -631,7 +674,7 @@ export function PreviewNode({ def, scale = 0.78, fillH }: { def: ModuleDef; scal
   else if (def.type === 'stopwatch') body = <div className="tk"><div className="tk-time">01:23.400</div><div className="tk-state">{tr("Running")}</div></div>;
   else if (PROVIDER_BY_TYPE.has(def.type)) body = <ThirdPartyPreview video={PROVIDER_BY_TYPE.get(def.type)!.medium === 'video'} />;
   else if (FILE_KIND_BY_TYPE.has(def.type)) body = <FilePreview kind={FILE_KIND_BY_TYPE.get(def.type)!} />;
-  else if (def.family === 'quantity') body = <QuantityFace text={def.type === 'qty-time' ? localizeDuration(def.chip?.(defaultParams(def)) ?? '') : (def.chip?.(defaultParams(def)) ?? '')} sub="" />;
+  else if (def.family === 'quantity') body = <QuantityFace math text={def.type === 'qty-time' ? localizeDuration(def.chip?.(defaultParams(def)) ?? '') : (def.chip?.(defaultParams(def)) ?? '')} sub="" />;
   else if (def.family === 'logic') body = <LogicPreview type={def.type} />;
   else if (def.type === 'vital') body = <svg className="art" viewBox="0 0 100 40"><circle cx="50" cy="20" r="8" fill="currentColor" /></svg>;
   return (

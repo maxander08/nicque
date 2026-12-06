@@ -21,11 +21,16 @@ describe('Engine math sizing', () => {
   it('gives both Engines the same pane for the same node size (graph above, divider, stepper row)', () => {
     const a = nodeDims({ id: 'a', type: 'engine-calculus', params: {} } as any, getDef('engine-calculus')!);
     const b = nodeDims({ id: 'b', type: 'engine-linalg', params: {} } as any, getDef('engine-linalg')!);
-    expect(a).toEqual(b);
+    expect(a.w).toBe(b.w); // one width (ENGINE_W); the faces differ only in height (LINALG_DIM is shorter)
+    expect(b.h).toBeLessThan(a.h);
     const box = engineExprBox(a.w, a.h, { ro: false, graph: true });
     expect(box.availW).toBe(a.w - ENGINE_GEOM.CHROME_W - 2 * ENGINE_GEOM.GUTTER);
     expect(Math.round(box.availH!)).toBe(145); // measured in the browser: the expression pane is 145.3 px high
     expect(engineExprBox(a.w, a.h, { ro: true, graph: true }).availH).toBeGreaterThan(box.availH!);
+    // the same formula at the shorter face's size: same width, less height
+    const boxB = engineExprBox(b.w, b.h, { ro: false, graph: true });
+    expect(boxB.availW).toBe(box.availW);
+    expect(boxB.availH!).toBeLessThan(box.availH!);
   });
 
   it('sets a short expression at the top of the ladder, and the same expression at the same size every time', () => {

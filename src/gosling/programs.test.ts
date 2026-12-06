@@ -42,8 +42,8 @@ describe('planner: plain-language requests become working programs', () => {
       expect(nodesOf('alarm')[0].params.time).toBe('18:45');
       expect(nodesOf('alarm')[0].params.repeat).toBe('daily');
     } },
-    { say: 'graph y = x^2 - 3', types: ['equation', 'meter'], check: () => expect(nodesOf('equation')[0].params.expr).toBe('x^2 - 3') },
-    { say: 'plot sin(x)', types: ['equation', 'meter'], check: () => expect(nodesOf('equation')[0].params.expr).toBe('sin(x)') },
+    { say: 'graph y = x^2 - 3', types: ['equation', 'graph2d'], check: () => expect(nodesOf('equation')[0].params.expr).toBe('x^2 - 3') },
+    { say: 'plot sin(x)', types: ['equation', 'graph2d'], check: () => expect(nodesOf('equation')[0].params.expr).toBe('sin(x)') },
     { say: 'make a 2 Hz square wave', types: ['wave', 'meter'], check: () => {
       expect(nodesOf('wave')[0].params.shape).toBe('square');
       expect(nodesOf('wave')[0].params.freq).toBe(2);

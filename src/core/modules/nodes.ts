@@ -5,7 +5,7 @@ import * as D from '../decmath';
 import { DEFAULT_PRECISION, MAX_PRECISION, DecError, needDec, toDec } from '../decmath';
 import { FUNCTION_NAMES, compileExpr, splitEquations, type EquationData } from '../equation';
 import { fromPlain, toPlain as nesPlain } from '../../nes/convert';
-import { isObjectRow, objectText } from '../nesobject';
+import { isObjectRow, nesObject, objectText } from '../nesobject';
 import { decodeRows } from '../../nes/store';
 import { readNumber } from '../basedata';
 import { bol, dnum, inp, num, out, sel, txt } from './kit';
@@ -516,7 +516,7 @@ export const nodes: ModuleDef[] = [
   {
     category: 'Node', family: 'node', type: 'equation', name: 'Equation', caption: 'Equation', glyph: 'f(x)', size: 'small', source: true, keywords: 'formula function graph plot curve expression sin cos math store',
     inputs: [inp('x', 'X', 'num', 'Evaluate the first equation at this x for the y(x) output. Optional: the “Evaluate at x” setting is used when it isn’t connected.', 'top', true)],
-    outputs: [out('eq', 'Equation', 'nes', 'The equation as an NES object: fractions, powers, roots, matrices and vectors are kept as structure, with the plot range and time. Route it to a Meter to see its graph, to a Calculus Engine to work on it, or to a Projector to read it.'), out('text', 'Equation text', 'text', 'The equation as text: the expressions as typed, one per line.'), out('y', 'y(x)', 'num', 'Value of the first equation at x.', 'right')],
+    outputs: [out('eq', 'Equation', 'nes', 'The equation as an NES object: fractions, powers, roots, matrices and vectors are kept as structure, with the plot range and time. Route it to a Meter to see its graph, to a Calculus Engine to work on it, or to a Projector to read it.'), out('text', 'Equation text', 'text', 'The equation as text: the expressions as typed, one per line.'), out('y', 'y(x)', 'num', 'Value of the first equation at x.', 'right'), out('yn', 'y(x) (NES)', 'nes', 'The value of the first equation at x as an NES object: the number itself, every digit kept, set as mathematics. It is a value, not the function: use the Equation output for the function. It can feed any pin that takes NES (an Equation, a Quantities module, a Projector).', 'right')],
     params: [
       { ...(txt('expr', 'Equation', 'sin(x)', `Any expression in x (and t, the simulation time in seconds). Put one equation on each line, or split them with “;”, to graph several curves. A leading “y =” is fine. Functions: ${FUNCTION_NAMES.join(', ')}. Constants: pi, e, tau, phi. Operators: + − * / ^ %, and you can leave out the multiplication sign in things like 2x or 3sin(x).`, { multiline: true, maxLength: 6000, placeholder: 'y = sin(x)' })), noVars: ['x', 't'], nesKey: 'nes', nesMulti: true, pinType: 'nes' } as ParamDef,
       { ...txt('nes', 'Equation structure', '', 'The structured form (NES) of the equations, kept next to the text so a saved project remembers fractions, powers and roots exactly. Only used while it agrees with the text.', { maxLength: 400000 }), hidden: true },
@@ -548,7 +548,7 @@ export const nodes: ModuleDef[] = [
       c.emit('eq', data);
       c.emit('text', objects.some(Boolean) ? objectText(nes).join('\n') : exprs.join('\n'));
       const first = fns.findIndex(Boolean);
-      if (first < 0) { c.emit('y', undefined); c.view({ count: exprs.length }); return; }
+      if (first < 0) { c.emit('y', undefined); c.emit('yn', undefined); c.view({ count: exprs.length }); return; }
       // y(x) is worked out on exact decimals (every digit of x and of the answer is kept); the plot is sampled in doubles.
       const xd = c.has('x') ? toDec(c.get('x')) ?? D.ZERO : c.dec('x');
       const x = D.toNumber(xd);
@@ -556,8 +556,8 @@ export const nodes: ModuleDef[] = [
       try { y = fns[first]!.exact({ x: xd, t: usesT ? D.div(toDec(c.time) ?? D.ZERO, D.fromInt(1000)) : D.ZERO }); } catch (e) {
         if (!(e instanceof DecError || e instanceof RangeError)) throw e;
       }
-      if (y) c.emit('y', packDec(y));
-      else { c.emit('y', undefined); c.warn(`y(${fmtNum(x)}) isn’t a finite number.`); }
+      if (y) { c.emit('y', packDec(y)); const yt = toPlain(y); c.emit('yn', nesObject([fromPlain(yt).row], [yt])); }
+      else { c.emit('y', undefined); c.emit('yn', undefined); c.warn(`y(${fmtNum(x)}) isn’t a finite number.`); }
       c.view({ count: exprs.length, y: y ? D.toNumber(y) : undefined });
       if (usesT) c.wake(c.tickMs);
     },

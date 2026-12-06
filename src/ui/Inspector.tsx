@@ -447,7 +447,7 @@ function NodePanel({ id }: { id: string }) {
             const driven = !!inputEdge;
             const v = (driven && rt?.driven ? rt.live[p.key] : undefined) ?? node.params[p.key] ?? (p as any).default;
             const nesKey = p.kind === 'text' ? p.nesKey : undefined;
-            const row = <ParamRow key={p.key} p={p} value={v} driven={driven} companion={nesKey ? node.params[nesKey] : undefined} onDisconnect={inputEdge ? () => st.removeEdge(inputEdge.id) : undefined} onChange={(val) => (nesKey && val && typeof val === 'object' ? st.setNodeParams(id, { [p.key]: (val as { text: string }).text, [nesKey]: (val as { json: string }).json }, p.key) : st.setNodeParams(id, { [p.key]: val }, p.key))} onAction={(c) => { engine.command(id, c); st.toast(tr("Done."), 'ok'); }} />;
+            const row = <ParamRow key={p.key} p={p} value={v} driven={driven} companion={nesKey ? ((driven && rt?.driven ? rt.live[nesKey] : undefined) ?? node.params[nesKey]) : undefined} onDisconnect={inputEdge ? () => st.removeEdge(inputEdge.id) : undefined} onChange={(val) => (nesKey && val && typeof val === 'object' ? st.setNodeParams(id, { [p.key]: (val as { text: string }).text, [nesKey]: (val as { json: string }).json }, p.key) : st.setNodeParams(id, { [p.key]: val }, p.key))} onAction={(c) => { engine.command(id, c); st.toast(tr("Done."), 'ok'); }} />;
             // the mathematical keyboard sits right under the first equation editor and types into whichever one has the focus
             return nesKey && !driven && defs.find((q) => q.kind === 'text' && q.nesKey) === p ? <Fragment key={p.key}>{row}<NesKeyboard /></Fragment> : row;
           })}

@@ -149,7 +149,10 @@ function specOf(c: { str(k: string): string; num(k: string): number; bool(k: str
 /** The size both Engines are drawn at. Their setting pins sit on the left edge, PIN_SPACING apart, and the Calculus Engine has the most of
  *  them (16 by default: 17 × 24 = 408 px), so that sets the height; the Linear Algebra Engine takes the same size so that the two read as one
  *  kind of node. A pin never moves: more pins (more expressions, more matrices) grow a node past this size, as they always did. */
-export const ENGINE_DIM = { w: 264, h: 408 };
+export const ENGINE_W = 228;
+export const ENGINE_DIM = { w: ENGINE_W, h: 408 };
+/** The Linear Algebra Engine has far fewer setting pins than the Calculus Engine, so it does not need to be as tall: same width, a shorter face. */
+export const LINALG_DIM = { w: ENGINE_W, h: 324 };
 
 const calculus: ModuleDef = {
   type: 'engine-calculus', name: 'Calculus', caption: 'Calculus Engine', category: 'Engines', family: 'engine', glyph: 'f′', size: 'square', squarable: true, source: true,
@@ -323,8 +326,8 @@ const plotComps = (cells: Item['cells']): number[] | null => { try { return cell
 
 const linalg: ModuleDef = {
   type: 'engine-linalg', name: 'Linear Algebra', caption: 'Linear Algebra Engine', category: 'Engines', family: 'engine', glyph: 'A·x', size: 'square', squarable: true, source: true,
-  // The same size as the Calculus Engine (see ENGINE_DIM): the operation is written out with its matrices, and a vector is drawn above it.
-  dim: ENGINE_DIM,
+  // The same width as the Calculus Engine (see ENGINE_W), and as tall as its own pins and content need (LINALG_DIM): the operation is written out with its matrices, and a vector is drawn above it.
+  dim: LINALG_DIM,
   keywords: 'linear algebra matrix vector determinant inverse rank rref echelon gauss eigenvalue eigenvector decomposition svd lu qr least squares null space span basis projection gram schmidt transpose dot cross product norm angle plane line orthogonal independence cholesky kronecker pseudo-inverse',
   inputs: [
     inp('a', 'Matrix A', 'nes', 'A matrix or vector as an NES object (the NES output of a Matrix or Vector node, or of another Linear Algebra Engine). A list of rows of numbers is read as a matrix, a list of numbers as a vector. It replaces the entries of the matrix chosen as operand A. A vector is drawn in 2D or 3D.', 'top', true),

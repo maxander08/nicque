@@ -111,15 +111,12 @@ export const behaviors: ModuleDef[] = [
   },
   {
     ...base, type: 'meter', name: 'Meter', caption: 'Meter Display', glyph: 'meter', size: 'square', keywords: 'plot graph scope history equation function curve axes',
-    inputs: [inp('in', 'Input', 'any', 'A numeric signal (plotted over time), an Equation (graphed as y against x), or the File output of a Files node (its waveform, column or shape).')], outputs: [],
-    params: [num('window', 'Window', 80, 10, 400, 1, 'How many samples the plot keeps (numeric signals only).'), bol('auto', 'Auto scale', true, 'Fit the plot to the range of the data. Otherwise it shows 0–1. Equations use the range set on the Equation node.'), bol('showNumber', 'Show number', true, 'Show the latest value as a number at the top of the node, next to its name (numeric signals only).')],
+    inputs: [inp('in', 'Input', 'any', 'A numeric signal (plotted over time), or the File output of a Files node (its waveform, column or shape). Equations are drawn by the 2D Graph and the 3D Graph.')], outputs: [],
+    params: [num('window', 'Window', 80, 10, 400, 1, 'How many samples the plot keeps (numeric signals only).'), bol('auto', 'Auto scale', true, 'Fit the plot to the range of the data. Otherwise it shows 0–1. '), bol('showNumber', 'Show number', true, 'Show the latest value as a number at the top of the node, next to its name (numeric signals only).')],
     run(c) {
       const v = c.get('in');
-      if (isEquation(v)) {
-        const r = samplePlot(v);
-        if (!r.ok) { c.view({}); return c.fail(r.error); }
-        return c.view({ plot: r.plot });
-      }
+      // Equations are drawn by the 2D Graph and the 3D Graph; the Meter keeps numbers over time and the contents of files.
+      if (isEquation(v)) { c.view({}); return c.warn('Equations are drawn by the 2D Graph and 3D Graph nodes. Connect a numeric signal or a file here.'); }
       // A file from a Files node: plot what is inside it (the waveform of a recording, a column of a spreadsheet, …).
       if (isFileDescriptor(v)) {
         const info = getFileInfo(v.id);
@@ -135,7 +132,7 @@ export const behaviors: ModuleDef[] = [
       while (h.length > c.num('window')) h.shift();
       c.view({ hist: h.slice(), last: x, lastText: toText(v) });
     },
-    doc: { summary: 'A live plot of a numeric signal, or the graph of an Equation.', runtime: 'Numeric input: records one sample each time the input changes and draws it over time. Equation input: samples every curve across the equation’s x range and draws them over dimmed gray axes through x = 0 and y = 0. File input: draws what is inside the file: the waveform of an Audio or Video file, the first column of numbers in a Spreadsheet, how long each line of a Text, Document, Web or Presentation file is, the brightness of an Image, the sizes inside a ZIP, and the spread of byte values for any other file. Click the expand icon for a labelled full-size graph.', errors: ['An equation that can’t be parsed gives an error naming the problem.', 'A file this browser can’t decode (or that has nothing to plot) gives a warning and an empty plot.'], examples: ['Audio File → Meter: see the waveform of a recording.', 'Spreadsheet File → Meter: plot the first column of numbers.'] },
+    doc: { summary: 'A live plot of a numeric signal, or of what is inside a file.', runtime: 'Numeric input: records one sample each time the input changes and draws it over time. Equations are not drawn here: connect them to the 2D Graph or the 3D Graph. File input: draws what is inside the file: the waveform of an Audio or Video file, the first column of numbers in a Spreadsheet, how long each line of a Text, Document, Web or Presentation file is, the brightness of an Image, the sizes inside a ZIP, and the spread of byte values for any other file. Click the expand icon for a labelled full-size graph.', errors: ['An Equation sent here gives a warning that points to the 2D Graph and the 3D Graph.', 'A file this browser can’t decode (or that has nothing to plot) gives a warning and an empty plot.'], examples: ['Audio File → Meter: see the waveform of a recording.', 'Spreadsheet File → Meter: plot the first column of numbers.'] },
   },
   {
     ...base, type: 'audio', name: 'Audio', caption: 'Audio Speaker', glyph: 'audio', size: 'small', keywords: 'sound speaker tone oscillator play',

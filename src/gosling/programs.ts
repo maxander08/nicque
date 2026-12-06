@@ -174,7 +174,7 @@ export function createProgram(spec: ProgramSpec, opts: { replace?: boolean; run?
 
 // ---- checking --------------------------------------------------------------------------------------------------
 
-const DISPLAYS = new Set(['projector', 'text', 'meter', 'light', 'vital', 'notify', 'audio', 'haptic', 'image']);
+const DISPLAYS = new Set(['projector', 'text', 'meter', 'graph2d', 'graph3d', 'light', 'vital', 'notify', 'audio', 'haptic', 'image']);
 
 /** Static wiring checks plus a short dry run in a private engine. Never touches the live simulation. */
 export function verifyProgram(opts: { ids?: string[]; ms?: number } = {}): Report {

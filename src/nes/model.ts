@@ -19,6 +19,18 @@ export interface Node {
   a?: Record<string, string | number>;
 }
 
+/** Bold is structural: a node whose attribute `b` is 1 is set bold together with everything inside it (the typesetter inherits it down the tree).
+ *  It is presentation only: it never changes the text form or the value of an expression. */
+export const isBoldNode = (n: Node | undefined): boolean => !!n?.a?.b;
+export const setBold = (n: Node, on: boolean): Node => {
+  if (on) return { ...n, a: { ...n.a, b: 1 } };
+  if (!n.a || !('b' in n.a)) return n;
+  const { b: _b, ...rest } = n.a; void _b;
+  return { ...n, a: Object.keys(rest).length ? rest : undefined };
+};
+/** A whole row set bold (or regular again). */
+export const boldRow = (row: Row, on = true): Row => row.map((n) => setBold(n, on));
+
 /** The version of the stored form. Bump it when the shape of a node changes, and add a migration to `readDoc`. */
 export const NES_VERSION = 1;
 export interface Doc { nes: typeof NES_VERSION; row: Row }

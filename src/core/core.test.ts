@@ -450,8 +450,8 @@ describe('equations', () => {
     expect(e.nodes.get('q')!.status.message).toMatch(/too early|Expected/);
     expect(e.out('q', 'eq')).toBeUndefined();
   });
-  it('Meter graphs a routed Equation and still plots plain numbers', () => {
-    const { e } = build({ nodes: [['q', 'equation', { expr: 'sin(x); cos(x)' }], ['m', 'meter']], wires: [['q', 'eq', 'm', 'in']] });
+  it('the 2D Graph graphs a routed Equation, and the Meter still plots plain numbers', () => {
+    const { e } = build({ nodes: [['q', 'equation', { expr: 'sin(x); cos(x)' }], ['m', 'graph2d']], wires: [['q', 'eq', 'm', 'eq']] });
     e.step();
     const plot = (e.nodes.get('m')!.viewData as any).plot;
     expect(plot.curves).toHaveLength(2);
@@ -462,12 +462,12 @@ describe('equations', () => {
     expect((n.e.nodes.get('m')!.viewData as any).last).toBe(3);
   });
   it('equations using t animate with simulation time', () => {
-    const { e } = build({ nodes: [['q', 'equation', { expr: 'sin(x - t)' }], ['m', 'meter']], wires: [['q', 'eq', 'm', 'in']] });
+    const { e } = build({ nodes: [['q', 'equation', { expr: 'sin(x - t)' }], ['m', 'graph2d']], wires: [['q', 'eq', 'm', 'eq']] });
     e.runFor(1000);
     expect((e.nodes.get('m')!.viewData as any).plot.t).toBeGreaterThan(0.5);
   });
-  it('Meter reports an unparsable equation instead of drawing', () => {
-    const { e } = build({ nodes: [['q', 'equation', { expr: 'x', xMin: 5, xMax: 1 }], ['m', 'meter']], wires: [['q', 'eq', 'm', 'in']] });
+  it('the Equation reports a bad range instead of drawing', () => {
+    const { e } = build({ nodes: [['q', 'equation', { expr: 'x', xMin: 5, xMax: 1 }], ['m', 'graph2d']], wires: [['q', 'eq', 'm', 'eq']] });
     e.step();
     expect(e.nodes.get('q')!.status.level).toBe('error');
   });

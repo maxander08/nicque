@@ -3,7 +3,7 @@
 // Nothing here knows about the DOM or about fonts, so it is fully testable in Node.
 
 import {
-  CONSTRUCTS, FUNCTION_LIST, GREEK_NAMES, big, cases, cst, deriv, frac, fn, group, id, isAtom, isBlank, lim, matrix, num, op, over, pow, root, slotsOf, sub,
+  CONSTRUCTS, FUNCTION_LIST, GREEK_NAMES, big, cases, cst, deriv, frac, fn, group, id, isAtom, isBlank, isBoldNode, lim, matrix, num, op, over, pow, root, setBold, slotsOf, sub,
   type BigKind, type Node, type Row,
 } from './model';
 import type { PathStep } from './typeset';
@@ -291,7 +291,17 @@ export function resizeMatrix(st: EState, dr: number, dc: number): EState {
 
 // ---- templates (what the keyboard buttons insert) -------------------------------------------------------------------------------------
 const bigAt = (k: BigKind) => (st: EState) => insertNode(st, big(k));
+/** Bold on or off for the selected nodes (or, with no selection, the node just before the caret): all of them are made bold unless every one already is. */
+export function toggleBold(st: EState): EState {
+  const row = rowAt(st.root, st.caret.path), r = sel(st);
+  const [from, to] = r ?? [Math.max(0, st.caret.index - 1), st.caret.index];
+  const picked = row.slice(from, to);
+  if (!picked.length) return st;
+  const on = !picked.every(isBoldNode);
+  return withRow(st, [...row.slice(0, from), ...picked.map((n) => setBold(n, on)), ...row.slice(to)], st.caret.index);
+}
 export const TEMPLATES: Record<string, (st: EState) => EState> = {
+  bold: toggleBold,
   frac: insertFraction, pow: (s) => insertScript(s, 'pow'), sub: (s) => insertScript(s, 'sub'),
   square: (s) => { const t = insertScript(s, 'pow'); return typeChar(t, '2'); },
   bar: (s) => insertNode(s, over('bar')), vec: (s) => insertNode(s, over('vec')),

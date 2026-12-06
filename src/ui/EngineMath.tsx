@@ -11,13 +11,14 @@ import { memo, useMemo } from 'react';
 import { NesView } from '../nes/NesUI';
 import { typeset } from '../nes/typeset';
 import type { Row } from '../nes/model';
+import { EQUATION_SIZE } from '../nes/sizes';
 
 /** Face geometry shared with nes.css “Engine faces”: chrome around the content region, stepper row, the button gutter (kept on BOTH sides of
  *  the expression pane, so what is centred in the pane is centred on the face), the gaps around the divider and the graph's share. */
 export const ENGINE_GEOM = { CHROME_W: 27, CHROME_H: 47, GUTTER: 28, CTL_ROW: 24, GAP: 8, RULE: 1, GRAPH_SHARE: 0.52, AIR: 4 } as const;
 
-/** The type sizes an Engine expression is tried at, largest first: the one ladder of both Engines (the “engine” size variant of NES). */
-export const ENGINE_EQ_SIZES: number[] = [20, 18, 16, 15, 14, 13, 12, 11, 10];
+/** The type sizes an Engine expression is tried at, largest first: the one ladder of both Engines. Its top rung is the Equation node's own size (nes/sizes.ts), so an expression is never set larger than in an Equation node; it only steps down when the pane is too small. */
+export const ENGINE_EQ_SIZES: number[] = [EQUATION_SIZE, 12, 11, 10];
 /** The smallest size an expression is ever shrunk to (in half-point steps below the ladder), before it is clipped. */
 export const ENGINE_EQ_MIN = 6;
 /** The smallest size at which all the lines of a stack are still set together; below it, fewer lines are shown instead of smaller ones. */

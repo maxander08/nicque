@@ -258,7 +258,7 @@ describe('quantities: Time is a duration you can say', () => {
 
   it('has Hours, Minutes, Seconds and Milliseconds output pins that split the time', () => {
     const d = getDef('qty-time', undefined, {})!;
-    expect(d.outputs.map((p) => p.id)).toEqual(['quantity', 'amount', 'prefix', 'unit', 'base', 'hour', 'minute', 'second', 'millisecond']);
+    expect(d.outputs.map((p) => p.id)).toEqual(['quantity', 'amount', 'prefix', 'unit', 'base', 'hour', 'minute', 'second', 'millisecond', 'nes']);
     expect(d.outputs.filter((p) => ['hour', 'minute', 'second', 'millisecond'].includes(p.id)).map((p) => p.label)).toEqual(['Hours', 'Minutes', 'Seconds', 'Milliseconds']);
     const e = t({ span: 2 * 3600 + 40 * 60 + 5.25 });
     expect([e.out('t', 'hour'), e.out('t', 'minute'), e.out('t', 'second'), e.out('t', 'millisecond')]).toEqual([2, 40, 5, 250]);

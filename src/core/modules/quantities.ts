@@ -10,6 +10,7 @@ import { formatDuration, parseDuration } from '../duration';
 import { autoPrefixForDec, dimension, fmtCombinedDec, formatUnit, fromBaseDec as combinedFromBase, parseCombined, sameKind, siSymbol, toBaseDec as combinedToBase } from '../combined';
 import { defaultTerm, readTerms, termCount, termParams, termsOf } from './combinedkit';
 import { dnum, inp, num, out, sel, timeParts } from './kit';
+import { nesQuantityInput, quantityNes } from '../qtynes';
 
 // The Quantities section. A quantity is an amount of something written <amount><unit>, like 2.5km or 101.325kPa.
 // One module per kind of quantity (Time, Length, Pressure …). Each holds an amount, an SI prefix and a unit, and every
@@ -75,7 +76,7 @@ function make(spec: QuantitySpec): ModuleDef {
         // The amount as given, when no conversion is needed: it then never takes a round trip through the SI value.
         let exact: Dec | undefined;
         if (c.has('in')) {
-          const v = c.get('in');
+          const v = nesQuantityInput(c.get('in'));
           if (typeof v === 'string') {
             const r = parseQuantity(v, spec.group);
             if (!r.ok) return c.fail(r.error);
@@ -97,6 +98,7 @@ function make(spec: QuantitySpec): ModuleDef {
         const text = fmtQuantityDec(amount, prefix, unit);
         const si = canon(base);
         c.emit('quantity', text);
+        c.emit('nes', quantityNes(text));
         c.emit('amount', packDec(amount));
         c.emit('prefix', prefix);
         c.emit('unit', symbol);
@@ -173,7 +175,7 @@ function makeTime(spec: QuantitySpec): ModuleDef {
         let prefix = mode === HMS ? '' : symbolOf(choice);
         let seconds: Dec;
         if (c.has('in')) {
-          const v = c.get('in');
+          const v = nesQuantityInput(c.get('in'));
           if (typeof v === 'string' && !NUMBER_TEXT.test(v)) {
             const r = parseDuration(v, 's');
             if (r.ok) {
@@ -204,6 +206,7 @@ function makeTime(spec: QuantitySpec): ModuleDef {
         const ms = BigInt(toPlain(D.round(D.mul(seconds, D.fromInt(1000)))));
         const part = (v: bigint) => packDec(D.fromBigInt(v));
         c.emit('quantity', text);
+        c.emit('nes', quantityNes(text));
         c.emit('amount', packDec(amount));
         c.emit('prefix', prefix);
         c.emit('unit', symbol);
@@ -268,7 +271,7 @@ const combined: ModuleDef = {
       // The amount as given, when no conversion is needed, so that it never takes a round trip through the SI value.
       let exact: Dec | undefined;
       if (c.has('in')) {
-        const v = c.get('in');
+        const v = nesQuantityInput(c.get('in'));
         if (typeof v === 'string') {
           const r = parseCombined(v);
           if (!r.ok) return c.fail(r.error);
@@ -291,6 +294,7 @@ const combined: ModuleDef = {
       const si = canon(base);
       const siUnit = siSymbol(dimension(terms));
       c.emit('quantity', text);
+        c.emit('nes', quantityNes(text));
       c.emit('amount', packDec(amount));
       c.emit('prefix', shown[0]?.prefix ?? '');
       c.emit('unit', symbol);
@@ -313,4 +317,6 @@ const combined: ModuleDef = {
   },
 };
 
-export const quantities: ModuleDef[] = [...QUANTITIES.map((q) => (q.id === 'time' ? makeTime(q) : make(q))), combined];
+/** Every Quantities module also sends its quantity out as an NES object (mathematical notation), next to the text, amount and SI value. */
+const withNes = (d: ModuleDef): ModuleDef => ({ ...d, outputs: [...d.outputs, out('nes', 'Quantity (NES)', 'nes', 'The quantity as an NES object: the amount and its units set as mathematics (9.8 m/s², 5 N·m), with the text form kept beside it. It can feed an Equation, a Projector or another Quantities module.', 'right')] });
+export const quantities: ModuleDef[] = [...QUANTITIES.map((q) => (q.id === 'time' ? makeTime(q) : make(q))), combined].map(withNes);

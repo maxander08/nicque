@@ -282,6 +282,7 @@ fieldset.driven { margin: 0; padding: 0; border: 0; min-width: 0; opacity: 0.5; 
 .expand svg { width: 12px; height: 12px; display: block; }
 /* Like the Calculus steppers, the button shows only while its module is hovered, selected or focused (always on touch screens). */
 .node:hover .expand, .node.sel .expand, .node.wire-over .expand, .expand:focus-visible { opacity: 1; pointer-events: auto; }
+.expand.fs { right: 27px; }
 .expand:hover { background: #262626; border-color: #ffffff88; }
 /* The Engines' buttons are stacked from the bottom edge in 21 px steps (18 px tall, 3 px apart) by EngineButtons, which sets `bottom` for each. */
 .expand.shape svg { animation: fade-in var(--dur-micro) var(--ease) both; }
@@ -296,9 +297,15 @@ fieldset.driven { margin: 0; padding: 0; border: 0; min-width: 0; opacity: 0.5; 
 .gv { touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; outline: none; }
 .gv.grabbing { cursor: grabbing; }
 .gv:focus-visible { outline: 2px solid var(--k-accent, #ff5a1f); outline-offset: 2px; border-radius: 6px; }
-.gv-tools { position: absolute; right: 6px; bottom: 6px; display: flex; align-items: center; gap: 4px; max-width: calc(100% - 12px); flex-wrap: wrap; justify-content: flex-end; }
-.gv-tools .icon-btn { background: #000d; border: 1px solid #ffffff44; border-radius: 9px; }
-.gv-hint { flex: 1 1 100%; text-align: right; font-size: 10.5px; line-height: 1.3; color: #ffffff80; pointer-events: none; }
+/* The full-size graph's controls: the app's own control size, square corners, hairline border, hover, focus ring and gaps (the tokens of system.css and gui.css), not a one-off look. */
+.gv-tools { position: absolute; right: var(--s-2, 8px); bottom: var(--s-2, 8px); display: flex; align-items: center; gap: var(--s-1, 4px); max-width: calc(100% - 2 * var(--s-2, 8px)); flex-wrap: wrap; justify-content: flex-end; }
+.gv-tools .icon-btn { width: var(--ctl, 28px); height: var(--ctl, 28px); padding: 0; background: var(--k-1, #0d0d0d); border: 1px solid var(--k-rule-2, #444); border-radius: var(--k-r, 2px); color: var(--k-ink-2, #ccc); }
+.gv-tools .icon-btn svg { display: block; flex: none; }
+.gv-tools .icon-btn:hover { background: var(--k-3, #333); border-color: var(--k-ink-3, #999); color: var(--k-ink, #fff); }
+.gv-tools .icon-btn:active { background: var(--k-2, #1a1a1a); }
+.gv-tools .icon-btn:disabled { opacity: .4; pointer-events: none; }
+.gv-tools .icon-btn:focus-visible { outline: var(--focus-w, 2px) solid var(--k-accent, #ff5a1f); outline-offset: 1px; }
+.gv-hint { flex: 1 1 100%; text-align: right; font-size: 10.5px; line-height: 1.3; color: var(--k-ink-3, #ffffff99); pointer-events: none; text-wrap: balance; overflow-wrap: anywhere; }
 @media (max-width: 640px) { .gv-tools .icon-btn { width: 40px; height: 40px; } .gv-hint { display: none; } .graph-full { padding: 6px; min-height: 200px; } }
 .imgcv { width: 100%; height: 100%; object-fit: contain; border-radius: 6px; display: block; }
 .empty { width: 100%; height: 100%; }
@@ -413,6 +420,12 @@ fieldset.driven { margin: 0; padding: 0; border: 0; min-width: 0; opacity: 0.5; 
 .qty-val .qa { color: #e9f7c4; } .qty-val .qu { color: var(--c, #b6e34a); margin-left: 1px; }
 .qty-sub { font-size: 10.5px; color: #8fa85a; max-width: 100%; min-height: 1.2em; font-variant-numeric: tabular-nums; }
 .qty.idle .qty-val { opacity: 0.72; }
+/* NES quantities (Quantities, Combined Quantity, Unit Converter): the same mathematical type as the Equation node. A long quantity scrolls sideways inside the face
+   (no scrollbar, kept centred while it fits) rather than being shrunk. */
+.qty-val.qty-math { display: flex; justify-content: safe center; align-items: center; padding: 0 6px; font-size: inherit; font-weight: 400; letter-spacing: 0; line-height: 1; text-overflow: clip; color: var(--c, #b6e34a); overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+.qty-val.qty-math::-webkit-scrollbar { display: none; }
+.qty-val.qty-math svg.nes { flex: none; max-width: none; height: auto; }
+.qty.idle .qty-val.qty-math { opacity: 0.6; }
 .exact-val { margin: 0; padding: 8px 10px; border-radius: 8px; border: 1px solid #17382c; background: #04120c; color: #e9f7c4; font-size: 12px; line-height: 1.5; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; word-break: break-all; max-height: 9em; overflow: auto; user-select: text; }
 
 /* ───── Files: one node per kind of file. The face is a drop target (and a button) until it holds a file. ───── */

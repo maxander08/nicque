@@ -112,8 +112,8 @@ describe('open-ended setting pins', () => {
 });
 
 describe('running in the graph', () => {
-  it('draws the function and its derivative on a Meter, and reports the value', () => {
-    const { e } = build({ nodes: [['c', 'engine-calculus', { mode: 'derivative', f1: 'x^2', at: 3 }], ['m', 'meter']], wires: [['c', 'eq', 'm', 'in']] });
+  it('draws the function and its derivative on a 2D Graph, and reports the value', () => {
+    const { e } = build({ nodes: [['c', 'engine-calculus', { mode: 'derivative', f1: 'x^2', at: 3 }], ['m', 'graph2d']], wires: [['c', 'eq', 'm', 'eq']] });
     e.runFor(200);
     expect(e.out('c', 'value')).toBeCloseTo(6, 9);
     expect(e.out('c', 'values')).toEqual([6]);
@@ -125,7 +125,7 @@ describe('running in the graph', () => {
     expect((e.nodes.get('m')!.viewData as { plot?: { curves: unknown[] } }).plot?.curves).toHaveLength(2);
   });
   it('takes its expressions from an Equation node', () => {
-    const { e } = build({ nodes: [['q', 'equation', { expr: 'sin(x); x^2', xMin: -3, xMax: 3 }], ['c', 'engine-calculus', { mode: 'derivative', at: 0 }], ['m', 'meter']], wires: [['q', 'eq', 'c', 'eq'], ['c', 'eq', 'm', 'in']] });
+    const { e } = build({ nodes: [['q', 'equation', { expr: 'sin(x); x^2', xMin: -3, xMax: 3 }], ['c', 'engine-calculus', { mode: 'derivative', at: 0 }], ['m', 'graph2d']], wires: [['q', 'eq', 'c', 'eq'], ['c', 'eq', 'm', 'eq']] });
     e.runFor(200);
     expect(e.out('c', 'values')).toEqual([1, 0]);
     const eq = e.out('c', 'eq') as { exprs: string[]; xMin: number; xMax: number };

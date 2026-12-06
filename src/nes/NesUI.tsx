@@ -48,7 +48,7 @@ function Items({ box }: { box: Box }) {
   return (
     <>
       {box.items.map((it, k) => it.k === 't'
-        ? <text key={k} className="nes-t" x={it.x} y={it.y} fontSize={it.z} xmlSpace="preserve">{it.s}</text>
+        ? <text key={k} className={it.b ? 'nes-t nes-b' : 'nes-t'} x={it.x} y={it.y} fontSize={it.z} xmlSpace="preserve">{it.s}</text>
         : it.k === 'p'
           ? <path key={k} d={it.d} strokeWidth={it.w} />
           : <rect key={k} className="nes-ph" x={it.x} y={it.y} width={it.w} height={it.h} />)}

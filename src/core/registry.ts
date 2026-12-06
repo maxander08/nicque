@@ -6,6 +6,7 @@ import { nodes } from './modules/nodes';
 import { strmods } from './modules/strmods';
 import { baseData } from './modules/basedata';
 import { behaviors, places } from './modules/behavior';
+import { graph2d, graph3d } from './modules/graphs';
 import { timekeeping } from './modules/timekeeping';
 import { quantities } from './modules/quantities';
 import { files } from './modules/files';
@@ -49,7 +50,9 @@ const compoundShell: ModuleDef = {
   doc: { summary: 'A reusable subsystem: a group of modules wrapped with defined inputs, outputs and exposed settings.', runtime: 'At run time the compound is expanded into its inner modules. Open it to inspect the inner graph.' },
 };
 
-export const MODULES: ModuleDef[] = [...sensors, ...nuclei, ...thirdParty, ...behaviors, ...places, ...nodes, ...strmods, ...baseData, ...logic, ...gates, ...timekeeping, ...quantities, ...files, ...actors, ...engines, ...info, ...workspace];
+// The 2D Graph and the 3D Graph sit in the Behavior section straight after the Projector and the Meter Display (the library lists modules in this order).
+const behaviorsWithGraphs: ModuleDef[] = (() => { const i = behaviors.findIndex((m) => m.type === 'meter'); return [...behaviors.slice(0, i + 1), graph2d, graph3d, ...behaviors.slice(i + 1)]; })();
+export const MODULES: ModuleDef[] = [...sensors, ...nuclei, ...thirdParty, ...behaviorsWithGraphs, ...places, ...nodes, ...strmods, ...baseData, ...logic, ...gates, ...timekeeping, ...quantities, ...files, ...actors, ...engines, ...info, ...workspace];
 const BY_TYPE = new Map(MODULES.map((m) => [m.type, m]));
 /** Library view: the modules with their text in the current language. */
 export const localizedModules = (): ModuleDef[] => MODULES.map(localizeDef);

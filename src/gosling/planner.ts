@@ -136,9 +136,9 @@ const ARCHETYPES: Archetype[] = [
       const trig = /\b(sin|cos|tan)\b/.test(expr);
       const nodes: Node[] = [
         { ref: 'eq', type: 'equation', settings: { expr, ...(trig ? { xMin: -6.3, xMax: 6.3 } : {}) } },
-        { ref: 'plot', type: 'meter' },
+        { ref: 'plot', type: 'graph2d' },
       ];
-      return { spec: { name: `Graph of ${expr}`, description: `Plots y = ${expr}.`, nodes, wires: [{ from: 'eq', fromPin: 'eq', to: 'plot' }] }, summary: `I've set up an **Equation** with \`y = ${expr}\` feeding a **Meter**, which draws the curve. Edit the formula in the inspector and the graph redraws.`, chips: ['Graph y = cos(x)', 'Check my program', 'Undo that'] };
+      return { spec: { name: `Graph of ${expr}`, description: `Plots y = ${expr}.`, nodes, wires: [{ from: 'eq', fromPin: 'eq', to: 'plot', toPin: 'eq' }] }, summary: `I've set up an **Equation** with \`y = ${expr}\` feeding a **2D Graph**, which draws the curve. Edit the formula in the inspector and the graph redraws.`, chips: ['Graph y = cos(x)', 'Check my program', 'Undo that'] };
     },
   },
   // ------------------------------------------------------------------------------------------------------ traffic light

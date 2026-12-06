@@ -10,6 +10,7 @@ import { CONV_BY_SYM, CONV_GROUPS, CONV_GROUP_BY_ID, cFromBaseDec, cToBaseDec, i
 import { autoPrefixForDec, dimension, fmtCombinedDec, formatUnit, fromBaseDec as combinedFromBase, parseCombined, sameKind, siSymbol, toBaseDec as combinedToBase, type Term } from '../combined';
 import { LEGACY_GROUPS, defaultTerm, legacyTerms, readTerms, termCount, termParams, termSettings } from './combinedkit';
 import { bol, details, dnum, inp, num, out, sel, txt } from './kit';
+import { nesQuantityInput, quantityNes } from '../qtynes';
 
 // The Actors section: modules that carry out one predefined job. Like every module they keep their settings in the inspector and
 // show each of them as a setting pin on the node (the registry derives the pins from the parameter list), so a signal can choose
@@ -238,7 +239,7 @@ function runCombinedExact(c: Ctx, settings?: { from: Term[]; to: Term[]; auto: b
   const auto = settings?.auto ?? configuredTo.auto;
   let amount: Dec;
   if (c.has('in')) {
-    const v = c.get('in');
+    const v = nesQuantityInput(c.get('in'));
     if (typeof v === 'string') {
       const r = parseCombined(v);
       if (!r.ok) return c.fail(r.error);
@@ -256,6 +257,7 @@ function runCombinedExact(c: Ctx, settings?: { from: Term[]; to: Term[]; auto: b
   const result = canon(combinedFromBase(base, shown)!);
   const text = fmtCombinedDec(result, shown);
   c.emit('quantity', text);
+  c.emit('nes', quantityNes(text));
   c.emit('amount', packDec(result));
   c.emit('unit', formatUnit(shown));
   c.emit('base', packDec(canon(base)));
@@ -288,7 +290,7 @@ function runStandardExact(c: Ctx, gid: string, override?: { from: string; fromPr
   let amount: Dec;
   let parsedBase: Dec | undefined;
   if (c.has('in')) {
-    const v = c.get('in');
+    const v = nesQuantityInput(c.get('in'));
     if (typeof v === 'string') {
       const r = parseConv(v, gid);
       if (!r.ok) return c.fail(r.error);
@@ -315,6 +317,7 @@ function runStandardExact(c: Ctx, gid: string, override?: { from: string; fromPr
   const result = canon(cFromBaseDec(base, tp, to)!);
   const text = fmtQuantityDec(result, tp, to);
   c.emit('quantity', text);
+  c.emit('nes', quantityNes(text));
   c.emit('amount', packDec(result));
   c.emit('unit', tp + to);
   c.emit('base', packDec(canon(base)));
@@ -497,4 +500,6 @@ const baseConverter: ModuleDef = {
   },
 };
 
-export const actors: ModuleDef[] = [fileConverter, unitConverter, numberFormatter, baseConverter];
+/** The Unit Converter also sends the converted quantity out as an NES object (mathematical notation); the Base Converter is left as it was. */
+const unitConverterNes: ModuleDef = { ...unitConverter, outputs: [...unitConverter.outputs, out('nes', 'Quantity (NES)', 'nes', 'The converted quantity as an NES object: the amount and its unit set as mathematics, with the text form kept beside it. It can feed an Equation, a Projector or a Quantities module.', 'right')] };
+export const actors: ModuleDef[] = [fileConverter, unitConverterNes, numberFormatter, baseConverter];

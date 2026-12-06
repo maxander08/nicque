@@ -3,6 +3,7 @@
 // its coordinates). Plain SVG with the NES Mono class for its labels, like every other graph. The full-size view pans, turns and zooms with
 // the same gestures as the Calculus Engine's graphs (see useGraphGestures); the one on the module's face is a still picture.
 import { memo, useMemo, useRef, useState } from 'react';
+import { placeLabels, type LabelReq, type Rect } from './labels';
 import { CURVE_COLORS } from './EquationPlot';
 import { niceTicks } from '../core/equation';
 import { fmtNum } from '../core/util';
@@ -89,29 +90,38 @@ export const VectorPlot = memo(function VectorPlot({ vectors, dim, detail = fals
         {axes.map((a) => (
           <g key={a.n}>
             <line x1={a.a[0]} y1={a.a[1]} x2={a.b[0]} y2={a.b[1]} stroke={AXIS} strokeOpacity={0.55} strokeWidth={1} vectorEffect="non-scaling-stroke" />
-            <text className="nes-t" x={three ? a.b[0] + 3 : a.n === 'x' ? W - 10 : o[0] + 5} y={three ? a.b[1] - 3 : a.n === 'x' ? Math.min(H - 6, Math.max(12, a.a[1] - 5)) : 11} fontSize={fs} fill="#a8a8a8">{a.n}</text>
           </g>
         ))}
-        {xt.filter((v) => v !== 0).map((v) => <text key={`tx${v}`} className="nes-t" x={P(v, 0, 0)[0]} y={Math.min(H - 4, Math.max(12, o[1] + 14))} fontSize={fs - 1} fill={AXIS} textAnchor="middle">{fmtNum(v, 2)}</text>)}
-        {yt.filter((v) => v !== 0).map((v) => <text key={`ty${v}`} className="nes-t" x={Math.max(4, Math.min(W - 28, o[0] - 6))} y={P(0, v, 0)[1] + 4} fontSize={fs - 1} fill={AXIS} textAnchor={o[0] < 30 ? 'start' : 'end'}>{fmtNum(v, 2)}</text>)}
-        {tickAxes.map((t) => <text key={`t${t.ax}${t.v}`} className="nes-t" x={t.p[0]} y={t.p[1] + 11} fontSize={fs - 2} fill={AXIS} textAnchor="middle">{fmtNum(t.v, 2)}</text>)}
-        {!three && !detail && <text className="nes-t" x={P(R, 0, 0)[0]} y={P(R, 0, 0)[1] + 10} fontSize={6.5} fill={AXIS} textAnchor="middle">{fmtNum(R, 2)}</text>}
         {vectors.map((v, i) => {
           const c = CURVE_COLORS[i % CURVE_COLORS.length], p3: [number, number, number] = [v.comps[0] ?? 0, v.comps[1] ?? 0, three ? (v.comps[2] ?? 0) : 0], t = P(p3[0], p3[1], p3[2]);
           const dx = t[0] - o[0], dy = t[1] - o[1], len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len, hl = Math.min(8 * k, len * 0.5);
           const hx = (s: number) => t[0] - hl * (ux * Math.cos(s) - uy * Math.sin(s)), hy = (s: number) => t[1] - hl * (uy * Math.cos(s) + ux * Math.sin(s));
           const foot = three ? P(p3[0], p3[1], 0) : null, lw = detail ? 2.2 : 1.6;
-          const label = vectorLabel(v) + (detail ? ` ${coordText(v, n)}` : '');
           return (
             <g key={i} stroke={c} fill="none" strokeWidth={lw} strokeLinejoin="miter" vectorEffect="non-scaling-stroke">
               {foot && <path d={`M ${t[0]} ${t[1]} L ${foot[0]} ${foot[1]} L ${o[0]} ${o[1]}`} strokeWidth={0.8} strokeDasharray="2 2" strokeOpacity={0.6} vectorEffect="non-scaling-stroke" />}
               <line x1={o[0]} y1={o[1]} x2={t[0]} y2={t[1]} strokeDasharray={v.result ? `${5 * k} ${3 * k}` : undefined} vectorEffect="non-scaling-stroke" />
               <path d={`M ${hx(0.42)} ${hy(0.42)} L ${t[0]} ${t[1]} L ${hx(-0.42)} ${hy(-0.42)}`} vectorEffect="non-scaling-stroke" />
               <circle cx={t[0]} cy={t[1]} r={detail ? 3.4 : 1.8} fill={c} stroke="none" />
-              <text className="nes-t" x={t[0] + (ux >= 0 ? 5 : -5)} y={t[1] + (uy > 0 ? 11 * k * 0.9 : -5)} fontSize={detail ? 12 : 9} fill={c} stroke="none" textAnchor={ux >= 0 ? 'start' : 'end'}>{label}</text>
             </g>
           );
         })}
+        {(() => {
+          // every label of the drawing is placed together (ui/labels.ts): inside the picture, clear of the vector tips and of each other, the vector names first
+          const reqs: LabelReq[] = [], avoid: Rect[] = [{ x0: o[0] - 4, x1: o[0] + 4, y0: o[1] - 4, y1: o[1] + 4 }];
+          vectors.forEach((vc, i) => {
+            const p3: [number, number, number] = [vc.comps[0] ?? 0, vc.comps[1] ?? 0, three ? (vc.comps[2] ?? 0) : 0], t = P(p3[0], p3[1], p3[2]);
+            const dx = t[0] - o[0], dy = t[1] - o[1], len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len;
+            avoid.push({ x0: t[0] - 4, x1: t[0] + 4, y0: t[1] - 4, y1: t[1] + 4 });
+            reqs.push({ key: `v${i}`, text: vectorLabel(vc) + (detail ? ` ${coordText(vc, n)}` : ''), x: t[0] + (ux >= 0 ? 6 : -6), y: t[1] + (uy > 0 ? 11 * k * 0.9 : -6), size: detail ? 12 : 9, anchor: ux >= 0 ? 'start' : 'end', prio: 3, fill: CURVE_COLORS[i % CURVE_COLORS.length] });
+          });
+          axes.forEach((a) => reqs.push({ key: `a${a.n}`, text: a.n, x: three ? a.b[0] + 3 : a.n === 'x' ? W - 10 : o[0] + 5, y: three ? a.b[1] - 3 : a.n === 'x' ? Math.min(H - 6, Math.max(12, a.a[1] - 5)) : 11, size: fs, anchor: 'start', prio: 2, fill: '#a8a8a8' }));
+          xt.filter((q) => q !== 0).forEach((q) => reqs.push({ key: `tx${q}`, text: fmtNum(q, 2), x: P(q, 0, 0)[0], y: Math.min(H - 4, Math.max(12, o[1] + 14)), size: fs - 1, anchor: 'middle', prio: 1, fill: AXIS }));
+          yt.filter((q) => q !== 0).forEach((q) => reqs.push({ key: `ty${q}`, text: fmtNum(q, 2), x: Math.max(4, Math.min(W - 28, o[0] - 6)), y: P(0, q, 0)[1] + 4, size: fs - 1, anchor: o[0] < 30 ? 'start' : 'end', prio: 1, fill: AXIS }));
+          tickAxes.forEach((tk) => reqs.push({ key: `t${tk.ax}${tk.v}`, text: fmtNum(tk.v, 2), x: tk.p[0], y: tk.p[1] + 11, size: fs - 2, anchor: 'middle', prio: 1, fill: AXIS }));
+          if (!three && !detail) reqs.push({ key: 'R', text: fmtNum(R, 2), x: P(R, 0, 0)[0], y: P(R, 0, 0)[1] + 10, size: 6.5, anchor: 'middle', prio: 1, fill: AXIS });
+          return placeLabels(reqs, { w: W, h: H }, avoid).map((l) => <text key={l.key} className="nes-t" x={l.x} y={l.y} fontSize={l.size} fill={l.fill} stroke="none" textAnchor={l.anchor}>{l.text}</text>);
+        })()}
         <circle cx={o[0]} cy={o[1]} r={detail ? 3.6 : 2} fill="#fff" fillOpacity={0.9} />
       </g>
     </svg>

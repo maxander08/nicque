@@ -78,7 +78,7 @@ export const Surface3D = memo(function Surface3D({ surf, detail = false }: { sur
   }, detail);
   const title = surf.surfaces.map((s) => `z = ${s.expr}`).join(' ; ');
   const svg = (
-    <svg ref={svgRef} className={`art eqplot surf3d nes-graph${detail ? ' gv' : ''}`} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio={detail ? 'xMidYMid meet' : 'none'} role="img" aria-label={tr('3D graph of {title}', { title })}
+    <svg ref={svgRef} className={`art eqplot surf3d nes-graph${detail ? ' gv' : ''}`} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio={detail ? 'xMidYMid meet' : 'none'} role="img" aria-label={tr('3D graph of {title}', { title })} data-i18n-exempt="math"
       tabIndex={detail ? 0 : undefined} data-interactive={detail ? '' : undefined}>
       <title>{title}</title>
       <defs><clipPath id={`s3clip-${detail ? 'd' : 'n'}`}><rect x="0" y="0" width={W} height={H} /></clipPath></defs>

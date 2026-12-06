@@ -25,8 +25,10 @@ export const AXIS = (MONO_FONT.xHeight / U) * 0.54;
 const CAP = MONO_FONT.capHeight / U;
 /** Stem thickness for strokes drawn geometrically, matched to the font's regular weight (em). */
 export const STEM = 0.08;
-/** Stroke of the drawn roots and integrals: heavier than STEM so they carry the same weight as the Mono letters beside them (em). */
-export const STEM_BOLD = 0.125;
+/** Stroke of the drawn roots and integrals: a touch heavier than STEM, level with a stem of the regular Mono letters beside them (em). It was 0.125, which read as bold next to the Mono font. */
+/** How much heavier every drawn stroke gets inside a bold node (a structural attribute, see `Node.a.b`). */
+export const BOLD_STROKE = 1.35;
+export const STEM_BOLD = 0.095;
 /** Stroke of the overbar and the vector arrow, level with the weight of a Mono stem (em). */
 export const STEM_ACCENT = 0.09;
 
@@ -42,12 +44,13 @@ export function covered(cp: number): boolean {
 
 export type PathStep = { i: number; slot: string };
 export type Item =
-  | { k: 't'; s: string; x: number; y: number; z: number }
+  | { k: 't'; s: string; x: number; y: number; z: number; b?: boolean }
   | { k: 'p'; d: string; w: number; fill?: boolean }
   | { k: 'r'; x: number; y: number; w: number; h: number; dashed?: boolean };
 export interface Stop { path: PathStep[]; index: number; x: number; y0: number; y1: number }
 export interface Box { w: number; a: number; d: number; items: Item[]; stops: Stop[] }
-export interface Ctx { size: number; fd: number; path: PathStep[] | null; edit: boolean; miss: Set<string> }
+/** `bold` is inherited down the tree: a node with the attribute `b` makes everything inside it (scripts, fractions, matrix cells …) bold. */
+export interface Ctx { size: number; fd: number; path: PathStep[] | null; edit: boolean; miss: Set<string>; bold?: boolean }
 
 const f = (n: number) => String(Math.round(n * 1000) / 1000);
 const empty = (): Box => ({ w: 0, a: 0, d: 0, items: [], stops: [] });
@@ -160,7 +163,7 @@ function textBox(str: string, ctx: Ctx, size = ctx.size): Box {
   const chars = Array.from(str);
   const b: Box = { w: chars.length * ADV * size, a: ASC * size, d: DESC * size, items: [], stops: [] };
   let run = '', runX = 0;
-  const flush = () => { if (run) { b.items.push({ k: 't', s: run, x: runX, y: 0, z: size }); run = ''; } };
+  const flush = () => { if (run) { b.items.push({ k: 't', s: run, x: runX, y: 0, z: size, ...(ctx.bold ? { b: true } : {}) }); run = ''; } };
   chars.forEach((ch, i) => {
     const x = i * ADV * size;
     const cp = ch.codePointAt(0)!;
@@ -168,7 +171,7 @@ function textBox(str: string, ctx: Ctx, size = ctx.size): Box {
     flush();
     const g = geo(ch, x, size);
     if (g) {
-      if (g.glyph) { b.items.push({ k: 't', s: g.glyph, x, y: 0, z: size }); if (g.dbl) b.items.push({ k: 't', s: g.glyph, x: x + g.dbl * size, y: 0, z: size }); }
+      if (g.glyph) { const bb = ctx.bold ? { b: true } : {}; b.items.push({ k: 't', s: g.glyph, x, y: 0, z: size, ...bb }); if (g.dbl) b.items.push({ k: 't', s: g.glyph, x: x + g.dbl * size, y: 0, z: size, ...bb }); }
       for (const d of g.paths) b.items.push({ k: 'p', d, w: (ch === '√' || ch === '∫' ? STEM_BOLD : STEM) * size });
     } else { ctx.miss.add(ch); b.items.push({ k: 'r', x: x + 0.06 * size, y: -CAP * size, w: (ADV - 0.12) * size, h: CAP * size, dashed: true }); }
   });
@@ -210,7 +213,7 @@ const sub1 = (ctx: Ctx, i: number, slot: string, scale = 1, fd = ctx.fd): Ctx =>
 const cache = new WeakMap<Row, Map<string, Box>>();
 
 export function layoutRow(row: Row, ctx: Ctx, forcePh = true): Box {
-  const key = `${f(ctx.size)}|${ctx.fd}|${forcePh ? 1 : 0}`;
+  const key = `${f(ctx.size)}|${ctx.fd}|${forcePh ? 1 : 0}|${ctx.bold ? 'b' : ''}`;
   if (!ctx.path && !ctx.edit && row.length) { const hit = cache.get(row)?.get(key); if (hit) { void hit; /* cached boxes carry no stops, safe to reuse */ return hit; } }
   const s = ctx.size;
   const b: Box = { w: 0, a: ASC * s, d: DESC * s, items: [], stops: [] };
@@ -236,7 +239,10 @@ export function layoutRow(row: Row, ctx: Ctx, forcePh = true): Box {
     }
     if (n.t === 'fn') post = 0.06 * s;
     x += pre;
-    const nb = layoutNode(n, i, ctx);
+    // A bold node makes its whole subtree bold (its text in the bold face, its drawn strokes heavier); inside one already, nothing more is added.
+    const own = !!n.a?.b && !ctx.bold;
+    const nb = layoutNode(n, i, own ? { ...ctx, bold: true } : ctx);
+    if (own) nb.items = nb.items.map((it) => (it.k === 'p' ? { ...it, w: it.w * BOLD_STROKE } : it));
     put(b, nb, x, 0);
     x += nb.w;
     b.w = Math.max(b.w, x);

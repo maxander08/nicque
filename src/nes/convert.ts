@@ -270,6 +270,33 @@ export function fromPlain(text: string): { row: Row; error?: string } {
         p++;
         const name = t.v;
         const low = name.toLowerCase();
+        if (isOp('(') && low === 'matrix') {
+          // matrix(RxC: a; b; …): the plain form toPlain writes for a matrix. Read it back as the matrix (a single column is a vector), so a
+          // matrix that arrives as text (a pin without its structure, an old project) is still a matrix and not a run of characters.
+          const save = p;
+          p++;
+          const dimTok = toks[p];
+          const dm = dimTok.k === 'num' && toks[p + 1]?.k === 'id' ? /^x(\d+)$/.exec(toks[p + 1].v) : null;
+          if (dm) {
+            const R = Number(dimTok.v), C = Number(dm[1]);
+            p += 2;
+            if (isOp(':') && R >= 1 && C >= 1 && R * C <= 400) {
+              p++;
+              const cells: Row[] = [];
+              for (;;) {
+                cells.push(isOp(';') || isOp(')') ? [] : rel());
+                if (isOp(';')) { p++; continue; }
+                break;
+              }
+              close();
+              if (cells.length !== R * C) throw new Error('A matrix has as many entries as rows times columns.');
+              const node = matrix(R, C, cells);
+              if (C === 1) node.a = { ...node.a, k: 'vec' };
+              return [node];
+            }
+          }
+          p = save;
+        }
         if (isOp('(')) {
           if (low === 'sqrt') { p++; const inner = args(); close(); return [root(inner)]; }
           if (low === 'cbrt') { p++; const inner = args(); close(); return [root(inner, [num('3')])]; }
