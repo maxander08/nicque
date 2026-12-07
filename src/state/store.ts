@@ -15,6 +15,27 @@ export interface ConfirmArg { title: string; body: string; confirm: string; dang
 
 export const DEFAULT_SETTINGS: Settings = { snap: true, motion: 'system', minimap: true, pinLabels: false, thirdParty: true, tickMs: 50, speed: 1, language: detectLang() };
 
+export const TICK_CHOICES = [10, 20, 25, 50, 100, 200] as const;
+export const SPEED_CHOICES = [0.25, 0.5, 1, 2, 4] as const;
+
+/** Stored settings come from localStorage, so they may be damaged or hand-edited. Keep only known keys with valid values;
+ *  a tick of 0 / a negative or non-numeric tick, or a speed of 0, would freeze or reverse the simulation clock. */
+export function sanitizeSettings(raw: unknown, d: Settings = DEFAULT_SETTINGS): Settings {
+  const r = (raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}) as Record<string, unknown>;
+  const bool = (k: keyof Settings, def: boolean) => (typeof r[k] === 'boolean' ? (r[k] as boolean) : def);
+  const pick = <T extends number>(k: keyof Settings, choices: readonly T[], def: number) => (choices.includes(r[k] as T) ? (r[k] as T) : def);
+  return {
+    snap: bool('snap', d.snap),
+    motion: r.motion === 'system' || r.motion === 'reduced' || r.motion === 'full' ? r.motion : d.motion,
+    minimap: bool('minimap', d.minimap),
+    pinLabels: bool('pinLabels', d.pinLabels),
+    thirdParty: bool('thirdParty', d.thirdParty),
+    tickMs: pick('tickMs', TICK_CHOICES, d.tickMs),
+    speed: pick('speed', SPEED_CHOICES, d.speed),
+    language: normalizeLang(r.language) ?? d.language,
+  };
+}
+
 interface State {
   project: Project;
   past: Snapshot[];
@@ -85,7 +106,7 @@ export const useStore = create<State>((set, get) => ({
   selection: [],
   selEdge: null,
   run: 'stopped',
-  settings: settingsStore.read(DEFAULT_SETTINGS),
+  settings: sanitizeSettings(settingsStore.read(DEFAULT_SETTINGS)),
   userCompounds: userLibrary.read(),
   ui: { lib: typeof window === 'undefined' || window.innerWidth > 900, insp: typeof window === 'undefined' || window.innerWidth > 1100, libW: 268, inspW: 316, libTab: 'modules', dialog: null, status: false },
   toasts: [],

@@ -32,7 +32,7 @@ export function setDeclaredVars(names: Iterable<string>): void {
 export function variableNamesOf(graph: Pick<Graph, 'nodes'>): string[] {
   const out: string[] = [];
   for (const n of Object.values(graph.nodes)) {
-    if (n.type !== 'logic-variables') continue;
+    if (n?.type !== 'logic-variables') continue;
     for (const v of variableNames(n.params ?? {})) if (isVarName(v.full) && !out.includes(v.full)) out.push(v.full);
   }
   return out;

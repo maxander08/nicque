@@ -5,7 +5,7 @@ import { TEMPLATES } from '../core/library';
 import { QR_BYTE_LIMIT, encodeShare, sha256Hex } from '../core/project';
 import { crc32 } from '../core/util';
 import { storageAvailable, projects, clearAll } from '../state/storage';
-import { useStore } from '../state/store';
+import { SPEED_CHOICES, TICK_CHOICES, useStore } from '../state/store';
 import { exportJSON, importCode, importFile, openWithBackup, openTemplate, download, fileSlug } from '../state/actions';
 import { Canvas } from './Canvas';
 import { Modal } from './Modal';
@@ -175,10 +175,10 @@ function Settings({ onClose }: { onClose: () => void }) {
         <Select id="s-motion" label={tr("Motion")} value={s.motion} onChange={(v) => set({ motion: v as any })} options={[{ value: 'system', label: tr("Follow system setting") }, { value: 'reduced', label: tr("Reduce motion") }, { value: 'full', label: tr("Full motion") }]} />
         <p className="doc">{tr("Reduced motion turns off camera transitions and settling movement. State changes stay visible.")}</p></div>
       <div className="field"><label htmlFor="s-tick">{tr("Simulation tick")}</label>
-        <Select id="s-tick" label={tr("Simulation tick")} value={String(s.tickMs)} onChange={(v) => set({ tickMs: Number(v) })} options={[10, 20, 25, 50, 100, 200].map((t) => ({ value: String(t), label: tr("{ms} ms ({hz} Hz)", { ms: t, hz: Math.round(1000 / t) }) }))} />
+        <Select id="s-tick" label={tr("Simulation tick")} value={String(s.tickMs)} onChange={(v) => set({ tickMs: Number(v) })} options={TICK_CHOICES.map((t) => ({ value: String(t), label: tr("{ms} ms ({hz} Hz)", { ms: t, hz: Math.round(1000 / t) }) }))} />
         <p className="doc">{tr("How finely the engine keeps time. Shorter ticks give more precise timing but evaluate more often. Output values never depend on the screen’s refresh rate.")}</p></div>
       <div className="field"><label htmlFor="s-speed">{tr("Simulation speed")}</label>
-        <Select id="s-speed" label={tr("Simulation speed")} value={String(s.speed)} onChange={(v) => set({ speed: Number(v) })} options={[0.25, 0.5, 1, 2, 4].map((t) => ({ value: String(t), label: `×${t}` }))} /></div>
+        <Select id="s-speed" label={tr("Simulation speed")} value={String(s.speed)} onChange={(v) => set({ speed: Number(v) })} options={SPEED_CHOICES.map((t) => ({ value: String(t), label: `×${t}` }))} /></div>
       <h3 className="sec">{tr("Storage")}</h3>
       <p className="prose">{storageAvailable() ? tr("Autosave and saved programs use this browser’s local storage.") : tr("Local storage isn’t available. Use File → Export to keep your work.")}</p>
       <div className="btn-row"><button className="btn danger" onClick={() => st.confirm({ title: tr("Erase all saved data?"), body: tr("This deletes autosave, saved programs, your compound library and settings from this browser. The current workspace stays open until you reload."), confirm: tr("Erase data"), danger: true, onConfirm: () => { clearAll(); st.toast(tr("Browser data erased."), 'ok'); } })}>{tr("Erase browser data…")}</button></div>

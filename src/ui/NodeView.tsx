@@ -514,14 +514,19 @@ function NodeViewImpl({ node, def, selected, conn, prefix, ro }: Props) {
         <div className="tk-state">{tr(TK_STATE[view.state ?? 'idle'])}{more && Number(view.count) > 0 ? ` · ${view.count}×` : ''}</div>
       </div>
     ); break;
-    case 'alarm': body = (
+    case 'alarm': {
+      // Size the face from the text actually shown: before the first run `view.time` is empty, but the
+      // placeholder is 12 characters wide and was clipped at the full size.
+      const alarmText = view.time !== undefined ? fmtClockTime(String(view.time)) : '--:--:--.---';
+      body = (
       <div className={`tk ${view.state ?? ''}`}>
-        <div className={`tk-time ${String(view.time ?? '').length > 9 ? 'long' : ''}`}>{view.time !== undefined ? fmtClockTime(String(view.time)) : '--:--:--.---'}</div>
+        <div className={`tk-time ${alarmText.length > 9 ? 'long' : ''}`}>{alarmText}</div>
         <div className="tk-state">{tr(TK_STATE[view.state ?? 'armed'])}</div>
         {more && <div className="tk-sub clamp1">{view.countdown ? fmtCountdown(String(view.countdown)) : ' '}</div>}
         {more && <div className="tk-sub clamp1">{trPlace(String(view.place ?? String(params.city ?? '').split(',')[0]))}</div>}
       </div>
-    ); break;
+      ); break;
+    }
     case 'stopwatch': body = (
       <div className={`tk ${view.state ?? 'stopped'}`}>
         <div className={`tk-time ${String(view.time ?? '').length > 9 ? 'long' : ''}`}>{view.time ?? '00:00.000'}</div>

@@ -528,6 +528,12 @@ html .ns-tip { background: var(--k-ink); color: #15130f; border: 0; border-radiu
 @media (max-width: 520px) {
   .statusbar { gap: 10px; padding: 0 10px; }
   .statusbar .stat:not(.save) { display: none; }
+  /* The toolbar scrolls sideways on phones; the 110px+ program-name field pushed Run half off-screen.
+     Keep the field tappable but compact so Run is fully visible (the name stays editable in the Inspector). */
+  .prog-name { width: 56px; text-overflow: ellipsis; }
+}
+@media (max-width: 340px) {
+  .prog-name { display: none; }
 }
 /* Touch devices: restore comfortable hit targets after the dense desktop overrides above. */
 @media (pointer: coarse) {

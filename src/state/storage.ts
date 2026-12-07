@@ -50,7 +50,11 @@ const INDEX = 'ns:index';
 const readIndex = (): SavedInfo[] => {
   try {
     const v = JSON.parse(get(INDEX) ?? '[]');
-    return Array.isArray(v) ? v : [];
+    // Damaged storage may hold null / non-object / id-less entries; one bad row must not break the whole list.
+    return Array.isArray(v)
+      ? v.filter((x): x is SavedInfo => !!x && typeof x === 'object' && typeof x.id === 'string' && x.id !== '')
+          .map((x) => ({ id: x.id, name: typeof x.name === 'string' ? x.name : 'Untitled program', modified: Number.isFinite(x.modified) ? x.modified : 0, nodes: Number.isFinite(x.nodes) ? x.nodes : 0 }))
+      : [];
   } catch { return []; }
 };
 

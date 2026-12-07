@@ -684,8 +684,11 @@ function CanvasImpl({ graph, compounds, prefix = '', ro = false, main = false }:
     } else if (e.key === 'Tab') {
       const ids = Object.values(live.current.graph.nodes).sort((a, b) => a.y - b.y || a.x - b.x).map((n) => n.id);
       if (!ids.length) return;
-      e.preventDefault();
       const cur = ids.indexOf(sel[0]);
+      // Tab walks through the modules, but must not trap keyboard users: past the last module (or before the first)
+      // it falls through to the browser so focus can leave the workspace.
+      if (e.shiftKey ? cur <= 0 : cur === ids.length - 1) return;
+      e.preventDefault();
       const next = ids[(cur + (e.shiftKey ? -1 : 1) + ids.length) % ids.length];
       st.select([next]);
       const n = live.current.graph.nodes[next], v = view.current, s = size.current;

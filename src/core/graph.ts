@@ -2,7 +2,7 @@
 import type { CompoundDef, CompoundPort, Diagnostic, Edge, FlatEdge, FlatGraph, Graph, NodeInst, Params } from './types';
 import { GRID } from './types';
 import { SETTING_PREFIX, compoundModuleDef, defaultParams, getDef, isSettingPort, nodeDims, portList, resolveParams } from './registry';
-import { compatibility } from './util';
+import { compatibility, isSafeId, isSafeKey } from './util';
 import { syncDeclared } from './globals';
 import { LEGACY_GROUPS, upgradeLegacyNode } from './modules/combinedkit';
 import type { ModuleDef } from './types';
@@ -296,7 +296,7 @@ export function sanitizeGraph(raw: Graph, compounds: Record<string, CompoundDef>
   }
   syncDeclared({ nodes: raw.nodes ?? {} });
   for (const old of Object.values(raw.nodes ?? {})) {
-    if (!old || typeof old.id !== 'string' || !/^[\w.-]{1,60}$/.test(old.id)) { problems.push('Skipped a module with an invalid id.'); continue; }
+    if (!old || !isSafeId(old.id)) { problems.push('Skipped a module with an invalid id.'); continue; }
     // Programs saved before the Combined Quantity module keep their Speed, Acceleration, Viscosity … modules, now as combined units.
     let n = upgradeLegacyNode(old);
     let params = n.params ?? {};
@@ -321,7 +321,7 @@ export function sanitizeGraph(raw: Graph, compounds: Record<string, CompoundDef>
   }
   const driven = new Set<string>();
   for (let e of Object.values(raw.edges ?? {})) {
-    if (!e || typeof e.id !== 'string') continue;
+    if (!e || !isSafeKey(e.id)) continue;
     const oldTarget = raw.nodes?.[e.to];
     if (oldTarget && legacyQuantityTypes.has(oldTarget.type)) {
       const aliases: Record<string, string> = { [SETTING_PREFIX + 'prefix']: SETTING_PREFIX + 'pre1', [SETTING_PREFIX + 'unit']: SETTING_PREFIX + 'unit1' };

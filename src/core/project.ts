@@ -3,7 +3,7 @@ import { Inflate, deflateSync, strFromU8, strToU8 } from 'fflate';
 import type { CompoundDef, CompoundPort, Edge, Graph, NodeInst, Project } from './types';
 import { defaultParams, getDef } from './registry';
 import { sanitizeGraph } from './graph';
-import { crc32, uid } from './util';
+import { crc32, isSafeId, isSafeKey, uid } from './util';
 
 export const FORMAT_VERSION = 1;
 export const MAX_IMPORT_BYTES = 8 * 1024 * 1024;
@@ -30,7 +30,7 @@ export interface ParseResult {
 }
 
 function sanitizeCompound(raw: any, all: Record<string, CompoundDef>, problems: string[]): CompoundDef | null {
-  if (!raw || typeof raw.id !== 'string' || !/^[\w.-]{1,60}$/.test(raw.id) || typeof raw.graph !== 'object') { problems.push('Skipped an invalid compound definition.'); return null; }
+  if (!raw || !isSafeId(raw?.id) || typeof raw.graph !== 'object') { problems.push('Skipped an invalid compound definition.'); return null; }
   const { graph, problems: pr } = sanitizeGraph(raw.graph, all);
   problems.push(...pr);
   const port = (p: any): CompoundPort | null => {
@@ -80,7 +80,7 @@ export function validateProject(raw: unknown): ParseResult {
   const t = Date.now();
   const view = r.view && Number.isFinite(r.view.x) && Number.isFinite(r.view.y) && Number.isFinite(r.view.k) ? { x: r.view.x, y: r.view.y, k: Math.max(0.1, Math.min(3, r.view.k)) } : undefined;
   const project: Project = {
-    format: 'nicque', version: 1, id: typeof r.id === 'string' && /^[\w.-]{1,60}$/.test(r.id) ? r.id : uid('p'), name: cleanName(r.name), description: typeof r.description === 'string' ? r.description.slice(0, 600) : '',
+    format: 'nicque', version: 1, id: isSafeId(r.id) ? r.id : uid('p'), name: cleanName(r.name), description: typeof r.description === 'string' ? r.description.slice(0, 600) : '',
     author: typeof r.author === 'string' ? r.author.slice(0, 60) : '', created: Number.isFinite(r.created) ? r.created : t, modified: Number.isFinite(r.modified) ? r.modified : t, graph, compounds, view,
   };
   return { project, problems };
@@ -129,9 +129,9 @@ const packGraph = (g: Graph, comp: Record<string, CompoundDef>) => ({
 });
 const unpackGraph = (p: any): Graph => {
   const g: Graph = { nodes: {}, edges: {} };
-  for (const a of Array.isArray(p?.N) ? p.N : []) if (Array.isArray(a)) g.nodes[a[0]] = { id: a[0], type: a[1], x: a[2], y: a[3], params: a[4] ?? {}, ...(a[5] ? { disabled: true } : {}), ...(a[6] ? { sq: true } : {}) };
+  for (const a of Array.isArray(p?.N) ? p.N : []) if (Array.isArray(a) && isSafeKey(a[0])) g.nodes[a[0]] = { id: a[0], type: a[1], x: a[2], y: a[3], params: a[4] ?? {}, ...(a[5] ? { disabled: true } : {}), ...(a[6] ? { sq: true } : {}) };
   for (const a of Array.isArray(p?.E) ? p.E : [])
-    if (Array.isArray(a)) g.edges[a[0]] = { id: a[0], from: a[1], fromPort: a[2], to: a[3], toPort: a[4], weight: a[5] ?? 1, delay: a[6] ?? 0, enabled: a[7] === undefined ? true : !!a[7] } as Edge;
+    if (Array.isArray(a) && isSafeKey(a[0])) g.edges[a[0]] = { id: a[0], from: a[1], fromPort: a[2], to: a[3], toPort: a[4], weight: a[5] ?? 1, delay: a[6] ?? 0, enabled: a[7] === undefined ? true : !!a[7] } as Edge;
   return g;
 };
 
@@ -170,11 +170,13 @@ export function decodeShare(codeRaw: string): ParseResult {
   }
   let c: any;
   try { c = JSON.parse(json); } catch { return { error: 'The share code decoded to unreadable data.', problems: [] }; }
+  // `null`, numbers, strings and arrays are valid JSON but not a program.
+  if (!c || typeof c !== 'object' || Array.isArray(c)) return { error: 'The share code decoded to unreadable data.', problems: [] };
   const t = Date.now();
   const raw = {
     format: 'nicque', version: 1, name: c.n, description: c.d ?? '', author: c.a ?? '', created: t, modified: t,
     graph: unpackGraph(c),
-    compounds: Object.fromEntries((Array.isArray(c.C) ? c.C : []).map((x: any) => [x.i, { id: x.i, name: x.n, description: x.d ?? '', graph: unpackGraph(x), inputs: x.In ?? [], outputs: x.Out ?? [], exposed: x.X ?? [] }])),
+    compounds: Object.fromEntries((Array.isArray(c.C) ? c.C.filter((x: unknown) => x && typeof x === 'object') : []).map((x: any) => [x.i, { id: x.i, name: x.n, description: x.d ?? '', graph: unpackGraph(x), inputs: x.In ?? [], outputs: x.Out ?? [], exposed: x.X ?? [] }])),
   };
   return validateProject(raw);
 }

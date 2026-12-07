@@ -4,6 +4,11 @@ import { fromPlain } from '../nes/convert';
 import { exactText, isDec, isZero, jsonText, packDec, parseDec, toNumber, toPlain } from './decimal';
 
 export const clamp = (v: number, lo: number, hi: number) => (v < lo ? lo : v > hi ? hi : v);
+/** Names an object inherits (`__proto__`, `constructor`, `toString` …). Never valid as a module, wire or compound id:
+ *  `nodes['__proto__'] = x` replaces the object's prototype instead of adding an entry. */
+const RESERVED_KEYS: ReadonlySet<string> = new Set([...Object.getOwnPropertyNames(Object.prototype), 'prototype']);
+export const isSafeId = (id: unknown): id is string => typeof id === 'string' && /^[\w.-]{1,60}$/.test(id) && !RESERVED_KEYS.has(id);
+export const isSafeKey = (id: unknown): id is string => typeof id === 'string' && !RESERVED_KEYS.has(id);
 /** Position of v in [lo, hi], without overflowing when finite bounds span from a large negative to a large positive value. */
 export function unitFraction(v: number, lo: number, hi: number): number {
   if (hi === lo) return 0.5;
