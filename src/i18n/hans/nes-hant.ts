@@ -162,4 +162,5 @@ export const nesHant: Record<string, string> = {
   'Rational numbers': '有理數集',
   'Real numbers': '實數集',
   'Complex numbers': '複數集',
+  'Keep “{name}” as text': '將“{name}”保留為文字', 'not a variable': '不是變數', 'Enter: use the variable · Esc: keep as text': 'Enter：使用變數 · Esc：保留為文字',
 };

@@ -6,11 +6,13 @@ import { sanitizeGraph } from './graph';
 import { crc32, isSafeId, isSafeKey, uid } from './util';
 
 export const FORMAT_VERSION = 1;
+/** Programs that carry this mark were saved with explicit variable references; older ones let every matching name through (see globals.ts). */
+export const VAR_REFS = 2;
 export const MAX_IMPORT_BYTES = 8 * 1024 * 1024;
 
 export function newProject(name = 'Untitled program'): Project {
   const t = Date.now();
-  return { format: 'nicque', version: 1, id: uid('p'), name, description: '', author: '', created: t, modified: t, graph: { nodes: {}, edges: {} }, compounds: {} };
+  return { format: 'nicque', version: 1, varRefs: VAR_REFS, id: uid('p'), name, description: '', author: '', created: t, modified: t, graph: { nodes: {}, edges: {} }, compounds: {} };
 }
 
 export function cleanName(s: unknown, fallback = 'Untitled program'): string {
@@ -29,9 +31,9 @@ export interface ParseResult {
   problems: string[];
 }
 
-function sanitizeCompound(raw: any, all: Record<string, CompoundDef>, problems: string[]): CompoundDef | null {
+function sanitizeCompound(raw: any, all: Record<string, CompoundDef>, problems: string[], legacyVars = false): CompoundDef | null {
   if (!raw || !isSafeId(raw?.id) || typeof raw.graph !== 'object') { problems.push('Skipped an invalid compound definition.'); return null; }
-  const { graph, problems: pr } = sanitizeGraph(raw.graph, all);
+  const { graph, problems: pr } = sanitizeGraph(raw.graph, all, { legacyVars });
   problems.push(...pr);
   const port = (p: any): CompoundPort | null => {
     if (!p || typeof p.id !== 'string' || typeof p.nodeId !== 'string' || typeof p.port !== 'string') return null;
@@ -45,7 +47,7 @@ function sanitizeCompound(raw: any, all: Record<string, CompoundDef>, problems: 
   return { id: raw.id, name: cleanName(raw.name, 'Compound'), description: typeof raw.description === 'string' ? raw.description.slice(0, 400) : '', graph, inputs: ins, outputs: outs, exposed };
 }
 
-export function sanitizeCompounds(raw: unknown, problems: string[]): Record<string, CompoundDef> {
+export function sanitizeCompounds(raw: unknown, problems: string[], legacyVars = false): Record<string, CompoundDef> {
   const out: Record<string, CompoundDef> = {};
   const list = (raw && typeof raw === 'object' ? Object.values(raw as Record<string, unknown>) : []) as any[];
   const ids = new Set(list.map((r) => r?.id));
@@ -56,7 +58,7 @@ export function sanitizeCompounds(raw: unknown, problems: string[]): Record<stri
     for (let i = 0; i < todo.length; i++) {
       const r = todo[i];
       if (refs(r).every((d) => out[d] || !ids.has(d))) {
-        const c = sanitizeCompound(r, out, problems);
+        const c = sanitizeCompound(r, out, problems, legacyVars);
         if (c) out[c.id] = c;
         todo.splice(i--, 1);
       }
@@ -73,14 +75,14 @@ export function validateProject(raw: unknown): ParseResult {
   if (r.format !== 'nicque' && r.format !== 'neural-studio') return { error: 'This file isn’t a Nicque program (missing format marker).', problems };
   if (typeof r.version !== 'number' || r.version > FORMAT_VERSION) return { error: `Unsupported program version ${String(r.version)}. This build understands version ${FORMAT_VERSION}.`, problems };
   if (!r.graph || typeof r.graph !== 'object' || typeof r.graph.nodes !== 'object') return { error: 'The program contains no graph.', problems };
-  const compounds = sanitizeCompounds(r.compounds ?? {}, problems);
-  const { graph, problems: gp } = sanitizeGraph(r.graph, compounds);
+  const compounds = sanitizeCompounds(r.compounds ?? {}, problems, r.varRefs !== VAR_REFS);
+  const { graph, problems: gp } = sanitizeGraph(r.graph, compounds, { legacyVars: r.varRefs !== VAR_REFS });
   problems.push(...gp);
   for (const n of Object.values(graph.nodes)) if (n.type === 'compound' && !compounds[String(n.params.def)]) { problems.push(`Compound “${String(n.params.def)}” is missing; the module was removed.`); delete graph.nodes[n.id]; }
   const t = Date.now();
   const view = r.view && Number.isFinite(r.view.x) && Number.isFinite(r.view.y) && Number.isFinite(r.view.k) ? { x: r.view.x, y: r.view.y, k: Math.max(0.1, Math.min(3, r.view.k)) } : undefined;
   const project: Project = {
-    format: 'nicque', version: 1, id: isSafeId(r.id) ? r.id : uid('p'), name: cleanName(r.name), description: typeof r.description === 'string' ? r.description.slice(0, 600) : '',
+    format: 'nicque', version: 1, varRefs: VAR_REFS, id: isSafeId(r.id) ? r.id : uid('p'), name: cleanName(r.name), description: typeof r.description === 'string' ? r.description.slice(0, 600) : '',
     author: typeof r.author === 'string' ? r.author.slice(0, 60) : '', created: Number.isFinite(r.created) ? r.created : t, modified: Number.isFinite(r.modified) ? r.modified : t, graph, compounds, view,
   };
   return { project, problems };
@@ -137,7 +139,7 @@ const unpackGraph = (p: any): Graph => {
 
 export function encodeShare(p: Project): string {
   const compact = {
-    n: p.name, ...(p.description ? { d: p.description } : {}), ...(p.author ? { a: p.author } : {}),
+    n: p.name, vr: VAR_REFS, ...(p.description ? { d: p.description } : {}), ...(p.author ? { a: p.author } : {}),
     ...packGraph(p.graph, p.compounds),
     ...(Object.keys(p.compounds).length ? { C: Object.values(p.compounds).map((c) => ({ i: c.id, n: c.name, d: c.description, ...packGraph(c.graph, p.compounds), In: c.inputs, Out: c.outputs, X: c.exposed })) } : {}),
   };
@@ -174,7 +176,7 @@ export function decodeShare(codeRaw: string): ParseResult {
   if (!c || typeof c !== 'object' || Array.isArray(c)) return { error: 'The share code decoded to unreadable data.', problems: [] };
   const t = Date.now();
   const raw = {
-    format: 'nicque', version: 1, name: c.n, description: c.d ?? '', author: c.a ?? '', created: t, modified: t,
+    format: 'nicque', version: 1, varRefs: c.vr === VAR_REFS ? VAR_REFS : undefined, name: c.n, description: c.d ?? '', author: c.a ?? '', created: t, modified: t,
     graph: unpackGraph(c),
     compounds: Object.fromEntries((Array.isArray(c.C) ? c.C.filter((x: unknown) => x && typeof x === 'object') : []).map((x: any) => [x.i, { id: x.i, name: x.n, description: x.d ?? '', graph: unpackGraph(x), inputs: x.In ?? [], outputs: x.Out ?? [], exposed: x.X ?? [] }])),
   };

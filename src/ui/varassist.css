@@ -1,10 +1,18 @@
-/* Global variables: the list of defined variables under a field, and the tint on every variable name inside a field. */
-.va-list { position: fixed; z-index: 140; margin: 0; padding: 4px; list-style: none; max-height: 220px; overflow-y: auto; background: var(--k-2, #0b0b0b); border: 1px solid var(--k-rule-2, #333); border-radius: var(--k-r, 8px); box-shadow: 0 10px 30px #000a; -webkit-overflow-scrolling: touch; }
+/* Global variables: the list that offers a variable while a name is typed, and the tint on every variable reference inside a field. */
+/* The list is fixed to the window, placed against its field by anchor.ts (it overlaps the field's border by one pixel, so there is no gap),
+   and sits above every panel, dialog and menu the field can be in. */
+.va-menu { position: fixed; z-index: 2100; display: flex; flex-direction: column; box-sizing: border-box; min-height: 0; overflow: hidden; background: var(--k-2, #0b0b0b); border: 1px solid var(--k-rule-2, #333); box-shadow: 0 10px 30px #000a; overscroll-behavior: contain; }
+.va-menu.va-below { border-radius: 0 0 var(--k-r, 8px) var(--k-r, 8px); }
+.va-menu.va-above { border-radius: var(--k-r, 8px) var(--k-r, 8px) 0 0; box-shadow: 0 -10px 30px #000a; }
+.va-list { margin: 0; padding: 4px; list-style: none; flex: 1 1 auto; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; }
 .va-list li { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; min-height: 30px; padding: 5px 8px; border-radius: 6px; cursor: pointer; font-size: 13px; color: var(--k-ink, #eee); }
 .va-list li.on { background: color-mix(in srgb, var(--k-accent, #ff6a3d) 22%, transparent); }
+.va-list li.va-keep { margin-top: 2px; border-top: 1px solid var(--k-rule-2, #333); border-radius: 0 0 6px 6px; color: var(--k-ink-2, #ccc); }
 .va-name { flex: none; max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; font-family: var(--mono, ui-monospace, monospace); }
+.va-keep .va-name { font-weight: 500; font-family: inherit; max-width: 75%; }
 .va-hint { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; color: var(--k-ink-3, #999); }
-@media (pointer: coarse) { .va-list li { min-height: 40px; font-size: 14px; } }
+.va-help { flex: none; padding: 4px 10px 6px; font-size: 10.5px; line-height: 1.3; color: var(--k-ink-3, #999); border-top: 1px solid var(--k-rule-2, #333); }
+@media (pointer: coarse) { .va-list li { min-height: 40px; font-size: 14px; } .va-help { display: none; } }
 
 .va-box { position: fixed; z-index: 40; margin: 0; display: flex; align-items: center; overflow: hidden; pointer-events: none; border-style: solid; border-color: transparent; background: none; color: transparent; }
 /* A single-line field: the copy is at least as wide as the field and takes its text-align, so left, centred and right-aligned fields all line up. */

@@ -5,6 +5,7 @@
 import {
   CONSTRUCTS, FUNCTION_LIST, GREEK_NAMES, big, cases, cst, deriv, frac, fn, group, id, isAtom, isBlank, isBoldNode, lim, matrix, num, op, over, pow, root, setBold, slotsOf, sub, unit,
   type BigKind, type Node, type Row,
+  refId,
 } from './model';
 import type { PathStep } from './typeset';
 
@@ -100,6 +101,28 @@ export function insertFraction(st0: EState): EState {
   if (top.length === 1 && top[0].t === 'group' && top[0].a?.o === '(') top = top[0].s!.x;
   const root = setRowAt(st0.root, st0.caret.path, [...row.slice(0, start), frac(top, []), ...row.slice(idx)]);
   return { root, caret: { path: [...st0.caret.path, { i: start, slot: top.length ? 'd' : 'n' }], index: 0 }, anchor: null };
+}
+
+// ---- variable references ---------------------------------------------------------------------------------------------------------
+/** The name being typed just before the caret: the letters (and digits after the first letter) of ordinary identifiers, nothing else. It must end at the
+ *  caret: when a letter or a digit follows, the caret is inside a longer name and there is nothing to complete. */
+export function wordBeforeCaret(st: EState): { start: number; end: number; word: string } | null {
+  if (st.anchor !== null) return null;
+  const row = rowAt(st.root, st.caret.path), end = st.caret.index;
+  const isLetter = (n: Node | undefined) => !!n && n.t === 'id' && !n.a?.ref && !n.a?.u && Array.from(n.v ?? '').length === 1 && /[\p{L}_]/u.test(n.v ?? '');
+  const isDigits = (n: Node | undefined) => !!n && n.t === 'num' && /^\d+$/.test(n.v ?? '');
+  if (isLetter(row[end]) || isDigits(row[end])) return null;
+  let start = end;
+  while (start > 0 && (isLetter(row[start - 1]) || isDigits(row[start - 1]))) start--;
+  while (start < end && !isLetter(row[start])) start++; // a name does not start with a digit: 2x is 2 times x
+  if (start >= end) return null;
+  return { start, end, word: row.slice(start, end).map((n) => n.v).join('') };
+}
+
+/** Use the variable: the typed letters become one reference node (the name of the variable), with the caret after it. */
+export function referenceVariable(st: EState, start: number, end: number, name: string): EState {
+  const row = rowAt(st.root, st.caret.path);
+  return withRow(st, [...row.slice(0, start), refId(name), ...row.slice(end)], start + 1);
 }
 
 const KNOWN_WORDS = ['arcsin', 'arccos', 'arctan', ...FUNCTION_LIST, 'sqrt', 'abs', 'pi', 'tau'].sort((a, b) => b.length - a.length);

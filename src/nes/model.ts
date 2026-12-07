@@ -41,6 +41,17 @@ export const id = (v: string): Node => ({ t: 'id', v });
 export const cst = (v: string): Node => ({ t: 'const', v });
 /** A unit symbol (m, kg, min, °C …): a class of its own next to numbers, variables and constants. It is never a variable: it names what an amount is measured in. */
 export const unit = (v: string): Node => ({ t: 'unit', v });
+/** A reference to a variable: an identifier the user chose to resolve as the variable of that name (the attribute `ref`). A plain `id` of the same
+ *  name is an ordinary symbol, however many variables share its name. It reads as its name in text, and its value is filled in while the program runs. */
+export const refId = (name: string): Node => ({ t: 'id', v: name, a: { ref: 1 } });
+export const isRefNode = (n: Node | undefined): boolean => !!n && n.t === 'id' && !!n.a?.ref;
+/** The names of the variables an expression references, in order, without repeats (nodes inside fractions, powers and the like included). */
+export function refsInRows(rows: Row[]): string[] {
+  const out: string[] = [];
+  const walk = (row: Row) => { for (const n of row) { if (isRefNode(n) && n.v && !out.includes(n.v)) out.push(n.v); if (n.s) for (const k of Object.keys(n.s)) walk(n.s[k]); } };
+  rows.forEach(walk);
+  return out;
+}
 export const op = (v: string): Node => ({ t: 'op', v });
 export const fn = (v: string): Node => ({ t: 'fn', v });
 export const group = (x: Row, o = '(', c = ')'): Node => ({ t: 'group', a: { o, c }, s: { x } });

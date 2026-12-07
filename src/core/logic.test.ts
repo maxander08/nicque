@@ -127,8 +127,8 @@ describe('global variables', () => {
     const g = build([
       ['v', 'logic-variables', { vn1: 'score', vv1: '7' }],
       ['k', 'constant', { value: '2' }],
-      ['m', 'mul', { factor: 'score * 2' }],
-      ['s', 'constant', { kind: 'text', value: 'Score: score' }],
+      ['m', 'mul', { factor: 'score * 2', _ref: { factor: ['score'] } }],
+      ['s', 'constant', { kind: 'text', value: 'Score: score', _ref: { value: ['score'] } }],
     ], [['k', 'out', 'm', 'a']]);
     const e = go(g, 400);
     expect(e.out('m', 'out')).toBe(28);
@@ -139,7 +139,7 @@ describe('global variables', () => {
     let g = build([
       ['v', 'logic-variables', { vn1: 'score', vv1: '7' }],
       ['k', 'constant', { value: '2' }],
-      ['m', 'mul', { factor: 'score * 2' }],
+      ['m', 'mul', { factor: 'score * 2', _ref: { factor: ['score'] } }],
     ], [['k', 'out', 'm', 'a']]);
     const e = new Engine(50);
     e.load(flatten(g));
@@ -153,7 +153,7 @@ describe('global variables', () => {
 
   it('lets an If expression test a global variable', () => {
     const g = build([
-      ['i', 'logic-if', { bo1: 'expr', be1: 'score >= 7' }],
+      ['i', 'logic-if', { bo1: 'expr', be1: 'score >= 7', _ref: { be1: ['score'] } }],
       ['v', 'logic-variables', { vn1: 'score', vv1: '7' }],
       ['k', 'constant', { kind: 'bool', value: 'true' }],
     ], [['k', 'out', 'i', 'in']]);

@@ -24,6 +24,7 @@ svg.nes text.nes-t, svg text.nes-t, .nes-mono { font-family: "Nicque Math Mono" 
 svg.nes text.nes-t.nes-b, svg text.nes-t.nes-b { font-weight: 700 !important; }
 /* A unit symbol (Node.a.u: the m of 5 m, the kg·m/s² of a force): the heaviest Mono face (JetBrains Mono 800) in a lighter tint of the text colour, so a unit
    never reads like a variable or like the rest of the text. Its exponent is a unit too. */
+svg.nes text.nes-t.nes-r, svg text.nes-t.nes-r { fill: var(--nes-ref, var(--k-accent, #ff6a3d)) !important; }
 svg.nes text.nes-t.nes-u, svg text.nes-t.nes-u { font-weight: 800 !important; fill: var(--nes-unit, color-mix(in srgb, currentColor 38%, #fff)) !important; }
 svg.nes path { fill: none; stroke: currentColor; stroke-linecap: butt; stroke-linejoin: miter; stroke-miterlimit: 6; }
 svg.nes .nes-ph { fill: none; stroke: currentColor; stroke-opacity: .45; stroke-dasharray: 2 2; stroke-width: 1; }

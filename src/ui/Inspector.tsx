@@ -3,7 +3,7 @@ import type { CompoundDef, Edge, ModuleDef, NodeInst, ParamDef } from '../core/t
 import { SETTING_PREFIX, getDef, isThirdParty, nodeTitle, paramDefsOf, portList } from '../core/registry';
 import { packageById } from '../core/packages';
 import { checkConnection } from '../core/graph';
-import { keepOf, mentionsVar } from '../core/globals';
+import { REF_KEY, acceptsRefs, keepOf, mentionsVar, refsOf, replaceRefs } from '../core/globals';
 import { describe, fmtNum } from '../core/util';
 import { fromNumber, packDec, toPlain, type Dec } from '../core/decimal';
 import { add, cmp, fromInt, mul, toDec } from '../core/decmath';
@@ -27,7 +27,9 @@ import { NesKeyboard, TIME_TAB } from '../nes/NesUI';
 import { FILE_KIND_BY_TYPE } from '../core/files';
 import { getLang, tr, trFace } from '../i18n';
 
-function NumberField({ id, p, value, onChange }: { id?: string; p: Extract<ParamDef, { kind: 'number' }>; value: unknown; onChange: (v: number | string) => void }) {
+type VarAttrs = Record<string, string>;
+
+function NumberField({ id, p, value, onChange, refs = [], vattr }: { id?: string; p: Extract<ParamDef, { kind: 'number' }>; value: unknown; onChange: (v: number | string) => void; /** the variables referenced in this setting */ refs?: readonly string[]; vattr?: VarAttrs }) {
   const shown = (v: unknown) => (typeof v === 'string' ? v : String(v));
   const [text, setText] = useState(shown(value));
   // What is being typed (0.10, 1e3) stays while it still means the value; only a change from outside replaces it.
@@ -41,8 +43,8 @@ function NumberField({ id, p, value, onChange }: { id?: string; p: Extract<Param
   const commit = (t: string) => {
     setText(t);
     if (t.trim() === '') return;
-    // A variable (or an expression of variables) is kept as typed and filled in while the program runs.
-    if (mentionsVar(t, keepOf(p))) { onChange(t); return; }
+    // A referenced variable (or an expression of them) is kept as typed and filled in while the program runs.
+    if (mentionsVar(t, refs, keepOf(p))) { onChange(t); return; }
     if (p.exact) { const d = toDec(t); if (d) onChange(pack(clampDec(d))); return; }
     const n = Number(t);
     if (Number.isFinite(n)) onChange(Math.min(p.max, Math.max(p.min, n)));
@@ -57,7 +59,7 @@ function NumberField({ id, p, value, onChange }: { id?: string; p: Extract<Param
     <div className="num-field">
       {sliderOk && <Slider min={p.min} max={p.max} step={p.step} value={Number.isFinite(num) ? num : p.default} label={p.label} onChange={onChange} />}
       <div className="num-box">
-        <input id={id} type="text" inputMode="decimal" value={text} aria-label={tr('{label} value', { label: p.label })} onChange={(e) => commit(e.target.value)} onBlur={() => setText(shown(value))}
+        <input id={id} type="text" inputMode="decimal" value={text} {...vattr} aria-label={tr('{label} value', { label: p.label })} onChange={(e) => commit(e.target.value)} onBlur={() => setText(shown(value))}
           onKeyDown={(e) => { if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); nudge(e.key === 'ArrowUp' ? 1 : -1, e.shiftKey); } }} />
         {p.unit && <span className="unit">{p.unit}</span>}
         <Stepper label={p.label} onStep={nudge} canDec={!(num <= p.min)} canInc={!(num >= p.max)} />
@@ -78,11 +80,11 @@ const NUDGES: Record<TimeBase, number[]> = {
  * A time setting. It is typed the way people say it (2 h 40 min, 1h30m, 90 s, 1:30:00, 2.5 hours) and held as a plain
  * number in the setting's own unit, so everything that reads the setting keeps working.
  */
-function DurationField({ id, p, base, value, onChange }: { id?: string; p: NumberDef; base: TimeBase; value: unknown; onChange: (v: number) => void }) {
+function DurationField({ id, p, base, value, onChange, refs = [], vattr }: { id?: string; p: NumberDef; base: TimeBase; value: unknown; onChange: (v: number) => void; refs?: readonly string[]; vattr?: VarAttrs }) {
   const lang = useStore((s) => s.settings.language);
   const prevLang = useRef(lang);
   const num = Number.isFinite(Number(value)) ? Number(value) : p.default;
-  const varText = typeof value === 'string' && mentionsVar(value, keepOf(p)) ? value : null;
+  const varText = typeof value === 'string' && mentionsVar(value, refs, keepOf(p)) ? value : null;
   const show = (v: number) => formatBase(v, base);
   const [text, setText] = useState(() => show(num));
   const [error, setError] = useState('');
@@ -108,7 +110,7 @@ function DurationField({ id, p, base, value, onChange }: { id?: string; p: Numbe
   const commit = (t: string) => {
     setText(t);
     if (t.trim() === '') { setError(tr('Type a time, for example 2 h 40 min.')); setNote(''); return; }
-    if (mentionsVar(t, keepOf(p))) { setError(''); setNote(''); onChange(t as unknown as number); return; }
+    if (mentionsVar(t, refs, keepOf(p))) { setError(''); setNote(''); onChange(t as unknown as number); return; }
     const r = parseDuration(t, base);
     if (!r.ok) { setError(tr(r.error)); setNote(''); return; }
     const raw = toBaseUnit(r.seconds, base);
@@ -126,7 +128,7 @@ function DurationField({ id, p, base, value, onChange }: { id?: string; p: Numbe
     <div className="num-field dur-field">
       {sliderOk && <Slider min={p.min} max={p.max} step={p.step} value={num} label={p.label} valueText={formatBase(num, base)} onChange={setExact} />}
       <div className={`num-box ${error ? 'bad' : ''}`}>
-        <input id={id} type="text" value={text} spellCheck={false} autoComplete="off" aria-invalid={!!error} aria-label={tr('{label} value', { label: p.label })}
+        <input id={id} type="text" value={text} {...vattr} spellCheck={false} autoComplete="off" aria-invalid={!!error} aria-label={tr('{label} value', { label: p.label })}
           placeholder={tr('2 h 40 min, 90 s, 1:30:00')}
           onChange={(e) => commit(e.target.value)} onBlur={() => { setText(varText ?? show(num)); setError(''); setNote(''); }}
           onKeyDown={(e) => { if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); step((e.key === 'ArrowUp' ? 1 : -1) * p.step * (e.shiftKey ? 10 : 1)); } if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} />
@@ -142,11 +144,13 @@ function DurationField({ id, p, base, value, onChange }: { id?: string; p: Numbe
   );
 }
 
-function ParamRow({ p, value, onChange, onAction, onDisconnect, driven, companion, unbounded }: { p: ParamDef; value: unknown; onChange: (v: unknown) => void; onAction?: (c: string) => void; onDisconnect?: () => void; driven?: boolean; companion?: unknown; /** The label of the infinity switch that is on for this limit: the number is not used while it is. */ unbounded?: string }) {
+function ParamRow({ p, value, onChange, onAction, onDisconnect, driven, companion, unbounded, nodeId, refs = [] }: { p: ParamDef; /** the module the setting belongs to (settings of a module can reference variables) */ nodeId?: string; /** the variables the user referenced in this setting */ refs?: readonly string[]; value: unknown; onChange: (v: unknown) => void; onAction?: (c: string) => void; onDisconnect?: () => void; driven?: boolean; companion?: unknown; /** The label of the infinity switch that is on for this limit: the number is not used while it is. */ unbounded?: string }) {
   const id = `f-${p.key}`;
+  // A field that takes variables says which setting of which module it is, so the suggestions can attach a reference to it.
+  const vattr: VarAttrs | undefined = nodeId && !driven && acceptsRefs(p) ? { 'data-var-key': p.key, 'data-var-node': nodeId } : undefined;
   let control: ReactElement;
   switch (p.kind) {
-    case 'number': control = p.time ? <DurationField id={id} p={p} base={p.time} value={value} onChange={onChange} /> : <NumberField id={id} p={p} value={value} onChange={onChange} />; break;
+    case 'number': control = p.time ? <DurationField id={id} p={p} base={p.time} value={value} onChange={onChange} refs={refs} vattr={vattr} /> : <NumberField id={id} p={p} value={value} onChange={onChange} refs={refs} vattr={vattr} />; break;
     case 'select': control = p.options.length <= 3 && p.options.every((o) => [...o.label].length <= 14) ? (
       <RadioGroup id={id} name={`r-${p.key}`} label={p.label} value={String(value)} options={p.options} onChange={onChange} />
     ) : (
@@ -155,12 +159,12 @@ function ParamRow({ p, value, onChange, onAction, onDisconnect, driven, companio
     case 'bool': control = (
       <button id={id} role="switch" aria-checked={!!value} className={`toggle ${value ? 'on' : ''}`} onClick={() => onChange(!value)}><i /><span className="sr">{p.label}</span></button>
     ); break;
-    case 'text': control = p.nesKey ? <NesParam p={p} value={value} companion={companion} onChange={onChange} check={p.nesMulti} /> : p.multiline ? (
-      <textarea id={id} rows={3} value={String(value ?? '')} maxLength={p.maxLength} placeholder={p.placeholder} spellCheck={false} data-var-skip={p.noSuggest ? '' : undefined} onChange={(e) => onChange(e.target.value)} />
+    case 'text': control = p.nesKey ? <NesParam p={p} value={value} companion={companion} onChange={onChange} check={p.nesMulti} vars={!!nodeId && !driven && acceptsRefs(p)} refs={refs} /> : p.multiline ? (
+      <textarea id={id} rows={3} value={String(value ?? '')} {...vattr} maxLength={p.maxLength} placeholder={p.placeholder} spellCheck={false} data-var-skip={p.noSuggest ? '' : undefined} onChange={(e) => onChange(e.target.value)} />
     ) : (
       p.suggest
         ? <Combo id={id} value={String(value ?? '')} maxLength={p.maxLength} placeholder={p.placeholder} suggest={p.suggest} onChange={onChange} />
-        : <input id={id} type="text" value={String(value ?? '')} maxLength={p.maxLength} placeholder={p.placeholder} spellCheck={false} autoComplete="off" data-var-skip={p.noSuggest ? '' : undefined} onChange={(e) => onChange(e.target.value)} />
+        : <input id={id} type="text" value={String(value ?? '')} {...vattr} maxLength={p.maxLength} placeholder={p.placeholder} spellCheck={false} autoComplete="off" data-var-skip={p.noSuggest ? '' : undefined} onChange={(e) => onChange(e.target.value)} />
     ); break;
     case 'action': control = <button className="btn" onClick={() => onAction?.(p.command)}>{p.label}</button>; break;
   }
@@ -451,7 +455,7 @@ function NodePanel({ id }: { id: string }) {
             // a limit with an infinity switch: while the switch is on (in the inspector or by its setting pin) the number is not used
             const offKey = p.kind === 'number' ? p.unboundedBy : undefined;
             const offOn = !!offKey && !!((settingEdge(offKey) && rt?.driven ? rt.live[offKey] : undefined) ?? node.params[offKey] ?? false);
-            const row = <ParamRow key={p.key} p={p} value={v} driven={driven} unbounded={offOn ? defs.find((q) => q.key === offKey)?.label : undefined} companion={nesKey ? ((driven && rt?.driven ? rt.live[nesKey] : undefined) ?? node.params[nesKey]) : undefined} onDisconnect={inputEdge ? () => st.removeEdge(inputEdge.id) : undefined} onChange={(val) => (nesKey && val && typeof val === 'object' ? st.setNodeParams(id, { [p.key]: (val as { text: string }).text, [nesKey]: (val as { json: string }).json }, p.key) : st.setNodeParams(id, { [p.key]: val }, p.key))} onAction={(c) => { engine.command(id, c); st.toast(tr("Done."), 'ok'); }} />;
+            const row = <ParamRow key={p.key} p={p} value={v} driven={driven} nodeId={id} refs={refsOf(node.params, p.key)} unbounded={offOn ? defs.find((q) => q.key === offKey)?.label : undefined} companion={nesKey ? ((driven && rt?.driven ? rt.live[nesKey] : undefined) ?? node.params[nesKey]) : undefined} onDisconnect={inputEdge ? () => st.removeEdge(inputEdge.id) : undefined} onChange={(val) => (nesKey && val && typeof val === 'object' ? st.setNodeParams(id, { [p.key]: (val as { text: string }).text, [nesKey]: (val as { json: string }).json, ...((val as { refs?: string[] }).refs ? { [REF_KEY]: replaceRefs(node.params, p.key, (val as { refs: string[] }).refs) } : {}) }, p.key) : st.setNodeParams(id, { [p.key]: val }, p.key))} onAction={(c) => { engine.command(id, c); st.toast(tr("Done."), 'ok'); }} />;
             // the mathematical keyboard sits right under the first equation editor and types into whichever one has the focus
             return nesKey && !driven && defs.find((q) => q.kind === 'text' && q.nesKey) === p ? <Fragment key={p.key}>{row}<NesKeyboard key={p.kind === 'text' && p.duration ? 'time' : 'math'} lead={p.kind === 'text' && p.duration ? [TIME_TAB] : undefined} /></Fragment> : row;
           })}

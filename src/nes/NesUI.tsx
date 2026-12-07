@@ -1,10 +1,11 @@
 // NES user interface: the expression view, the structured editor, the keyboard and the list-of-expressions field.
 // All glyphs come from the typesetter (Mono font + geometry); this file only turns its boxes into SVG.
-import { memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { memo, useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import './nes.css';
 import { tr } from '../i18n';
 import { useStore } from '../state/store';
-import { NesEditor, placeCaret, type EditorOptions } from './editor';
+import { NesEditor, placeCaret, referenceVariable, wordBeforeCaret, type EditorOptions } from './editor';
+import { VarMenu, suggestionsFor, useVarEntries, type MenuItem } from '../ui/VarMenu';
 import { normalizeTime } from './timeunits';
 import { MATH_FONT_FAMILY, typeset, type Box, type PathStep, type Stop } from './typeset';
 import { SYM_ARROWS, SYM_LOGIC, SYM_MARKS, SYM_RELATIONS, SYM_SETS } from './symbols';
@@ -49,7 +50,7 @@ function Items({ box }: { box: Box }) {
   return (
     <>
       {box.items.map((it, k) => it.k === 't'
-        ? <text key={k} className={`nes-t${it.b ? ' nes-b' : ''}${it.u ? ' nes-u' : ''}`} x={it.x} y={it.y} fontSize={it.z} xmlSpace="preserve">{it.s}</text>
+        ? <text key={k} className={`nes-t${it.b ? ' nes-b' : ''}${it.u ? ' nes-u' : ''}${it.r ? ' nes-r' : ''}`} x={it.x} y={it.y} fontSize={it.z} xmlSpace="preserve">{it.s}</text>
         : it.k === 'p'
           ? <path key={k} d={it.d} strokeWidth={it.w} />
           : <rect key={k} className="nes-ph" x={it.x} y={it.y} width={it.w} height={it.h} />)}
@@ -102,7 +103,7 @@ const samePath = (a: PathStep[], b: PathStep[]) => a.length === b.length && a.ev
 const findStop = (stops: Stop[], path: PathStep[], index: number) => stops.find((s) => s.index === index && samePath(s.path, path));
 
 /** The structured editor for one expression. */
-export function NesEditorView({ editor, size = 18, label, onChange, invalid }: { editor: NesEditor; size?: number; label: string; onChange?: (row: Row) => void; invalid?: boolean }) {
+export function NesEditorView({ editor, size = 18, label, onChange, invalid, vars = false }: { editor: NesEditor; size?: number; label: string; onChange?: (row: Row) => void; invalid?: boolean; /** Offer the program's variables while a name is typed (a setting that takes variables). */ vars?: boolean }) {
   useStore((s) => s.settings.language);
   const state = useSyncExternalStore(editor.subscribe, editor.getState);
   const ts = useMemo(() => typeset(state.root, size, { edit: true }), [state.root, size]);
@@ -127,17 +128,46 @@ export function NesEditorView({ editor, size = 18, label, onChange, invalid }: {
     }
     if (best) { const b = best; editor.apply((s) => placeCaret(s, b.path, b.index, extend)); }
   };
+  // ---- variables: typing a name that matches a variable offers it. Accepting makes that name one reference node (the variable); dismissing keeps the letters
+  // as the ordinary symbols they are.
+  const entries = useVarEntries();
+  const menuId = `nesvar-${useId().replace(/:/g, '')}`;
+  const [armed, setArmed] = useState(false);
+  const [act, setAct] = useState(0);
+  const armRoot = useRef(state.root);
+  const turnedDown = useRef('');
+  // The list is offered after typing (the expression changed while the editor has the focus), not whenever the caret rests behind a word.
+  useEffect(() => { if (state.root !== armRoot.current) { armRoot.current = state.root; setArmed(true); } else setArmed(false); }, [state.root, state.caret]);
+  const word = useMemo(() => (vars && focused && armed ? wordBeforeCaret({ root: state.root, caret: state.caret, anchor: state.anchor }) : null), [vars, focused, armed, state.root, state.caret, state.anchor]);
+  const sig = word ? `${JSON.stringify(state.caret.path)}:${word.start}:${word.word}` : '';
+  const items = useMemo<MenuItem[]>(() => (word && sig !== turnedDown.current ? suggestionsFor(word.word, entries) : []), [word, sig, entries]);
+  useEffect(() => setAct(0), [sig]);
+  const choosing = (it: MenuItem | undefined) => {
+    if (!it || !word) return;
+    if (it.kind === 'keep') { turnedDown.current = sig; setArmed(false); return; }
+    const w = word;
+    editor.apply((s) => referenceVariable(s, w.start, w.end, it.name));
+  };
+  const menuKey = (e: React.KeyboardEvent): boolean => {
+    if (!items.length || e.nativeEvent.isComposing) return false;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { setAct((a) => (a + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length); return true; }
+    if ((e.key === 'Enter' || e.key === 'Tab') && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) { choosing(items[act]); return true; }
+    if (e.key === 'Escape') { turnedDown.current = sig; setArmed(false); return true; }
+    return false;
+  };
   const self = useMemo<Active>(() => ({ editor, focus: () => ref.current?.focus() }), [editor]);
   useEffect(() => { if (focused) setActive(self); }, [focused, self]);
   return (
-    <div ref={ref} className={`nes-ed${invalid ? ' bad' : ''}`} tabIndex={0} role="textbox" aria-multiline="false" aria-label={`${label}: ${spokenRowText(state.root) || tr('empty')}`} data-nes-editor
+    <div ref={ref} className={`nes-ed${invalid ? ' bad' : ''}`} tabIndex={0} role={items.length ? 'combobox' : 'textbox'} aria-multiline="false" aria-label={`${label}: ${spokenRowText(state.root) || tr('empty')}`} data-nes-editor
+      {...(items.length ? { 'aria-expanded': true, 'aria-controls': menuId, 'aria-activedescendant': `${menuId}-${act}`, 'aria-autocomplete': 'list' as const } : {})}
       onFocus={() => { setFocused(true); setActive(self); }} onBlur={() => setFocused(false)}
-      onKeyDown={(e) => { if (editor.key(e)) { e.preventDefault(); e.stopPropagation(); } else e.stopPropagation(); }}>
+      onKeyDown={(e) => { if (menuKey(e)) { e.preventDefault(); e.stopPropagation(); } else if (editor.key(e)) { e.preventDefault(); e.stopPropagation(); } else e.stopPropagation(); }}>
       <svg className="nes" width={W} height={H} viewBox={`${-pad} ${-box.a - pad} ${W} ${H}`} onPointerDown={(e) => { ref.current?.focus(); pick(e, e.shiftKey); }} aria-hidden="true" style={{ touchAction: 'none' }}>
         {anchor && caret && <rect className="nes-sel" x={Math.min(anchor.x, caret.x)} y={caret.y0} width={Math.abs(anchor.x - caret.x)} height={caret.y1 - caret.y0} />}
         <Items box={box} />
         {caret && focused && <line className="nes-caret" x1={caret.x} x2={caret.x} y1={caret.y0} y2={caret.y1} />}
       </svg>
+      {items.length > 0 && <VarMenu anchor={ref.current} items={items} active={act} id={menuId} onActive={setAct} onPick={choosing} />}
     </div>
   );
 }
@@ -265,7 +295,7 @@ export function NesKeyboard({ extraTabs, lead }: { extraTabs?: Tab[]; /** Sectio
  * The field the inspector shows for an equation setting. `rows` is the stored structure; every change reports the new list.
  * With `multi`, expressions can be added and removed without any limit.
  */
-export function NesField({ rows, onChange, multi = false, label, errors, time = false }: { rows: Row[]; onChange: (rows: Row[]) => void; multi?: boolean; label: string; errors?: (string | undefined)[]; /** A span of time: units are symbols, letters that spell a unit are gathered into one. */ time?: boolean }) {
+export function NesField({ rows, onChange, multi = false, label, errors, time = false, vars = false }: { rows: Row[]; onChange: (rows: Row[]) => void; multi?: boolean; label: string; errors?: (string | undefined)[]; /** Offer the program's variables in these editors. */ vars?: boolean; /** A span of time: units are symbols, letters that spell a unit are gathered into one. */ time?: boolean }) {
   const editors = useRef<NesEditor[]>([]);
   const [, bump] = useState(0);
   const lastEmitted = useRef<string>('');
@@ -285,7 +315,7 @@ export function NesField({ rows, onChange, multi = false, label, errors, time = 
       {editors.current.map((ed, i) => (
         <div className="nes-item" key={i}>
           {multi && <span className="nes-n" aria-hidden="true">{i + 1}</span>}
-          <NesEditorView editor={ed} label={multi ? `${label} ${i + 1}` : label} onChange={emit} invalid={!!errors?.[i]} />
+          <NesEditorView editor={ed} label={multi ? `${label} ${i + 1}` : label} onChange={emit} invalid={!!errors?.[i]} vars={vars} />
           {multi && editors.current.length > 1 && <button type="button" className="btn sm" aria-label={tr('Remove this expression')} title={tr('Remove this expression')} onClick={() => remove(i)}>−</button>}
         </div>
       ))}

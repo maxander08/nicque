@@ -1,37 +1,38 @@
-// Global variables in the editor. Any variable defined in a Variables module can be used by name in any setting of any module, so while
-// you type in a setting this offers the variables you have defined (a list under the field: arrow keys and Enter, or tap), and every name
-// of a defined variable that sits in a field is tinted, so you can see at a glance which words are variables.
-// It works on the page's text fields directly, so no setting needs to know about it. Fields that only name things (a variable's own name,
-// the search boxes) opt out with data-var-skip.
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+// Global variables in the editor. Any variable defined in a Variables module can be used in any setting of any module, but only where the user chose it:
+// while you type a name in a setting that takes variables, a list under the field offers the variables that match it (arrow keys, Enter or Tab to use one,
+// Esc, a click elsewhere or the “keep as text” row to leave the name as the ordinary text it is). Choosing one makes that name a *reference* in that setting
+// (stored with the module, see core/globals.ts); only references are tinted in the field and filled in while the program runs.
+// It works on the inspector's text fields (the ones marked with data-var-key) directly, so no setting needs to know about it. The NES editors use the same
+// list (VarMenu) and the same rules. Fields that only name things (a variable's own name, the search boxes) are not marked, so they opt out.
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { useStore } from '../state/store';
-import { splitVars } from '../core/globals';
-import { variableNames } from '../core/nest';
-import { shortText } from '../core/logic';
-import { tr } from '../i18n';
-import './varassist.css';
+import { REF_KEY, refsOf, setRef, splitVars } from '../core/globals';
+import { VarMenu, suggestionsFor, useVarEntries, type MenuItem, type VarEntry } from './VarMenu';
 
-/** The fields that take variables: the inspector, the modules on the workspace, and anything that opts in. */
-const FIELD = '.insp input, .insp textarea, .node input, .node textarea, [data-vars]';
+/** The fields that take variables: the inspector's text and number fields that are marked for it (data-var-key = the setting, data-var-node = the module). */
+const FIELD = '[data-var-key][data-var-node]';
 const WORD_END = /[A-Za-z_\u00c0-\u024f\u0370-\u03ff\u0400-\u04ff\u3040-\u30ff\u3400-\u9fff][A-Za-z0-9_.\u00c0-\u024f\u0370-\u03ff\u0400-\u04ff\u3040-\u30ff\u3400-\u9fff]*$/;
 const WORD_CHAR = /[A-Za-z0-9_\u00c0-\u024f\u0370-\u03ff\u0400-\u04ff\u3040-\u30ff\u3400-\u9fff]/;
 
+/** The box a list attaches to: the field's own container when it has one (a number field's box holds the input and its stepper), else the field itself. */
+export const anchorOf = (el: Element): Element => el.closest('[data-var-anchor], .num-box') ?? el;
+
+/** The module and setting a field belongs to, and the variables the user referenced in it. */
+const target = (el: Field) => ({ node: el.getAttribute('data-var-node') ?? '', key: el.getAttribute('data-var-key') ?? '' });
+function refsOfField(el: Field): string[] {
+  const t = target(el);
+  return refsOf(useStore.getState().project.graph.nodes[t.node]?.params, t.key);
+}
+
 type Field = HTMLInputElement | HTMLTextAreaElement;
-interface Entry { name: string; hint: string }
-interface Open { el: Field; start: number; end: number; items: Entry[]; active: number }
+interface Open { el: Field; start: number; end: number; word: string; items: MenuItem[]; active: number }
 
 const isField = (el: EventTarget | null): el is Field => {
   if (el instanceof HTMLTextAreaElement) return !el.readOnly && !el.disabled && !el.hasAttribute('data-var-skip') && el.matches(FIELD);
   if (el instanceof HTMLInputElement) return (el.type === 'text' || el.type === '') && !el.readOnly && !el.disabled && !el.hasAttribute('data-var-skip') && el.matches(FIELD);
   return false;
 };
-
-function setValue(el: Field, v: string) {
-  const proto = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
-  Object.getOwnPropertyDescriptor(proto, 'value')?.set?.call(el, v);
-  el.dispatchEvent(new Event('input', { bubbles: true }));
-}
 
 /** Every property that changes where a glyph lands inside a field. The overlay copies each one, so its text sits exactly on the field's text. */
 const MIRROR = ['font-family', 'font-size', 'font-weight', 'font-style', 'font-stretch', 'font-kerning', 'font-optical-sizing', 'font-variant-ligatures', 'font-variant-numeric',
@@ -62,7 +63,7 @@ function visibleEdges(el: Field, r: DOMRect): Edges | null {
 /**
  * Tints the variable names inside the page's text fields, with a transparent copy of the field laid over it.
  * The names come from the program itself (not from the shared registry), so the tint can never disappear because something else rebuilt that registry.
- * Only a name that is a defined variable is tinted, by the same rule the program uses to put its value in (splitVars).
+ * Only a name the user referenced as a variable is tinted, by the same rule the program uses to put its value in (splitVars).
  */
 function useHighlights(names: ReadonlySet<string>) {
   const live = useRef({ set: names, key: '' });
@@ -75,7 +76,7 @@ function useHighlights(names: ReadonlySet<string>) {
     const remove = (el: Field) => { overlays.get(el)?.box.remove(); overlays.delete(el); };
     const clear = () => { overlays.forEach((o) => o.box.remove()); overlays.clear(); };
     const hide = (o: Overlay) => { o.box.style.display = 'none'; };
-    const pieces = (value: string) => splitVars(value, live.current.set);
+    const pieces = (el: Field) => splitVars(el.value, live.current.set, refsOfField(el));
 
     const sync = (el: Field) => {
       const o = overlays.get(el);
@@ -116,10 +117,11 @@ function useHighlights(names: ReadonlySet<string>) {
       st.clipPath = cl > 0.5 || ct > 0.5 || cr > 0.5 || cb > 0.5 ? `inset(${Math.max(0, ct)}px ${Math.max(0, cr)}px ${Math.max(0, cb)}px ${Math.max(0, cl)}px)` : '';
       o.inner.style.transform = `translate(${-el.scrollLeft}px, ${-el.scrollTop}px)`;
 
-      if (o.text !== el.value || o.names !== live.current.key) {
-        o.text = el.value; o.names = live.current.key;
+      const refKey = `${live.current.key}\u0002${refsOfField(el).join('\u0001')}`;
+      if (o.text !== el.value || o.names !== refKey) {
+        o.text = el.value; o.names = refKey;
         o.inner.textContent = '';
-        for (const piece of pieces(el.value)) {
+        for (const piece of pieces(el)) {
           if (piece.variable) { const s = document.createElement('span'); s.className = 'va-hl'; s.textContent = piece.text; o.inner.appendChild(s); } else o.inner.appendChild(document.createTextNode(piece.text));
         }
         // A trailing newline in a textarea needs a character after it to take up its line.
@@ -128,7 +130,7 @@ function useHighlights(names: ReadonlySet<string>) {
     };
 
     const refresh = (el: Field) => {
-      if (!pieces(el.value).some((p) => p.variable)) return remove(el);
+      if (!pieces(el).some((p) => p.variable)) return remove(el);
       if (!overlays.has(el)) {
         const box = document.createElement('div'), inner = document.createElement('div');
         box.className = el instanceof HTMLTextAreaElement ? 'va-box va-ta' : 'va-box'; box.setAttribute('aria-hidden', 'true');
@@ -147,7 +149,7 @@ function useHighlights(names: ReadonlySet<string>) {
       if (frame++ % 6 === 0 || seenNames !== live.current.key) {
         seenNames = live.current.key;
         const seen = new Set<Field>();
-        document.querySelectorAll<HTMLElement>(FIELD).forEach((el) => { if (isField(el)) { seen.add(el); refresh(el); } });
+        document.querySelectorAll<HTMLElement>('input, textarea').forEach((el) => { if (isField(el)) { seen.add(el); refresh(el); } });
         for (const el of [...overlays.keys()]) if (!seen.has(el)) remove(el);
       }
       overlays.forEach((_o, el) => sync(el));
@@ -160,25 +162,15 @@ function useHighlights(names: ReadonlySet<string>) {
 }
 
 export function VariableAssist() {
-  const graph = useStore((s) => s.project.graph);
-  const entries = useMemo<Entry[]>(() => {
-    const out: Entry[] = [], seen = new Set<string>();
-    for (const n of Object.values(graph.nodes)) {
-      if (n.type !== 'logic-variables') continue;
-      for (const v of variableNames(n.params)) {
-        if (seen.has(v.full) || !splitVars(v.full, new Set([v.full])).every((p) => p.variable)) continue;
-        seen.add(v.full);
-        out.push({ name: v.full, hint: shortText(n.params[`vv${v.path}`] ?? '0', 14) });
-      }
-    }
-    return out;
-  }, [graph]);
-  const ref = useRef(entries);
+  const entries = useVarEntries();
+  const ref = useRef<readonly VarEntry[]>(entries);
   ref.current = entries;
   const [open, setOpen] = useState<Open | null>(null);
   const openRef = useRef<Open | null>(null);
   openRef.current = open;
-  const inserting = useRef(false);
+  // A name the user turned down: the list stays away until that identifier is edited into something else.
+  const dismissed = useRef<{ el: Field; start: number; word: string } | null>(null);
+  const uid = useId().replace(/:/g, '');
 
   const names = useMemo<ReadonlySet<string>>(() => new Set(entries.map((e) => e.name)), [entries]);
   useHighlights(names);
@@ -186,75 +178,90 @@ export function VariableAssist() {
   useEffect(() => {
     const close = () => setOpen(null);
     const update = (el: Field) => {
-      if (inserting.current || !ref.current.length) return close();
+      if (!ref.current.length) return close();
       const pos = el.selectionStart ?? el.value.length;
       if (el.selectionEnd !== pos) return close();
       const m = WORD_END.exec(el.value.slice(0, pos));
       // The caret sits inside a longer word: nothing to complete.
       if (!m || WORD_CHAR.test(el.value.charAt(pos))) return close();
-      const word = m[0].toLowerCase();
-      const items = ref.current.filter((e) => e.name.toLowerCase().startsWith(word)).slice(0, 8);
+      const start = pos - m[0].length;
+      const d = dismissed.current;
+      if (d && d.el === el && d.start === start && d.word === m[0]) return close();
+      const items = suggestionsFor(m[0], ref.current, refsOfField(el));
       if (!items.length) return close();
-      setOpen({ el, start: pos - m[0].length, end: pos, items, active: 0 });
+      setOpen({ el, start, end: pos, word: m[0], items, active: 0 });
     };
     const onInput = (e: Event) => { if ((e as InputEvent).isComposing) return; if (isField(e.target)) update(e.target); else close(); };
     const onKey = (e: KeyboardEvent) => {
       const o = openRef.current;
-      if (!o || e.isComposing) return;
+      if (!o || e.isComposing || e.target !== o.el) return;
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault(); e.stopPropagation();
         const n = o.items.length;
         setOpen({ ...o, active: (o.active + (e.key === 'ArrowDown' ? 1 : n - 1)) % n });
-      } else if (e.key === 'Enter' || e.key === 'Tab') {
+      } else if ((e.key === 'Enter' || e.key === 'Tab') && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) {
         e.preventDefault(); e.stopPropagation();
         choose(o, o.items[o.active]);
-      } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); }
+      } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); dismiss(o); }
     };
     const onOut = (e: FocusEvent) => { if (isField(e.target)) close(); };
-    const onScroll = () => { if (openRef.current) close(); };
+    // Moving the caret somewhere else (arrow keys, a click or a tap in the field) ends the suggestion.
+    const onSelect = () => { const o = openRef.current; if (o && (o.el.selectionStart !== o.end || o.el.selectionEnd !== o.end)) close(); };
     document.addEventListener('input', onInput);
     document.addEventListener('keydown', onKey, true);
     document.addEventListener('focusout', onOut);
-    window.addEventListener('scroll', onScroll, true);
+    document.addEventListener('selectionchange', onSelect);
     return () => {
       document.removeEventListener('input', onInput);
       document.removeEventListener('keydown', onKey, true);
       document.removeEventListener('focusout', onOut);
-      window.removeEventListener('scroll', onScroll, true);
+      document.removeEventListener('selectionchange', onSelect);
     };
   }, []);
 
-  function choose(o: Open, item: Entry | undefined) {
-    if (!item) return;
-    const { el } = o;
-    const v = el.value;
-    inserting.current = true;
-    try {
-      setValue(el, v.slice(0, o.start) + item.name + v.slice(o.end));
-      const at = o.start + item.name.length;
-      el.setSelectionRange(at, at);
-    } finally { inserting.current = false; }
+  // The field announces the list to assistive technology while it is open.
+  useEffect(() => {
+    if (!open) return;
+    const el = open.el;
+    const had = el.getAttribute('role');
+    el.setAttribute('role', 'combobox');
+    el.setAttribute('aria-autocomplete', 'list');
+    el.setAttribute('aria-expanded', 'true');
+    el.setAttribute('aria-controls', `va-${uid}`);
+    el.setAttribute('aria-activedescendant', `va-${uid}-${open.active}`);
+    return () => { ['aria-autocomplete', 'aria-expanded', 'aria-controls', 'aria-activedescendant'].forEach((a) => el.removeAttribute(a)); if (had === null) el.removeAttribute('role'); else el.setAttribute('role', had); };
+  }, [open, uid]);
+
+  /** Leave the name as the ordinary text it is. */
+  function dismiss(o: Open) {
+    dismissed.current = { el: o.el, start: o.start, word: o.word };
     setOpen(null);
+  }
+
+  /** Use the variable: the text and the reference are stored in one change, so the setting never holds the name without its reference. */
+  function choose(o: Open, item: MenuItem | undefined) {
+    if (!item) return;
+    if (item.kind === 'keep') { dismiss(o); o.el.focus(); return; }
+    const { el } = o;
+    const { node, key } = target(el);
+    const st = useStore.getState();
+    const n = st.project.graph.nodes[node];
+    if (!n) { setOpen(null); return; }
+    const v = el.value;
+    let text = v.slice(0, o.start) + item.name + v.slice(o.end);
+    const max = el.maxLength > 0 ? el.maxLength : Infinity;
+    if (text.length > max) { setOpen(null); return; }
+    text = text.slice(0, max);
+    const at = o.start + item.name.length;
+    dismissed.current = null;
+    setOpen(null);
+    flushSync(() => st.setNodeParams(node, { [key]: text, [REF_KEY]: setRef(n.params, key, item.name, true) }, key));
     el.focus();
+    if (el.value !== text) { // the field re-renders from its setting: wait for it before placing the caret
+      requestAnimationFrame(() => { el.focus(); try { el.setSelectionRange(at, at); } catch { /* not a text field */ } });
+    } else el.setSelectionRange(at, at);
   }
 
   if (!open) return null;
-  const r = open.el.getBoundingClientRect();
-  const vw = window.innerWidth, vh = window.innerHeight;
-  const width = Math.min(Math.max(r.width, 200), vw - 16);
-  const left = Math.max(8, Math.min(r.left, vw - width - 8));
-  const below = vh - r.bottom > 190 || vh - r.bottom > r.top;
-  const pos: React.CSSProperties = below ? { top: r.bottom + 4 } : { bottom: vh - r.top + 4 };
-  return createPortal(
-    <ul className="va-list" role="listbox" aria-label={tr('Variables')} style={{ left, width, ...pos }} onMouseDown={(e) => e.preventDefault()}>
-      {open.items.map((it, i) => (
-        <li key={it.name} role="option" aria-selected={i === open.active} className={i === open.active ? 'on' : ''}
-          onMouseEnter={() => setOpen({ ...open, active: i })} onClick={() => choose(open, it)}>
-          <span className="va-name">{it.name}</span>
-          <span className="va-hint">{tr('variable')} · {it.hint}</span>
-        </li>
-      ))}
-    </ul>,
-    document.body,
-  );
+  return <VarMenu anchor={anchorOf(open.el)} items={open.items} active={open.active} id={`va-${uid}`} onActive={(i) => setOpen({ ...open, active: i })} onPick={(it) => choose(open, it)} />;
 }

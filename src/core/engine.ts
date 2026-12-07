@@ -11,7 +11,7 @@
 //  * Required inputs without a signal keep a module idle. Optional inputs never block.
 import type { Ctx, Diagnostic, FlatEdge, FlatGraph, ModuleDef, Params, PortDef, Signal } from './types';
 import { getDef, isSettingPort, paramDefsOf, resolveParams } from './registry';
-import { declaredVars, fillSettings, keepOf, mentionsVar, setDeclaredVars, takesVars, variableNamesOf } from './globals';
+import { acceptsRefs, declaredVars, fillSettings, keepOf, mentionsVar, refsOf, setDeclaredVars, variableNamesOf } from './globals';
 import { coerceTo, compatibility, hashStr, mulberry32 } from './util';
 import { MAX_DEPTH, MAX_LANES, deepSame, isList, isOperand, laneCount, liftable, liftsPort, treeValue, type LaneTree } from './lift';
 import { fromNumber, isDec, parseDec, sameValue, type Dec } from './decimal';
@@ -642,8 +642,8 @@ export class Engine {
   private usesVariables(n: NodeRT): boolean {
     for (const p of paramDefsOf(n.def, n.params)) {
       const v = n.params[p.key];
-      // by the same rule as the fill (whole names, not pieces of longer words, and not the names kept as symbols)
-      if (typeof v === 'string' && takesVars(p) && mentionsVar(v, keepOf(p, n.params))) return true;
+      // by the same rule as the fill: only the names the user referenced, as whole identifiers (not pieces of longer words)
+      if (typeof v === 'string' && acceptsRefs(p) && mentionsVar(v, refsOf(n.params, p.key), keepOf(p))) return true;
     }
     return false;
   }

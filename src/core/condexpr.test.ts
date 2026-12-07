@@ -32,7 +32,7 @@ describe('global variables in settings', () => {
   it('recognizes complete variable names without matching longer words or function calls', () => {
     setDeclaredVars(['score', 'player']);
     const source = 'score + scoreboard + player.name + max(score, 0)';
-    const pieces = splitVars(source);
+    const pieces = splitVars(source, undefined, ['score', 'player']);
     expect(pieces.filter((p) => p.variable).map((p) => p.text)).toEqual(['score', 'player', 'score']);
     expect(pieces.map((p) => p.text).join('')).toBe(source);
   });
@@ -42,7 +42,10 @@ describe('global variables in settings', () => {
     const lookup = (name: string) => name === 'score' ? { found: true, value: 7 } : { found: false, value: undefined };
     const factor = getDef('mul')!.params.find((p) => p.key === 'factor')!;
     const value = getDef('constant')!.params.find((p) => p.key === 'value')!;
-    expect(fillSetting(factor, 'score * 2 + 1', lookup)).toBe(15);
-    expect(fillSetting(value, 'Score: score', lookup)).toBe('Score: 7');
+    // only a name the user referenced is filled in; a name that merely matches stays as typed
+    expect(fillSetting(factor, 'score * 2 + 1', lookup, { _ref: { factor: ['score'] } })).toBe(15);
+    expect(fillSetting(value, 'Score: score', lookup, { _ref: { value: ['score'] } })).toBe('Score: 7');
+    expect(fillSetting(factor, 'score * 2 + 1', lookup, {})).toBeUndefined();
+    expect(fillSetting(value, 'Score: score', lookup, {})).toBeUndefined();
   });
 });

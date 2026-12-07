@@ -1,3 +1,4 @@
+import { refsOf } from '../globals';
 import type { Ctx, ListStepper, ModuleDef, ParamDef, Params, PortDef } from '../types';
 import { tr } from '../../i18n';
 import { bol, dnum, inp, num, out, sel, txt } from './kit';
@@ -161,7 +162,7 @@ function testParams(p: Params, pre: string, sfx: string, what: string): ParamDef
   return [
     { ...txt(`${pre}a${sfx}`, `${what}: left value`, '', 'The left value, used when nothing is connected to its pin. Type a number, text, true or false.', { maxLength: 400, placeholder: 'x' }), pin: false, hidden: isExpr },
     sel(`${pre}o${sfx}`, `${what}: relation`, EXPR, TEST_RELATIONS, REL_DOC),
-    { ...txt(`${pre}e${sfx}`, `${what}: condition`, '', COND_DOC, { maxLength: 400, placeholder: 'x == 5 && y == 10' }), pin: false, noVars: true, hidden: !isExpr },
+    { ...txt(`${pre}e${sfx}`, `${what}: condition`, '', COND_DOC, { maxLength: 400, placeholder: 'x == 5 && y == 10' }), pin: false, noVars: true, ownVars: true, hidden: !isExpr },
     { ...txt(`${pre}b${sfx}`, `${what}: right value`, '0', 'The right value, used when nothing is connected to its pin. Type a number, text, true or false.', { maxLength: 400, placeholder: '0' }), pin: false, hidden: isExpr },
   ];
 }
@@ -191,7 +192,9 @@ function testRow(c: Ctx, pre: string, sfx: string): TestResult {
     const a = aPin ? c.get(`${pre}a${sfx}`) : undefined, b = bPin ? c.get(`${pre}b${sfx}`) : undefined;
     const expr = c.str(`${pre}e${sfx}`);
     c.watchVars();
-    const env: Env = { lookup: (name) => (name === 'left' ? { found: aPin, value: a } : name === 'right' ? { found: bPin, value: b } : c.getVar(name)) };
+    // Only the variables the user referenced in this condition are read; any other name is an ordinary identifier (it has no value).
+    const refs = refsOf(c.params, `${pre}e${sfx}`);
+    const env: Env = { lookup: (name) => (name === 'left' ? { found: aPin, value: a } : name === 'right' ? { found: bPin, value: b } : refs.includes(name) ? c.getVar(name) : { found: false, value: undefined }) };
     const r = testCondition(expr, env);
     if (r.error) c.warn(`“${exprFace(expr, 40)}”: ${r.error}`);
     return { ok: r.holds, a, b, op, expr };

@@ -37,10 +37,13 @@ interface ParamBase {
   /** The type of the setting pin when it differs from the one the kind gives it (a text setting whose pin takes an NES object). */
   pinType?: PortType;
   /**
-   * Global variables: a number or text setting may use the name of any defined variable, and it is filled in while the program runs.
+   * Global variables: in a number or text setting the user may reference a defined variable (by accepting the suggestion made while typing its name),
+   * and a reference is filled in while the program runs. A name that is not referenced is plain text.
    * true keeps a setting out of that (a variable's own name, a condition that reads variables itself); a list keeps only those names (an Equation's x and t).
    */
   noVars?: boolean | string[];
+  /** The module reads variables in this setting itself (a condition): the user can reference them here, but the generic fill leaves the text alone. */
+  ownVars?: boolean;
   /** A setting that names or defines a variable: the inspector doesn't offer the variables for it. */
   noSuggest?: boolean;
   /**
@@ -126,6 +129,8 @@ export interface CompoundDef {
 export interface Project {
   format: 'nicque';
   version: 1;
+  /** 2 once variable references are explicit (see globals.ts). Absent in programs saved before. */
+  varRefs?: 2;
   id: string;
   name: string;
   description: string;

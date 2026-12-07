@@ -1,9 +1,9 @@
 // Immutable graph operations, connection validation, compound creation and flattening.
 import type { CompoundDef, CompoundPort, Diagnostic, Edge, FlatEdge, FlatGraph, Graph, NodeInst, Params } from './types';
 import { GRID } from './types';
-import { SETTING_PREFIX, compoundModuleDef, defaultParams, getDef, isSettingPort, nodeDims, portList, resolveParams } from './registry';
+import { SETTING_PREFIX, compoundModuleDef, defaultParams, getDef, isSettingPort, nodeDims, paramDefsOf, portList, resolveParams } from './registry';
 import { compatibility, isSafeId, isSafeKey } from './util';
-import { syncDeclared } from './globals';
+import { REF_KEY, declaredVars, legacyRefs, pruneRefs, syncDeclared } from './globals';
 import { LEGACY_GROUPS, upgradeLegacyNode } from './modules/combinedkit';
 import type { ModuleDef } from './types';
 
@@ -49,6 +49,12 @@ export function setParams(g: Graph, id: string, patch: Params, compounds?: Compo
   const def = getDef(n.type, compounds, n.params);
   if (!def) return g;
   const merged = { ...n.params, ...patch };
+  // A reference whose name is no longer in its setting's text is forgotten, so typing the name again offers the variable afresh.
+  for (const key of Object.keys(patch)) {
+    if (key === REF_KEY) continue;
+    const pruned = pruneRefs(merged, key, typeof merged[key] === 'string' ? (merged[key] as string) : '');
+    if (pruned !== null) { if (pruned) merged[REF_KEY] = pruned; else delete merged[REF_KEY]; }
+  }
   syncDeclared(g);
   const next = { ...g, nodes: { ...g.nodes, [id]: { ...n, params: resolveParams(def, merged) } } };
   syncDeclared(next);
@@ -285,7 +291,8 @@ export function flatten(g: Graph, compounds: Record<string, CompoundDef> = {}): 
 }
 
 /** Sanitize an arbitrary graph (from import): drop unknown modules, bad ports, duplicate drivers. */
-export function sanitizeGraph(raw: Graph, compounds: Record<string, CompoundDef>): { graph: Graph; problems: string[] } {
+/** `legacyVars`: the program was saved before variable references were explicit, so every name that matched a variable then is kept as a reference. */
+export function sanitizeGraph(raw: Graph, compounds: Record<string, CompoundDef>, opts: { legacyVars?: boolean } = {}): { graph: Graph; problems: string[] } {
   const problems: string[] = [];
   const g: Graph = { nodes: {}, edges: {} };
   const legacyQuantityTypes = new Set(['qty-speed', 'qty-acceleration', 'qty-kinematic', 'qty-dynamic', 'qty-field', 'qty-exposure']);
@@ -316,6 +323,10 @@ export function sanitizeGraph(raw: Graph, compounds: Record<string, CompoundDef>
     }
     const def = getDef(n.type, compounds, params);
     if (!def) { problems.push(`Skipped unknown module “${String(n.type).slice(0, 40)}”.`); continue; }
+    if (opts.legacyVars && params[REF_KEY] === undefined && n.type !== 'logic-variables') {
+      const kept = legacyRefs(paramDefsOf(def, params), params, declaredVars());
+      if (kept) { params = { ...params, [REF_KEY]: kept }; n = { ...n, params }; }
+    }
     const x = Number.isFinite(n.x) ? n.x : 0, y = Number.isFinite(n.y) ? n.y : 0;
     g.nodes[n.id] = { id: n.id, type: n.type, x: Math.max(-1e6, Math.min(1e6, x)), y: Math.max(-1e6, Math.min(1e6, y)), params: resolveParams(def, params), ...(n.disabled ? { disabled: true } : {}), ...(n.sq && def.squarable ? { sq: true } : {}) };
   }

@@ -27,7 +27,7 @@ import { parseQuantity } from './quantities';
 import { isEquation } from './equation';
 import { isObjectRow } from './nesobject';
 import { encodeRows } from '../nes/store';
-import { cleanSymbolic, keepOf, mentionsVar, SYM_KEY, takesVars } from './globals';
+import { cleanRefs, keepOf, mentionsVar, REF_KEY, refsOf, takesVars } from './globals';
 
 const info: ModuleDef[] = [
   {
@@ -215,7 +215,7 @@ export function resolveParams(def: ModuleDef, rawParams: Params): Params {
     switch (p.kind) {
       case 'number': {
         // A number setting may hold the name of a variable (or an expression of them): it is kept as typed and filled in while the program runs.
-        if (typeof v === 'string' && takesVars(p) && mentionsVar(v, keepOf(p, raw))) { out[p.key] = v; break; }
+        if (typeof v === 'string' && takesVars(p) && mentionsVar(v, refsOf(raw, p.key), keepOf(p))) { out[p.key] = v; break; }
         if (p.exact) {
           // Every digit is kept: a number a double holds exactly stays a number, a longer one is stored as its digits.
           const d: Dec | null = v === '' || v === null || v === undefined || typeof v === 'boolean' ? null : toDec(v);
@@ -271,9 +271,9 @@ export function resolveParams(def: ModuleDef, rawParams: Params): Params {
   }
   Object.assign(out, nesOver);
   if (raw.def !== undefined) out.def = raw.def;
-  // The names the user kept as ordinary symbols in this module's settings (see globals.ts).
-  const sym = cleanSymbolic(raw[SYM_KEY]);
-  if (sym) out[SYM_KEY] = sym;
+  // The variables the user referenced in this module's settings (see globals.ts).
+  const refs = cleanRefs(raw[REF_KEY]);
+  if (refs) out[REF_KEY] = refs;
   return out;
 }
 

@@ -3,7 +3,7 @@
 
 import { SET_TEX, SYM_CHARS, SYM_REL, SYM_BIN, SYM_TEX, SYM_TEX_BACK, SYM_SETS } from './symbols';
 import { CONSTS, N, V, F, bin, neg, derivative, type Ast } from '../core/calcexpr';
-import { CONST_NAMES, FUNCTION_LIST, GREEK_NAMES, GREEK_TO_NAME, cst, fn, frac, group, id, num, op, pow, root, slotsOf, sub, type Node, type Row, cases, matrix, big, lim, type BigKind } from './model';
+import { CONST_NAMES, FUNCTION_LIST, GREEK_NAMES, GREEK_TO_NAME, cst, fn, frac, group, id, isRefNode, num, op, pow, root, slotsOf, sub, type Node, type Row, cases, matrix, big, lim, type BigKind } from './model';
 
 export class NesUnsupported extends Error {}
 const SPACE = /\s/;
@@ -179,7 +179,9 @@ export function toPlain(row: Row): string {
     }
     // keep adjacent atoms apart where gluing them would change the reading: 2 x → 2x is fine, but "x" then "y" must not become "xy"
     const nx = row[i + 1];
-    if (nx && (n.t === 'id' || n.t === 'const' || n.t === 'num') && (nx.t === 'id' || nx.t === 'const' || nx.t === 'fn') && n.t !== 'num') out += ' * ';
+    // a variable reference is a name of its own: whatever touches it is a product (number2 would be another name, number(2) a function call)
+    if (nx && (isRefNode(n) || isRefNode(nx)) && (n.t === 'id' || n.t === 'const' || n.t === 'num') && (nx.t === 'id' || nx.t === 'const' || nx.t === 'fn' || nx.t === 'num' || (isRefNode(n) && nx.t === 'group'))) out += ' * ';
+    else if (nx && (n.t === 'id' || n.t === 'const' || n.t === 'num') && (nx.t === 'id' || nx.t === 'const' || nx.t === 'fn') && n.t !== 'num') out += ' * ';
     else if (nx && n.t === 'num' && nx.t === 'num') out += ' * ';
     else if (nx && n.t === 'unit' && nx.t === 'unit') out += ' ';
   }

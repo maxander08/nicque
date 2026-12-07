@@ -163,4 +163,5 @@ export const nes: Record<string, string> = {
   'Rational numbers': '有理数集',
   'Real numbers': '实数集',
   'Complex numbers': '复数集',
+  'Keep “{name}” as text': '将“{name}”保留为文本', 'not a variable': '不是变量', 'Enter: use the variable · Esc: keep as text': '回车：使用变量 · Esc：保留为文本',
 };
