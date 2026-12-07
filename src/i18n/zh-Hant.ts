@@ -2122,6 +2122,7 @@ export const zhHant: Record<string, string> = {
  "Else if": "否則如果",
  "Name of variable {n}": "變數 {n} 的名稱",
  "Starting value of variable {n}": "變數 {n} 的初始值",
+  "Math (NES)": "數學（NES）",
  "Name of branch {n}": "分支 {n} 的名稱",
  "Branch {n}: left value": "分支 {n}：左值",
  "Branch {n}: relation": "分支 {n}：關係",

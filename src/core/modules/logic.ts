@@ -7,6 +7,7 @@ import {
   RELATIONS, VAR_TYPES, coerceVar, forValue, plain, readOperand, shortText, testRelation,
 } from '../logic';
 import { exprFace, testCondition, type Env } from '../condexpr';
+import { isNesObject, nesFromEditor, nesPlain, nesRowOf, nesZero } from '../varnes';
 import {
   branchCount, branchItems, condCount, defaultVarName, lk, loopItems, nestCount, varCount, varItems, variableNames, type NestItem,
 } from '../nest';
@@ -55,7 +56,10 @@ function variableParams(p: Params): ParamDef[] {
     const k = pathLabel(it.path);
     list.push({ ...txt(`vn${it.path}`, `Name of variable ${k}`, defaultVarName(it.index), 'The name of the variable. It labels the variable’s pins and its row on the module. It’s only a name, so two variables may even share one. Every variable is global: type its name in any setting, in any module, to use its value there.', { maxLength: 60 }), noVars: true, noSuggest: true });
     list.push({ ...sel(`vt${it.path}`, `Type of variable ${k}`, 'auto', VAR_TYPES, 'What the variable holds. Automatic reads what is typed (5 is a number, true is a boolean, anything else is text) and keeps the type of every signal that arrives. The other types turn everything that arrives into that type.'), pin: false });
-    list.push({ ...txt(`vv${it.path}`, `Starting value of variable ${k}`, '0', 'The value the variable has when the program starts and after a reset. Changing it, here or with a signal on its pin, sets the variable to the new value.', { maxLength: 2000 }), noVars: true, noSuggest: true });
+    // A Math (NES) variable is written in the NES editor (the same editor as the Equation module) and keeps its structure in a hidden companion setting.
+    const isNes = p[`vt${it.path}`] === 'nes';
+    list.push({ ...txt(`vv${it.path}`, `Starting value of variable ${k}`, '0', isNes ? 'The value the variable has when the program starts and after a reset, written as mathematics in the NES editor: a fraction, a root, a matrix, a vector, units… It stays a structured value, so a matrix is still a matrix wherever it goes. Changing it, here or with a signal on its pin, sets the variable to the new value.' : 'The value the variable has when the program starts and after a reset. Changing it, here or with a signal on its pin, sets the variable to the new value.', { maxLength: isNes ? 6000 : 2000 }), noVars: true, noSuggest: true, ...(isNes ? { nesKey: `vx${it.path}`, pinType: 'nes' as const } : {}) } as ParamDef);
+    list.push({ ...txt(`vx${it.path}`, `Structure of variable ${k}`, '', 'The structured form (NES) of the starting value, kept next to its text so a saved project remembers fractions, matrices and roots exactly. It is only used while it agrees with the text, and it is kept when the type is changed away from Math (NES) and back.', { maxLength: 400000 }), hidden: true, noVars: true });
     list.push(nestedNum(`vs${it.path}`, `Variables inside variable ${k}`, 'How many variables sit inside this one (0 for none). Each gets its own pins and settings, and is used by its full name, like player.score.'));
   }
   return list;
@@ -86,33 +90,39 @@ const variables: ModuleDef = {
     const types: Record<string, string> = {};
     for (const it of items) {
       const k = it.path;
-      const type = c.str(`vt${k}`), start = c.str(`vv${k}`), key = `${type}\u0000${start}`;
+      const type = c.str(`vt${k}`), start = c.str(`vv${k}`), json = type === 'nes' ? c.str(`vx${k}`) : '', key = `${type}\u0000${start}\u0000${json}`;
       types[k] = type;
       if (s.init[k] !== key) {
         s.init[k] = key;
-        s.vals[k] = startValue(c, k, type, start);
+        s.vals[k] = startValue(c, k, type, start, json);
       }
     }
-    if (c.has('reset') && c.changed('reset') && toBool(c.get('reset'))) for (const it of items) s.vals[it.path] = startValue(c, it.path, types[it.path], c.str(`vv${it.path}`));
+    if (c.has('reset') && c.changed('reset') && toBool(c.get('reset'))) for (const it of items) s.vals[it.path] = startValue(c, it.path, types[it.path], c.str(`vv${it.path}`), types[it.path] === 'nes' ? c.str(`vx${it.path}`) : '');
     const hit: Record<string, boolean> = {};
     for (const it of items) {
       const k = it.path;
       if (!c.has(`set${k}`) || !c.changed(`set${k}`)) continue;
       const v = coerceVar(c.get(`set${k}`), types[k]);
-      if (v === undefined) { c.warn(`Variable “${varName(c.params, k)}” can’t hold that value as a ${types[k] === 'number' ? 'number' : 'type'}, so it keeps its value.`); continue; }
+      if (v === undefined) { c.warn(`Variable “${varName(c.params, k)}” can’t hold that value as a ${types[k] === 'number' ? 'number' : types[k] === 'nes' ? 'math value' : 'type'}, so it keeps its value.`); continue; }
       s.vals[k] = v; hit[k] = true;
     }
-    const rows: { name: string; text: string; kind: string; depth: number }[] = [];
+    const rows: { name: string; text: string; kind: string; depth: number; nes?: unknown }[] = [];
     const all: unknown[] = [];
     for (const it of items) {
       const v = s.vals[it.path];
       c.emit(`v${it.path}`, v, c.strength, !!hit[it.path]);
       all.push(v);
-      if (rows.length < 12) rows.push({ name: varName(c.params, it.path), text: shortText(v, 12), kind: typeof v === 'boolean' ? 'bool' : typeof v === 'string' ? 'text' : Array.isArray(v) ? 'list' : 'num', depth: it.depth });
+      if (rows.length < 12) {
+        // a NES value goes to the face as its expression, so the face draws it as mathematics (not as text)
+        const row = isNesObject(v) ? nesRowOf(v) : undefined;
+        rows.push({ name: varName(c.params, it.path), text: row ? shortText(nesPlain(v), 24) : shortText(v, 12), kind: row ? 'nes' : typeof v === 'boolean' ? 'bool' : typeof v === 'string' ? 'text' : Array.isArray(v) ? 'list' : 'num', depth: it.depth, ...(row ? { nes: row } : {}) });
+      }
     }
     c.emit('all', all);
     // Global: every module in the program can now read these by name.
-    c.setVars(variableNames(c.params).map((v) => [v.full, s.vals[v.path]] as [string, unknown]));
+    // When two variables share a name the first one defined is the one by that name (the others are still read by their own pins).
+    const seenName = new Set<string>();
+    c.setVars(variableNames(c.params).filter((v) => !seenName.has(v.full) && !!seenName.add(v.full)).map((v) => [v.full, s.vals[v.path]] as [string, unknown]));
     c.view({ rows, count: items.length });
   },
   doc: {
@@ -123,7 +133,13 @@ const variables: ModuleDef = {
   },
 };
 
-function startValue(c: Ctx, k: string, type: string, start: string): unknown {
+function startValue(c: Ctx, k: string, type: string, start: string, json = ''): unknown {
+  if (type === 'nes') {
+    const n = nesFromEditor(start, json);
+    if (n) return n;
+    c.warn(`The starting value of variable “${varName(c.params, k)}” is empty, so it starts at 0.`);
+    return nesZero();
+  }
   const v = coerceVar(start, type);
   if (v !== undefined) return v;
   c.warn(`The starting value of variable “${varName(c.params, k)}” isn’t a number, so it starts at 0.`);

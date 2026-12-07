@@ -2,7 +2,7 @@
 // vector is wired in, that vector drawn in 2D or 3D above it. It is built on the same EngineFace as the Calculus Engine (graph pane, divider,
 // expression pane, stepper row, button column), so the two have one geometry. The steppers keep their own row, clear of the result.
 import { useMemo } from 'react';
-import { NesView } from '../nes/NesUI';
+import { NesPair, NesView } from '../nes/NesUI';
 import { typeset } from '../nes/typeset';
 import { id, op, type Row } from '../nes/model';
 import type { LaShow } from '../core/linalgshow';
@@ -33,11 +33,12 @@ export function LaLines({ show, avail, availH, sizes = SIZES, dim }: { show: LaS
     const at = (size: number) => {
       const a = typeset(show.lhs, size), b = typeset(rhs, size), pad = Math.max(2, size * 0.12);
       const ha = a.box.a + a.box.d + 2 * pad, hb = b.box.a + b.box.d + 2 * pad;
-      const wb = b.box.w + 2 * pad, wbFit = dim && show.join ? Math.max(wb, typeset(RESERVE, size).box.w + 2 * pad) : wb;
-      return { size, pad, a, b, wa: a.box.w + 2 * pad, wb, wbFit, ha, hb, gap: Math.round(size * 0.5) };
+      const wb = b.box.w + 2 * pad, wbFit = dim && show.join ? Math.max(b.box.w, typeset(RESERVE, size).box.w) : b.box.w;
+      // inline, the two halves are one svg: one pad at each end, nothing between them
+      return { size, pad, a, b, wa: a.box.w + 2 * pad, wb, wi: a.box.w + wbFit + 2 * pad, ha, hb, gap: Math.round(size * 0.5) };
     };
     const tall = (h: number) => availH === undefined || h <= availH;
-    const oneLine = (m: ReturnType<typeof at>) => show.join && m.wa + m.wbFit - m.pad <= avail && tall(Math.max(m.ha, m.hb));
+    const oneLine = (m: ReturnType<typeof at>) => show.join && m.wi <= avail && tall(Math.max(m.ha, m.hb));
     const stacked = (m: ReturnType<typeof at>) => Math.max(m.wa, m.wb) <= avail && tall(m.ha + m.gap + m.hb);
     // with a height to respect, keep shrinking past the ladder in half-point steps; without one (the vector plot above) the ladder is all there is
     const ladder = availH === undefined ? sizes : engineLadder(sizes);
@@ -46,12 +47,18 @@ export function LaLines({ show, avail, availH, sizes = SIZES, dim }: { show: LaS
     return { inline: false, m: at(ladder[ladder.length - 1]), rhs };
   }, [show, avail, availH, sizes, dim]);
   const { m, rhs } = lay;
-  // Sit both parts on one baseline: each is pushed down by how much less ascent it has than the taller one.
-  const top = Math.max(m.a.box.a, m.b.box.a);
+  if (lay.inline) {
+    // One svg for the whole equation: the operation and “= result” share a baseline, so the “=” is level with the middle of a matrix.
+    return (
+      <div className="la-eq inline" data-i18n-exempt="math">
+        <NesPair lhs={show.lhs} rhs={rhs} size={m.size} lhsClass="la-lhs" rhsClass={`la-rhs eng-res${dim ? ' ph' : ''}`} />
+      </div>
+    );
+  }
   return (
-    <div className={`la-eq${lay.inline ? ' inline' : ''}`} data-i18n-exempt="math" style={lay.inline ? undefined : { gap: m.gap }}>
-      <span className="la-lhs" style={lay.inline ? { marginTop: top - m.a.box.a, marginRight: -m.pad } : undefined}><NesView row={show.lhs} size={m.size} /></span>
-      <span className={`la-rhs${dim ? ' ph' : ''}`} style={lay.inline ? { marginTop: top - m.b.box.a } : undefined}><NesView row={rhs} size={m.size} /></span>
+    <div className="la-eq" data-i18n-exempt="math" style={{ gap: m.gap }}>
+      <span className="la-lhs"><NesView row={show.lhs} size={m.size} /></span>
+      <span className={`la-rhs eng-res${dim ? ' ph' : ''}`}><NesView row={rhs} size={m.size} /></span>
     </div>
   );
 }

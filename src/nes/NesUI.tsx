@@ -71,6 +71,26 @@ export const NesView = memo(function NesView({ row, size = 14, label, className 
   );
 });
 
+/** An equation drawn as ONE svg: what is worked out (`lhs`) and what it gives (`rhs`, drawn in the result colour, normally starting with its own “=”).
+ *  Both halves share one baseline, one maths axis and one pixel grid, so the “=” sits exactly on the axis of a matrix or fraction beside it and the
+ *  gap on both of its sides is the typesetter's own relation spacing. (Two separate svgs get snapped to the pixel grid independently, which
+ *  put the result up to a pixel lower than the operation.) Used by the Linear Algebra and Calculus Engines, so their results always match. */
+export const NesPair = memo(function NesPair({ lhs, rhs, size = 14, className, lhsClass, rhsClass }: { lhs: Row; rhs: Row; size?: number; className?: string; lhsClass?: string; rhsClass?: string }) {
+  useStore((s) => s.settings.language);
+  const a = useMemo(() => typeset(lhs, size), [lhs, size]);
+  const b = useMemo(() => typeset(rhs, size), [rhs, size]);
+  const pad = Math.max(2, size * 0.12);
+  const asc = Math.max(a.box.a, b.box.a), desc = Math.max(a.box.d, b.box.d);
+  const W = a.box.w + b.box.w + 2 * pad, H = asc + desc + 2 * pad;
+  return (
+    <svg className={`nes${className ? ` ${className}` : ''}`} width={W} height={H} viewBox={`${-pad} ${-asc - pad} ${W} ${H}`} role="img"
+      aria-label={`${spokenRowText(lhs)} ${spokenRowText(rhs)}`} data-missing={[...a.missing, ...b.missing].join('') || undefined}>
+      <g className={lhsClass}><Items box={a.box} /></g>
+      <g className={rhsClass} transform={`translate(${a.box.w} 0)`}><Items box={b.box} /></g>
+    </svg>
+  );
+});
+
 // ---- the active editor (the keyboard types into it) ----------------------------------------------------------------------------------
 interface Active { editor: NesEditor; focus: () => void }
 let active: Active | null = null;

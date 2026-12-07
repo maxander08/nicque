@@ -10,14 +10,15 @@ const fr = (s: string): Row => fromPlain(s).row;
 const numRow = (v: number | null | undefined): Row => (v === null || v === undefined ? [id('DNE')] : Number.isFinite(v) ? fr(String(Number(v.toPrecision(7)))) : v > 0 ? [cst('∞')] : [op('−'), cst('∞')]);
 
 /** The lines in three forms: each in full (expression = result), the expressions alone, and the results alone. */
-export interface CalcShow { full: Row[]; lhs: Row[]; rhs: Row[] }
-const EMPTY: CalcShow = { full: [], lhs: [], rhs: [] };
+/** `rel` is the relation each line is joined by (“=” or “≈”), so a face can draw the two halves in their own colours and still join them. */
+export interface CalcShow { full: Row[]; lhs: Row[]; rhs: Row[]; rel: string[] }
+const EMPTY: CalcShow = { full: [], lhs: [], rhs: [], rel: [] };
 
 export function calcShowParts(spec: CalcSpec, mvOp: string, sources: CalcSource[], r: { values: (number | null)[]; value: number | null; exprs: string[] }): CalcShow {
   const used = sources.filter((s) => s.src.trim() !== '');
   const f = (s: CalcSource): Row => (s.nes && s.nes.length ? s.nes : fr(s.src.replace(/^\s*y\s*=\s*/i, '')));
-  const out: CalcShow = { full: [], lhs: [], rhs: [] };
-  const put = (l: Row, rel: string, rhs: Row) => { out.full.push([...l, op(rel), ...rhs]); out.lhs.push(l); out.rhs.push(rhs); };
+  const out: CalcShow = { full: [], lhs: [], rhs: [], rel: [] };
+  const put = (l: Row, rel: string, rhs: Row) => { out.full.push([...l, op(rel), ...rhs]); out.lhs.push(l); out.rhs.push(rhs); out.rel.push(rel); };
   try {
     if (spec.mode === 'multivar') {
       const args: Row = used.flatMap((s, i) => (i ? [op(','), ...f(s)] : f(s)));

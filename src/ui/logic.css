@@ -33,3 +33,10 @@
 .pv-wrap .lg-foot { opacity: 0; }
 
 .lg-nest { display: inline-block; width: 5px; height: 5px; margin-right: 4px; border-left: 1.3px solid currentColor; border-bottom: 1.3px solid currentColor; opacity: 0.6; vertical-align: 1px; box-sizing: border-box; }
+
+/* A Math (NES) variable: its value is typeset mathematics. The row grows to the height of the expression (a fraction, a matrix) and the name
+   stays on the expression's middle line; a value too wide for the row is drawn at a smaller type size (LogicFace nesFit), never scaled or clipped. */
+.lg-row.has-nes { height: auto; min-height: 16px; align-items: center; }
+.lg-v.nes { display: flex; justify-content: flex-end; align-items: center; overflow: visible; color: #ffe3ea; font-weight: 400; text-overflow: clip; }
+.lg-v.nes svg.nes { flex: none; max-width: none; height: auto; margin-right: -2px; }
+.lg-row.has-nes:not(.hit) .lg-v { opacity: 1; }

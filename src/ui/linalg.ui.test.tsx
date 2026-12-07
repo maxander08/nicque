@@ -73,7 +73,7 @@ describe('Linear Algebra Engine node controls', () => {
       await render(100, 14);
       expect(host.querySelector('.la-eq')?.classList.contains('inline')).toBe(true);
       const heights = [...host.querySelectorAll<SVGSVGElement>('.la-eq svg.nes')].map((svg) => Number(svg.getAttribute('height')));
-      expect(heights).toHaveLength(2);
+      expect(heights).toHaveLength(1); // inline, the whole equation is one svg (one baseline)
       expect(Math.max(...heights)).toBeLessThanOrEqual(14);
       expect(Math.max(...heights)).toBeGreaterThan(10); // half-point sizing below the default ladder, without clipping the math
     } finally {

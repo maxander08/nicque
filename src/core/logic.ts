@@ -1,5 +1,6 @@
 // Pure support for the Control Flow section (Variables, If / Else, While, For): reading operands, comparing them and counting rows.
 // No engine and no UI in here, so every rule is easy to test in Node.
+import { nesFromValue } from './varnes';
 import { isDec, packDec, toPlain, type Dec } from './decimal';
 import * as D from './decmath';
 import { toDec } from './decmath';
@@ -79,7 +80,7 @@ export function shortText(v: unknown, max = 14): string {
 /** The symbol or words for a relation, as it reads on a face. */
 export const relationText = (op: string, tr: (s: string) => string = (s) => s): string => SYMBOL[op] ?? tr(RELATIONS.find(([v]) => v === op)?.[1] ?? op);
 
-export const VAR_TYPES: [string, string][] = [['auto', 'Automatic'], ['number', 'Number'], ['text', 'Text'], ['boolean', 'True / false']];
+export const VAR_TYPES: [string, string][] = [['auto', 'Automatic'], ['number', 'Number'], ['text', 'Text'], ['boolean', 'True / false'], ['nes', 'Math (NES)']];
 
 /** Turn what arrives (or what was typed) into the value a variable of this type holds. Undefined when it can't be read as that type. */
 export function coerceVar(v: unknown, type: string): unknown {
@@ -91,6 +92,8 @@ export function coerceVar(v: unknown, type: string): unknown {
       return d ? packDec(d) : undefined;
     }
     case 'text': return toExactText(v);
+    // A math value keeps its structure (a fraction, a matrix, a vector, units): what arrives is read as the NES object it is or spells.
+    case 'nes': return nesFromValue(v);
     case 'boolean': return toBool(norm(v));
     default: {
       // Automatic: typed text is read for what it looks like; a signal keeps the type it came with.

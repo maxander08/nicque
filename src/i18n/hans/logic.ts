@@ -177,6 +177,7 @@ export const logic: Record<string, string> = {
  "Name of variable {n}": "变量 {n} 的名称",
  "Type of variable {n}": "变量 {n} 的类型",
  "Starting value of variable {n}": "变量 {n} 的初始值",
+  "Math (NES)": "数学（NES）",
  "Name of branch {n}": "分支 {n} 的名称",
  "Branch {n}: left value": "分支 {n}：左值",
  "Branch {n}: relation": "分支 {n}：关系",

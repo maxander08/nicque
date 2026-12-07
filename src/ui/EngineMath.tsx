@@ -8,9 +8,9 @@
 //
 // Everything is typeset by NES (typeset() / NesView): the same Mono font, the same geometry. Nothing here scales an SVG to make it fit.
 import { memo, useMemo } from 'react';
-import { NesView } from '../nes/NesUI';
+import { NesPair, NesView } from '../nes/NesUI';
 import { typeset } from '../nes/typeset';
-import type { Row } from '../nes/model';
+import { op, type Row } from '../nes/model';
 import { EQUATION_SIZE } from '../nes/sizes';
 
 /** Face geometry shared with nes.css “Engine faces”: chrome around the content region, stepper row, the button gutter (kept on BOTH sides of
@@ -64,14 +64,24 @@ export function fitLines(rows: Row[], availW: number, availH: number | undefined
   return { size: ladder[ladder.length - 1], shown: 1 };
 }
 
-/** The expression lines of the Calculus Engine, one NES view per line, all at the shared fitted size, each centred in the pane. */
-export const EngineLines = memo(function EngineLines({ rows, availW, availH, cap }: { rows: Row[]; availW: number; availH: number | undefined; cap: number }) {
+/** The expression lines of the Calculus Engine, one NES view per line, all at the shared fitted size, each centred in the pane.
+ *  `rows` are the lines as shown. With `parts` (the operation, the result and the relation joining them) each line is drawn as one equation whose result
+ *  half has the Engines' result colour (as on the Linear Algebra face); with `tone="result"` the lines are results alone, drawn in that colour too. */
+export const EngineLines = memo(function EngineLines({ rows, availW, availH, cap, parts, tone }: { rows: Row[]; availW: number; availH: number | undefined; cap: number; parts?: { lhs: Row[]; rhs: Row[]; rel: string[] }; tone?: 'result' }) {
   const lines = useMemo(() => rows.slice(0, cap), [rows, cap]);
   const fit = useMemo(() => fitLines(lines, availW, availH), [lines, availW, availH]);
   const hidden = rows.length - fit.shown;
+  const pair = (i: number) => (parts && parts.lhs[i] && parts.rhs[i] ? { lhs: parts.lhs[i], rhs: [op(parts.rel[i] ?? '='), ...parts.rhs[i]] as Row } : null);
   return (
     <>
-      {lines.slice(0, fit.shown).map((r, i) => <div className="calc-line" key={i}><NesView row={r} size={fit.size} /></div>)}
+      {lines.slice(0, fit.shown).map((r, i) => {
+        const p = pair(i);
+        return (
+          <div className={`calc-line${tone === 'result' ? ' res' : ''}`} key={i}>
+            {p ? <NesPair lhs={p.lhs} rhs={p.rhs} size={fit.size} lhsClass="calc-lhs" rhsClass="calc-rhs eng-res" /> : <NesView row={r} size={fit.size} />}
+          </div>
+        );
+      })}
       {hidden > 0 && <div className="calc-more">+{hidden}</div>}
     </>
   );

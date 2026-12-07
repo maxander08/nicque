@@ -218,7 +218,7 @@ const calculus: ModuleDef = {
     c.emit('result', r.exprs.filter(Boolean).join('\n') || undefined);
     const vw = calcView(c.params);
     const parts = vw === 'graph' ? undefined : calcShowParts(spec, c.str('mv'), sources, r);
-    c.view({ plot: plot && plot.ok ? plot.plot : undefined, surf, dim: dim3 ? '3d' : '2d', short: r.short, rows: r.rows, mode: spec.mode, count: r.values.length, show: parts?.full, showL: parts?.lhs, showR: parts?.rhs });
+    c.view({ plot: plot && plot.ok ? plot.plot : undefined, surf, dim: dim3 ? '3d' : '2d', short: r.short, rows: r.rows, mode: spec.mode, count: r.values.length, show: parts?.full, showL: parts?.lhs, showR: parts?.rhs, showRel: parts?.rel });
     if (r.usesT) c.wake(c.tickMs);
   },
   doc: {

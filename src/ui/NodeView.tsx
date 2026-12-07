@@ -446,7 +446,7 @@ function NodeViewImpl({ node, def, selected, conn, prefix, ro }: Props) {
           expr={showText ? (
             <div className="eng-lines" data-i18n-exempt="math">
               {textOn
-                ? <EngineLines rows={lines as Row[]} cap={cap} availW={exprBox.availW} availH={exprBox.availH} />
+                ? <EngineLines rows={lines as Row[]} cap={cap} availW={exprBox.availW} availH={exprBox.availH} tone={cv === 'result' ? 'result' : undefined} parts={cv === 'all' && Array.isArray(view.showL) && Array.isArray(view.showR) ? { lhs: view.showL as Row[], rhs: view.showR as Row[], rel: (view.showRel as string[] | undefined) ?? [] } : undefined} />
                 : <span className="calc-none" aria-hidden="true">—</span>}
             </div>
           ) : undefined}
