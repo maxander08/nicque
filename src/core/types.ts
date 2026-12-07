@@ -43,6 +43,11 @@ interface ParamBase {
   noVars?: boolean | string[];
   /** A setting that names or defines a variable: the inspector doesn't offer the variables for it. */
   noSuggest?: boolean;
+  /**
+   * A number that is a lower or upper limit and has an “infinity” switch of its own (the key of a bool setting right below it).
+   * While that switch is on, the limit is −∞ (a minimum) or +∞ (a maximum): the number is not used, and the inspector greys it out.
+   */
+  unboundedBy?: string;
 }
 export type ParamDef =
   | (ParamBase & { kind: 'number'; min: number; max: number; step: number; default: number; unit?: string; /** A duration: shown and typed as “2 h 40 min”, held as a plain number in this unit (seconds or milliseconds). */ time?: 's' | 'ms'; /** The setting may hold any number of digits (kept as text when a double cannot hold them). Read it with ctx.dec(). */ exact?: boolean })

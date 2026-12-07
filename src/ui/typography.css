@@ -36,16 +36,36 @@
   unicode-range: U+2E80-2FDF, U+3000-303F, U+3100-312F, U+31C0-31EF, U+3200-33FF, U+3400-4DBF, U+4E00-9FFF, U+F900-FAFF, U+FE30-FE4F, U+FF00-FFEF;
 }
 
+/* ── Nicque Symbols — the clock and pause glyphs of the nodes (⏰ ⏱ ⏲ ⏸) as monochrome Unicode text ──
+   Without it, phones draw these characters with their colour emoji font while desktops draw plain text glyphs.
+   Noto Emoji (monochrome) + Noto Sans Symbols 2 subsets, SIL OFL 1.1 — see scripts/build-symbol-font.mjs. */
+@font-face {
+  font-family: "Nicque Symbols";
+  src: url("../assets/fonts/NicqueSymbols-clock.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: block;
+  unicode-range: U+23F0-23F2;
+}
+@font-face {
+  font-family: "Nicque Symbols";
+  src: url("../assets/fonts/NicqueSymbols-pause.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: block;
+  unicode-range: U+23F8;
+}
+
 :root {
   /* Interface (proportional) */
-  --ui-sc: "Instrument Sans", "Noto Sans SC", "Noto Sans TC", ui-sans-serif, system-ui, sans-serif;
-  --ui-tc: "Instrument Sans", "Noto Sans TC", "Noto Sans SC", ui-sans-serif, system-ui, sans-serif;
+  --ui-sc: "Nicque Symbols", "Instrument Sans", "Noto Sans SC", "Noto Sans TC", ui-sans-serif, system-ui, sans-serif;
+  --ui-tc: "Nicque Symbols", "Instrument Sans", "Noto Sans TC", "Noto Sans SC", ui-sans-serif, system-ui, sans-serif;
   /* Readouts, codes, ids (monospaced Latin) */
-  --code-sc: "Commit Mono", "NS Fallback Mono", "Noto Sans SC", "Noto Sans TC", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  --code-tc: "Commit Mono", "NS Fallback Mono", "Noto Sans TC", "Noto Sans SC", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --code-sc: "Nicque Symbols", "Commit Mono", "NS Fallback Mono", "Noto Sans SC", "Noto Sans TC", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --code-tc: "Nicque Symbols", "Commit Mono", "NS Fallback Mono", "Noto Sans TC", "Noto Sans SC", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   /* Nodes (every node face, port label, node setting) */
-  --font-sc: "TT Autonomous", "NS Fallback Mono", "Noto Sans SC", "Noto Sans TC", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  --font-tc: "TT Autonomous", "NS Fallback Mono", "Noto Sans TC", "Noto Sans SC", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --font-sc: "Nicque Symbols", "TT Autonomous", "NS Fallback Mono", "Noto Sans SC", "Noto Sans TC", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --font-tc: "Nicque Symbols", "TT Autonomous", "NS Fallback Mono", "Noto Sans TC", "Noto Sans SC", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 
   /* Default = Simplified (also used in English mode, where Chinese only appears in the language names) */
   --ui: var(--ui-sc);
@@ -59,6 +79,9 @@
 }
 :root:lang(zh-Hans),
 :root:lang(zh-Hant) { --ls: 0; }
+
+/* Symbols are always drawn as text glyphs, never as colour emoji (where the browser supports the property). */
+html { font-variant-emoji: text; }
 
 /* Elements that carry their own lang (language picker, Set Language node face) pick the matching Noto face,
    so “简体中文” is always Noto Sans SC and “繁體中文” is always Noto Sans TC, whatever the UI language is. */

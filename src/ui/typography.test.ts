@@ -29,7 +29,7 @@ describe('Chinese typography policy', () => {
     for (const n of ['SC', 'TC']) {
       expect(css).toMatch(new RegExp(`font-family: "Noto Sans ${n}";\\s*src: url\\("../assets/fonts/NotoSans${n}-subset.woff2"\\)`));
     }
-    expect(css.match(/font-display: block/g)?.length).toBe(2);
+    expect(css.match(/font-display: block/g)?.length).toBe(4); // two Noto faces + the two Nicque Symbols faces
   });
 
   it('puts both Noto faces in every stack, with the matching language first', () => {

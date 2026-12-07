@@ -110,9 +110,9 @@ export const GUIDE: Record<string, NodeGuide> = {
     when: 'Several candidates compete and you only want to follow the most salient one.',
     steps: ['Connect up to three numbers to **A**, **B**, **C**.', 'Optionally bias them with **Weight A/B/C**.', 'Read **Focus** (value of the winner) and **Index** (0, 1, 2 or −1 for none).'],
     tips: ['Salience = |value| × wire strength × weight. A wire’s [[a:connections|weight]] counts too.', 'Raise **Stickiness** to stop the focus bouncing between near-equal candidates.'],
-    pitfalls: ['If nothing exceeds **Minimum salience**, Index is −1 and Focus is 0.'],
+    pitfalls: ['If nothing exceeds **Minimum salience**, Index is −1 and Focus is 0.', 'With **Minimum salience is −∞** on, Index is −1 only when no input is connected.'],
     up: ['sense', 'hearing', 'random'], down: ['relay', 'decision', 'projector'], alias: 'winner take all focus salience select compete',
-    settings: { sticky: 'Higher means the current winner holds on longer. 0 switches instantly.', min: 'A noise floor. Anything weaker is ignored.' },
+    settings: { sticky: 'Higher means the current winner holds on longer. 0 switches instantly.', min: 'A noise floor. Anything weaker is ignored.', minInf: 'On: no noise floor. Even the faintest candidate can win.' },
   },
   fear: {
     when: 'You want a response that builds quickly under threat and fades slowly afterwards.',
@@ -151,9 +151,9 @@ export const GUIDE: Record<string, NodeGuide> = {
     when: 'You need to choose between up to three options by score.',
     steps: ['Connect scores to **A**, **B**, **C**. Unconnected options are ignored.', 'Name the options in **Labels**, comma-separated.', 'Use **Choice** (0, 1, 2 or −1), **Label** (the name) and **Margin** (lead over the runner-up).'],
     tips: ['**Hysteresis** keeps the current choice unless a rival beats it by this margin. It prevents flicker.', '*Epsilon-greedy* sometimes picks at random with a seeded generator, so runs are repeatable.', 'Use **Margin** as a confidence signal.'],
-    pitfalls: ['The winner must reach **Minimum score**, otherwise Choice is −1 and no label is sent.'],
+    pitfalls: ['The winner must reach **Minimum score**, otherwise Choice is −1 and no label is sent.', 'With **Minimum score is −∞** on, the best connected option always wins.'],
     up: ['sense', 'attention', 'imagination'], down: ['text', 'branch', 'state'], alias: 'choose pick select argmax epsilon greedy winner options',
-    settings: { labels: 'Example: `Sound, Light, Touch`. Order matches A, B, C.', min: 'A score floor. Raise it to refuse weak decisions.', hysteresis: 'Raise it if the choice flips between near-equal options.', epsilon: 'Only used by Epsilon-greedy: the chance of a random pick (0–1).' },
+    settings: { labels: 'Example: `Sound, Light, Touch`. Order matches A, B, C.', min: 'A score floor. Raise it to refuse weak decisions.', minInf: 'On: no score floor. The best option is always chosen.', hysteresis: 'Raise it if the choice flips between near-equal options.', epsilon: 'Only used by Epsilon-greedy: the chance of a random pick (0–1).' },
     options: { policy: { argmax: 'Always pick the highest score.', epsilon: 'Pick the best score most of the time, a random option with probability Epsilon.' } },
   },
   state: {
@@ -364,10 +364,10 @@ export const GUIDE: Record<string, NodeGuide> = {
   counter: {
     when: 'You want to count events, such as pulses, key presses or threshold crossings.',
     steps: ['Connect triggers to **Increment** (and optionally **Decrement**).', 'Set **Start**, **Step**, **Minimum** and **Maximum**.', 'Connect a boolean to **Reset** to return to the start value.'],
-    tips: ['Each arrival of a *true* value counts once, so a pulse train counts one per pulse.', 'Turn on **Wrap around** for a cycling counter (0, 1, 2, 0, 1, 2…).'],
-    pitfalls: ['Without wrap the count saturates at Minimum and Maximum.'],
+    tips: ['Each arrival of a *true* value counts once, so a pulse train counts one per pulse.', 'Turn on **Wrap around** for a cycling counter (0, 1, 2, 0, 1, 2…).', 'Turn on **Maximum is +∞** to count up forever, or **Minimum is −∞** to count down forever. The number above each switch is ignored while it is on.'],
+    pitfalls: ['Without wrap the count saturates at Minimum and Maximum.', 'Wrap around needs both limits. With either one set to infinity, the count stops at the other limit instead.'],
     up: ['pulse', 'threshold', 'keys', 'hyponerve'], down: ['projector', 'compare', 'sequence'], alias: 'count tally increment decrement total',
-    settings: { step: 'Amount added per event. Can be negative.', max: 'Upper limit (default 100).', wrap: 'On: wrap to the opposite limit. Off: saturate.' },
+    settings: { step: 'Amount added per event. Can be negative.', min: 'Lower limit (default 0). Ignored while Minimum is −∞ is on.', minInf: 'On: no lower limit (−∞). Off: use Minimum.', max: 'Upper limit (default 100).', maxInf: 'On: no upper limit (+∞). Off: use Maximum.', wrap: 'On: wrap to the opposite limit. Off: saturate.' },
   },
   sequence: {
     when: 'You want to step through a list of values, one per trigger or on a timer.',

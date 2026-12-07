@@ -8,7 +8,7 @@ import { fromPlain, toPlain as nesPlain } from '../../nes/convert';
 import { isObjectRow, nesObject, objectText } from '../nesobject';
 import { decodeRows } from '../../nes/store';
 import { readNumber } from '../basedata';
-import { bol, dnum, inp, num, out, sel, txt } from './kit';
+import { bol, dnum, infinity, inp, limit, num, out, sel, txt } from './kit';
 import { formatBase } from '../duration';
 
 // Numbers are exact decimals here: nothing is rounded to a fixed number of places (that is the Number Formatter's job).
@@ -322,7 +322,7 @@ export const nodes: ModuleDef[] = [
   {
     ...chipBase, type: 'counter', name: 'Counter', caption: 'Counter', glyph: '#', chip: (p) => `+${face(p.step)}`, delaying: true, source: true,
     inputs: [inp('inc', 'Increment', 'any', 'Each arriving true value adds one step.', 'top', true), inp('dec', 'Decrement', 'any', 'Each arriving true value subtracts one step.', 'left', true), inp('reset', 'Reset', 'bool', 'Rising edge returns to the start value.', 'left', true)], outputs: [out('out', 'Count', 'num', 'Current count.')],
-    params: [dnum('start', 'Start', 0, -1e9, 1e9, 1, 'The value it starts at, and goes back to on reset.'), dnum('step', 'Step', 1, -1e6, 1e6, 1, 'How much gets added on every event.'), dnum('min', 'Minimum', 0, -1e9, 1e9, 1, 'The lowest it can go.'), dnum('max', 'Maximum', 100, -1e9, 1e9, 1, 'The highest it can go.'), bol('wrap', 'Wrap around', false, 'Wrap around to the other limit instead of stopping at the edge.')],
+    params: [dnum('start', 'Start', 0, -1e9, 1e9, 1, 'The value it starts at, and goes back to on reset.'), dnum('step', 'Step', 1, -1e6, 1e6, 1, 'How much gets added on every event.'), limit(dnum('min', 'Minimum', 0, -1e9, 1e9, 1, 'The lowest it can go.'), 'minInf'), infinity('minInf', 'Minimum is −∞', 'Turn on for no lower limit: the Minimum is ignored and the count can go down forever (−Infinity).'), limit(dnum('max', 'Maximum', 100, -1e9, 1e9, 1, 'The highest it can go.'), 'maxInf'), infinity('maxInf', 'Maximum is +∞', 'Turn on for no upper limit: the Maximum is ignored and the count can go up forever (+Infinity).'), bol('wrap', 'Wrap around', false, 'Wrap around to the other limit instead of stopping at the edge.')],
     run(c) {
       calc(c, () => {
         const s = c.state;
@@ -331,13 +331,14 @@ export const nodes: ModuleDef[] = [
         if (ev('reset')) s.v = c.dec('start');
         if (ev('inc')) s.v = D.add(s.v, c.dec('step'));
         if (ev('dec')) s.v = D.sub(s.v, c.dec('step'));
-        const lo = c.dec('min'), hi = c.dec('max');
-        if (D.cmp(s.v, hi) > 0) s.v = c.bool('wrap') ? lo : hi;
-        if (D.cmp(s.v, lo) < 0) s.v = c.bool('wrap') ? hi : lo;
+        // A limit set to infinity is simply not there. Wrapping needs a limit on the other side to wrap to, so the count stops at the one that is left.
+        const lo = c.bool('minInf') ? null : c.dec('min'), hi = c.bool('maxInf') ? null : c.dec('max');
+        if (hi && D.cmp(s.v, hi) > 0) s.v = c.bool('wrap') && lo ? lo : hi;
+        if (lo && D.cmp(s.v, lo) < 0) s.v = c.bool('wrap') && hi ? hi : lo;
         out$(c, 'out', s.v);
       });
     },
-    doc: { summary: 'Counts events.', runtime: 'Inc/Dec events are arrivals of a true value, so a pulse train counts once per pulse. The count is exact (0.1 added ten times is 1), and it’s clamped to [min, max] or wraps.' },
+    doc: { summary: 'Counts events.', runtime: 'Inc/Dec events are arrivals of a true value, so a pulse train counts once per pulse. The count is exact (0.1 added ten times is 1), and it’s clamped to [min, max] or wraps. Minimum is −∞ and Maximum is +∞ take a limit away: with no maximum the count goes up forever, with no minimum it goes down forever. Wrapping needs both limits, so with one of them at infinity the count stops at the other.' },
   },
   {
     ...chipBase, type: 'sequence', name: 'Sequence', caption: 'Sequencer', glyph: 'SEQ', chip: (p) => `${parseList(String(p.values)).length} steps`, delaying: true, source: true,

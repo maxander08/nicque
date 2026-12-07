@@ -1,7 +1,7 @@
 import type { ModuleDef, Params } from '../types';
 import { PACKAGES, packageById, packageParamDef, packagesFor } from '../packages';
 import { clamp, imageStats, isImage, lerp, toNum, toText } from '../util';
-import { act, inp, num, sel, txt } from './kit';
+import { act, infinity, inp, limit, num, sel, txt } from './kit';
 
 const r3 = (x: number) => Math.round(x * 1000) / 1000;
 const lowpass = (dt: number, tau: number) => (tau <= 0 ? 1 : 1 - Math.exp(-dt / tau));
@@ -110,7 +110,8 @@ export const nuclei: ModuleDef[] = [
     outputs: [{ id: 'focus', label: 'Focus', type: 'num', side: 'bottom', doc: 'Raw value of the attended candidate.' }, { id: 'index', label: 'Index', type: 'num', side: 'right', doc: '0, 1, 2 for A, B, C; −1 if nothing is salient.' }],
     params: [
       num('wa', 'Weight A', 1, 0, 10, 0.05, 'How much to favor input A.'), num('wb', 'Weight B', 1, 0, 10, 0.05, 'How much to favor input B.'), num('wc', 'Weight C', 1, 0, 10, 0.05, 'How much to favor input C.'),
-      num('min', 'Minimum salience', 0.1, 0, 10, 0.01, 'If the weighted salience is below this, nothing gets attention.'),
+      limit(num('min', 'Minimum salience', 0.1, 0, 10, 0.01, 'If the weighted salience is below this, nothing gets attention.'), 'minInf'),
+      infinity('minInf', 'Minimum salience is −∞', 'Turn on for no minimum: the strongest candidate is attended however small its weighted salience is (−Infinity).'),
       num('sticky', 'Stickiness', 0.1, 0, 5, 0.01, 'The current focus holds on unless something else beats it by at least this much.'),
     ],
     run(c) {
@@ -121,7 +122,7 @@ export const nuclei: ModuleDef[] = [
       sal.forEach((s, i) => { if (s >= 0 && (best < 0 || s > sal[best])) best = i; });
       const cur = c.state.cur ?? -1;
       if (cur >= 0 && best !== cur && sal[cur] >= 0 && sal[best] < sal[cur] + c.num('sticky')) best = cur;
-      if (best < 0 || sal[best] < c.num('min')) best = -1;
+      if (best < 0 || (!c.bool('minInf') && sal[best] < c.num('min'))) best = -1;
       c.state.cur = best;
       c.emit('index', best);
       c.emit('focus', best < 0 ? 0 : toNum(c.get(names[best])));
@@ -268,7 +269,7 @@ export const nuclei: ModuleDef[] = [
     outputs: [{ id: 'choice', label: 'Choice', type: 'num', side: 'bottom', doc: 'Index of the chosen option, −1 if none.' }, { id: 'label', label: 'Label', type: 'text', side: 'right', doc: 'Name of the chosen option.' }, { id: 'margin', label: 'Margin', type: 'num', side: 'right', doc: 'Lead of the winner over the runner-up.' }],
     params: [
       sel('policy', 'Policy', 'argmax', [['argmax', 'Highest score'], ['epsilon', 'Epsilon-greedy (seeded)']], 'Highest score always takes the best option. Epsilon-greedy now and then tries a random one, as often as you set below.'),
-      txt('labels', 'Labels', 'A, B, C', 'Option names, separated by commas.'), num('min', 'Minimum score', 0.05, -100, 100, 0.01, 'The winner needs at least this score, or no choice gets made.'),
+      txt('labels', 'Labels', 'A, B, C', 'Option names, separated by commas.'), limit(num('min', 'Minimum score', 0.05, -100, 100, 0.01, 'The winner needs at least this score, or no choice gets made.'), 'minInf'), infinity('minInf', 'Minimum score is −∞', 'Turn on for no minimum: the best option is chosen whatever its score is (−Infinity).'),
       num('hysteresis', 'Hysteresis', 0.05, 0, 10, 0.01, 'The current choice stays unless something beats it by at least this much.'), num('epsilon', 'Epsilon', 0.1, 0, 1, 0.01, 'How often epsilon-greedy goes for a random option.'),
     ],
     delaying: true,
@@ -283,7 +284,7 @@ export const nuclei: ModuleDef[] = [
         const live = sc.map((s, i) => (s > -Infinity ? i : -1)).filter((i) => i >= 0);
         best = live[Math.floor(c.rand() * live.length)];
       }
-      if (best >= 0 && sc[best] < c.num('min')) best = -1;
+      if (best >= 0 && !c.bool('minInf') && sc[best] < c.num('min')) best = -1;
       c.state.cur = best;
       const sorted = sc.filter((s) => s > -Infinity).sort((x, y) => y - x);
       const labels = c.str('labels').split(',').map((s) => s.trim());

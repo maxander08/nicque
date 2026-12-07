@@ -174,6 +174,7 @@ export const ARTICLES: Article[] = [
         ['Choice (dropdown)', '`text`', 'Send text equal to one of the option values, like `square`. The pin’s tooltip lists them.'],
         ['Text', '`text`', 'Any text.'],
         ['Switch', '`bool`', 'True or false.'],
+        ['Infinity switch', '`bool`', 'A minimum or maximum comes with a switch right below it (**Minimum is −∞**, **Maximum is +∞**). True removes that limit, so the number is ignored; false brings it back.'],
       ] },
       { t: 'h', x: 'What does not get a pin' },
       { t: 'ul', items: [
@@ -181,6 +182,7 @@ export const ARTICLES: Article[] = [
         'Hidden storage fields, like the image kept by [[n:vision]].',
         'The **Package** choice on [[n:knowledge]] and [[n:imagination]], because it decides which other settings exist.',
       ] },
+      { t: 'tip', title: 'Switches for infinity, on [[n:counter]], [[n:attention]] and [[n:decision]]', x: 'The [[n:counter]] has a switch for both limits, [[n:attention]] and [[n:decision]] for their minimum. Each switch has a setting pin of its own that takes true or false, so a signal can open or close a limit while the program runs.' },
       { t: 'tip', title: 'Tell when a setting is driven', x: 'In the inspector, a driven setting is greyed out because its value is coming from the wire. If a setting “won’t change”, look for a wire on its pin.' },
       { t: 'note', title: 'Compounds too', x: 'Settings you [[a:compounds|expose on a compound]] become normal settings of that compound, so they get setting pins too.' },
     ],

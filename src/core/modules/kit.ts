@@ -19,6 +19,13 @@ export const txt = (key: string, label: string, def: string, doc: string, o: { m
 });
 export const bol = (key: string, label: string, def: boolean, doc: string): ParamDef => ({ key, label, kind: 'bool', default: def, doc });
 /**
+ * The “infinity” switch that sits right below a minimum (−∞) or a maximum (+∞). It is a setting like any other, so it has its own
+ * setting pin (true/false). Put it straight after the number and mark that number with `limit(…)`.
+ */
+export const infinity = (key: string, label: string, doc: string): ParamDef => bol(key, label, false, doc);
+/** Marks a number setting as a limit that the switch `toggle` can set to infinity. */
+export const limit = (p: ParamDef, toggle: string): ParamDef => ({ ...p, unboundedBy: toggle });
+/**
  * “Show details”: a setting (so it also has a setting pin) that adds the secondary lines to the node's face. A module's face
  * shows only what matters at a glance; a signal on this pin, or the switch in the inspector, brings the rest out.
  * `what` names the extra lines, as in “the date and UTC offset”.

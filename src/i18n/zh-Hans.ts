@@ -26,8 +26,9 @@ import { units } from './hans/units';
 import { nes } from './hans/nes';
 import { vectors } from './hans/vectors';
 import { graphsHans } from './hans/graphs';
+import { rangesHans } from './hans/ranges';
 
-const base: Record<string, string> = { ...graphsHans, ...vectors, ...nes, ...spec, ...combined, ...thirdparty, ...strmods, ...limitless, ...engines, ...logic, ...color, ...geo, ...newModules, ...actors, ...time, ...pinnames, ...numfmt, ...exact, ...files, ...nodes, ...content, ...docs, ...extra, ...ui, ...faces, ...docsUi };
+const base: Record<string, string> = { ...rangesHans, ...graphsHans, ...vectors, ...nes, ...spec, ...combined, ...thirdparty, ...strmods, ...limitless, ...engines, ...logic, ...color, ...geo, ...newModules, ...actors, ...time, ...pinnames, ...numfmt, ...exact, ...files, ...nodes, ...content, ...docs, ...extra, ...ui, ...faces, ...docsUi };
 
 /** The names of the niche units of the Quantities modules that no other dictionary has: units the Unit Converter already names keep their wording. */
 export const unitKeysAdded: Set<string> = new Set(Object.keys(units).filter((k) => !(k in base)));

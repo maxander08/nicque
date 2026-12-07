@@ -44,6 +44,7 @@ import { termCount, termsOf } from '../core/modules/combinedkit';
 import type { FileKindId } from '../core/files';
 import { getLang, langInfo, normalizeLang, tr, trFace, trPlace } from '../i18n';
 import { fmtClockDate, fmtClockTime, fmtCountdown } from '../i18n/format';
+import { textGlyph } from './textGlyph';
 
 const CALC_VIEW_NEXT: Record<CalcView, CalcView> = { all: 'graph', graph: 'expr', expr: 'result', result: 'all' };
 const CALC_VIEW_NAME: Record<CalcView, string> = { all: 'Graph, expressions and results', graph: 'Graph only', expr: 'Expressions only', result: 'Results only' };
@@ -604,7 +605,7 @@ function NodeViewImpl({ node, def, selected, conn, prefix, ro }: Props) {
     <div ref={el} className={classes} data-node={node.id} style={style} aria-label={tr(selected ? '{name} module, selected' : '{name} module', { name: def.name })} title={level !== 'ok' ? msg : undefined} {...drop.handlers}>
       {chip ? (
         <div className="chip-row">
-          <span className="chip-glyph">{def.glyph}</span>
+          <span className="chip-glyph">{textGlyph(def.glyph)}</span>
           <span className="chip-val" title={chipText}>{chipText}</span>
         </div>
       ) : (
@@ -686,7 +687,7 @@ export function PreviewNode({ def, scale = 0.78, fillH }: { def: ModuleDef; scal
     <div className="pv-wrap" style={{ width: size.w * scale, height: size.h * scale }}>
       <div className={`node preview f-${def.family} ${chip ? 'chip' : ''} sz-${eqChip ? 'chip' : def.size}`} style={{ width: size.w, height: size.h, transform: `scale(${scale})`, ['--c' as string]: col } as React.CSSProperties}>
         {chip ? (
-          <div className="chip-row"><span className="chip-glyph">{eqChip ? trFace('EQU') : def.glyph}</span>{eqChip && <span className="chip-val chip-val-near"><NesView row={EQ_CHIP} size={12} /></span>}</div>
+          <div className="chip-row"><span className="chip-glyph">{eqChip ? trFace('EQU') : textGlyph(def.glyph)}</span>{eqChip && <span className="chip-val chip-val-near"><NesView row={EQ_CHIP} size={12} /></span>}</div>
         ) : (
           <>
             <div className="node-title">{(def.type === 'vision' || def.type === 'hearing') && <span className="dot live" />}{PROVIDER_BY_TYPE.has(def.type) ? <span className="t brand"><BrandLogo id={PROVIDER_BY_TYPE.get(def.type)!.id} /></span> : <span className="t">{faceName(def) ?? def.name}</span>}{def.type === 'text' && <span className="md-logo"><MarkdownLogo /></span>}</div>

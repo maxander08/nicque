@@ -329,14 +329,16 @@ const ARCHETYPES: Archetype[] = [
       const period = Math.min(600000, Math.max(20, Math.round((dur !== null && dur > 0 ? dur : 1) * 1000)));
       const lim = q.match(/\b(?:from|to|up to|until|max(?:imum)?|0 to)\s*(\d+)\b/);
       const max = lim ? Number(lim[1]) : 9;
-      const wrap = !/\bno wrap\b/.test(q);
+      // “forever”, “no maximum”, “unlimited”…: the Counter's Maximum is +∞ (it has no limit to wrap at, so it simply keeps counting)
+      const forever = /\b(forever|endless(ly)?|infinite(ly)?|unlimited|unbounded|never stop\w*|to infinity|no (max\w*|limit|upper limit)|without (a )?(max\w*|limit))\b|\+∞/.test(q);
+      const wrap = !forever && !/\bno wrap\b/.test(q);
       const nodes: Node[] = [
         { ref: 'clk', type: 'pulse', settings: { period, width: Math.min(50, Math.max(1, Math.round(period / 2))) } },
-        { ref: 'cnt', type: 'counter', settings: { start: 0, step: 1, min: 0, max, wrap } },
+        { ref: 'cnt', type: 'counter', settings: { start: 0, step: 1, min: 0, max, wrap, ...(forever ? { maxInf: true } : {}) } },
         { ref: 'show', type: 'projector', settings: { format: 'int' } },
       ];
       const wires: Wire[] = [{ from: 'clk', fromPin: 'out', to: 'cnt', toPin: 'inc' }, { from: 'cnt', to: 'show' }];
-      return { spec: { name: 'Counter', description: `Counts up every ${period / 1000} s.`, nodes, wires }, summary: `I built a **counter**: a **Pulse** ticks every ${period / 1000} s, a **Counter** adds one each time (0 to ${max}${wrap ? ', then back to 0' : ''}) and a **Projector** shows the number.`, chips: ['Set pulse period to 500', 'Check my program', 'Pause'] };
+      return { spec: { name: 'Counter', description: `Counts up every ${period / 1000} s.`, nodes, wires }, summary: `I built a **counter**: a **Pulse** ticks every ${period / 1000} s, a **Counter** adds one each time (${forever ? 'from 0 with **Maximum is +∞** on, so it never stops' : `0 to ${max}${wrap ? ', then back to 0' : ''}`}) and a **Projector** shows the number.`, chips: ['Set pulse period to 500', 'Check my program', 'Pause'] };
     },
   },
   // -------------------------------------------------------------------------------------------------- blink / pulse

@@ -196,6 +196,9 @@ kbd { border-radius: var(--k-r); }
 .field input:disabled, .field select:disabled, .field textarea:disabled { opacity: 0.4; cursor: not-allowed; }
 .doc, .doc .meta { color: var(--k-ink-3); }
 .driven-note { color: var(--k-accent); }
+/* A limit whose infinity switch is on: the number is greyed out and a note says why. */
+.unbounded-note { color: var(--k-accent); margin: 0 0 4px; overflow-wrap: anywhere; }
+.field > .unbounded-note + .doc { margin-top: 0; }
 .unit { color: var(--k-ink-3); }
 .exact-val { background: var(--k-2); border-color: var(--k-rule-2); border-radius: var(--k-r); color: var(--k-ink); }
 .file-facts dt { color: var(--k-ink-3); }
