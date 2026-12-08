@@ -10,6 +10,7 @@ import * as S from './solve';
 import * as T from './trig';
 import { approxC } from './numeric';
 import { displayOrder, show } from './print';
+import { unknownsOf } from './vars';
 
 export type Category = 'evaluate' | 'solve' | 'manip' | 'poly' | 'complex' | 'trig' | 'number' | 'convert';
 /** The settings an operation reads (everything else is hidden, with no setting pin, while it is selected). */
@@ -62,6 +63,10 @@ export const OPS: OpDef[] = [
   { id: 'remainder', cat: 'number', label: 'Remainder', doc: 'a − b·trunc(a/b): the remainder has the sign of a.', needs: ['expr2'] },
   { id: 'factorial', cat: 'number', label: 'Factorial', doc: 'n! for a whole number n from 0 to 5000.', needs: [] },
   { id: 'isprime', cat: 'number', label: 'Is prime', doc: 'Whether a whole number is prime.', needs: [] },
+  { id: 'iseven', cat: 'number', label: 'Is even', doc: 'Whether a whole number is even (n mod 2 = 0). A fraction, a decimal or a complex number is not a whole number and is refused; an expression with a variable that has no value is left unresolved, never guessed.', needs: [] },
+  { id: 'isodd', cat: 'number', label: 'Is odd', doc: 'Whether a whole number is odd (n mod 2 ≠ 0). Negative numbers work: −3 is odd. A value that is not a whole number is refused; an unresolved variable leaves the answer unresolved.', needs: [] },
+  { id: 'square', cat: 'number', label: 'Square', doc: 'The square x² of a number or an expression, exactly: 3/4 gives 9/16, −3 gives 9, x stays x².', needs: [] },
+  { id: 'cube', cat: 'number', label: 'Cube', doc: 'The cube x³ of a number or an expression, exactly: 2/3 gives 8/27, −3 gives −27, x stays x³.', needs: [] },
   { id: 'round', cat: 'number', label: 'Round', doc: 'Rounded to the number of decimal places (halves away from zero).', needs: ['places'] },
   { id: 'floor', cat: 'number', label: 'Floor', doc: 'The largest whole number not above the value.', needs: [] },
   { id: 'ceil', cat: 'number', label: 'Ceiling', doc: 'The smallest whole number not below the value.', needs: [] },
@@ -92,7 +97,8 @@ export interface OpInput {
 }
 /** One line of the result. An approximate line is written as decimals with `digits` significant digits. */
 export interface Line { e: Expr; approx?: number }
-export interface OpResult { lines: Line[]; notes: string[]; value?: Line; bool?: boolean; exact: boolean }
+/** `bool`: a true/false answer (Is prime, Is even, Is odd). `unresolved`: the question is fine but a variable has no value, so there is no answer yet (the line is “?”). */
+export interface OpResult { lines: Line[]; notes: string[]; value?: Line; bool?: boolean; unresolved?: boolean; exact: boolean }
 
 /** The variable an operation works on: the setting, or x, or the only variable there is. */
 function pickVar(input: OpInput, e: Expr): string {
@@ -103,9 +109,16 @@ function pickVar(input: OpInput, e: Expr): string {
   if (fs.length === 0) return 'x';
   throw new AlgebraError('Name the variable (the Variable setting): the expression has more than one.', 'invalid');
 }
+/** The variables an expression still has, as a list for a message: x, y. */
+export const symbolList = (e: Expr): string => [...X.freeSyms(e)].filter((n) => !n.startsWith('__')).join(', ');
+/** Says that a variable without a value is the problem (not the expression): give it a value on its setting pin, in the inspector or from a Variables node. */
+const unresolved = (what: string, s: Expr): AlgebraError => {
+  const names = symbolList(s);
+  return new AlgebraError(`${what} has to be a number, but ${names} ${names.includes(',') ? 'have' : 'has'} no value yet. Give ${names.includes(',') ? 'them' : 'it'} a value on the setting pin, in the inspector or with a Variables node.`, 'unresolved');
+};
 const qOf = (e: Expr, what: string): Q => {
   const s = X.simplify(e);
-  if (s.k !== 'num') throw new AlgebraError(`${what} has to be a number.`, 'invalid');
+  if (s.k !== 'num') throw X.freeSyms(s).size ? unresolved(what, s) : new AlgebraError(`${what} has to be a number.`, 'invalid');
   return s.q;
 };
 const intOf = (e: Expr, what: string): bigint => { const v = qOf(e, what); if (!R.isInt(v)) throw new AlgebraError(`${what} has to be a whole number.`, 'invalid'); return v.n; };
@@ -253,8 +266,12 @@ export function runOp(id: string, input0: OpInput): OpResult {
   X.CTX.angle = def.needs.includes('angle') ? input0.angle : 'rad';
   try {
     // connected variables are filled in, except the unknowns this operation works on
-    const protect = new Set<string>(def.needs.includes('var') || def.needs.includes('vars') ? input0.vars : []);
-    if (def.id === 'ode') { protect.add(input0.dep); protect.add(input0.vars[0] ?? 'x'); }
+    // (the same rule the setting pins use, see vars.ts: the setting, else x or the only variable there is, in each expression)
+    const rowsOf = [...input0.exprs, ...(input0.expr2 ? [input0.expr2] : [])];
+    const protect = unknownsOf(
+      { needsVar: def.needs.includes('var'), needsVars: def.needs.includes('vars'), ode: def.id === 'ode', explicit: input0.vars, dep: input0.dep },
+      rowsOf.map((r) => [...X.freeSyms(r)].filter((n) => !n.startsWith('__') && n !== input0.dep)),
+    );
     const bind = new Map([...input0.bind].filter(([k]) => !protect.has(k)));
     const sub = (e: Expr) => (bind.size ? X.substitute(e, bind) : X.simplify(e));
     const input: OpInput = { ...input0, exprs: input0.exprs.map(sub), expr2: input0.expr2 ? sub(input0.expr2) : null, constraints: input0.constraints.map(sub), ics: input0.ics.map(sub) };
@@ -378,6 +395,26 @@ export function runOp(id: string, input0: OpInput): OpResult {
           if (!r.certain) notes.push('Probable prime: passes 13 Miller–Rabin rounds, which is a proof only below 3.3 · 10²⁴.');
           return { lines: [{ e: X.sym(r.prime ? 'true' : 'false') }], notes, bool: r.prime, exact: r.certain };
         }
+        case 'iseven': case 'isodd': {
+          const s = X.simplify(e);
+          if (s.k === 'rel' || s.k === 'list' || s.k === 'set') throw new AlgebraError(`${def.label} takes a number, not an equation or a list.`, 'invalid');
+          if (s.k !== 'num' && X.freeSyms(s).size) {
+            // a symbolic value: its parity cannot be known, so the answer is unresolved and no true/false is invented
+            const names = symbolList(s);
+            notes.push(`Unresolved: ${names} ${names.includes(',') ? 'have' : 'has'} no value, so whether ${show(s)} is ${def.id === 'iseven' ? 'even' : 'odd'} cannot be decided.`);
+            return { lines: [{ e: X.sym('?') }], notes, unresolved: true, exact: true };
+          }
+          if (s.k !== 'num' || !R.isInt(s.q)) throw new AlgebraError(`${def.label} needs a whole number: ${show(s)} is not one (it is not truncated or rounded).`, 'invalid');
+          const even = s.q.n % 2n === 0n;
+          const yes = def.id === 'iseven' ? even : !even;
+          return { lines: [{ e: X.sym(yes ? 'true' : 'false') }], notes, bool: yes, exact: true };
+        }
+        case 'square': case 'cube': {
+          const s = X.simplify(e);
+          if (s.k === 'rel' || s.k === 'list' || s.k === 'set') throw new AlgebraError(`${def.label} takes a number or an expression, not an equation or a list.`, 'invalid');
+          lines.push({ e: X.simplify(X.pow(s, X.int(def.id === 'square' ? 2 : 3))) });
+          break;
+        }
         case 'round': {
           const s = X.simplify(e);
           const scale = R.q(10n ** BigInt(input.places));
@@ -389,7 +426,7 @@ export function runOp(id: string, input0: OpInput): OpResult {
         case 'floor': case 'ceil': lines.push({ e: X.simpFn(def.id, [X.simplify(e)]) }); break;
         case 'approx': {
           const s = X.simplify(e);
-          if (X.freeSyms(s).size) throw new AlgebraError('Convert to decimal needs a value: connect or bind every variable.', 'invalid');
+          if (X.freeSyms(s).size) throw unresolved('Convert to decimal', s);
           const v = approxC(s, input.digits);
           lines.push({ e: X.simpAdd([X.num(v.re), X.simpMul([X.num(v.im), X.I])]), approx: input.digits });
           exact = false;

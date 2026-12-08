@@ -160,3 +160,7 @@ export function parseNames(text: string): string[] {
   for (const n of out) if (!/^[\p{L}][\p{L}\p{N}_]*$/u.test(n)) throw new AlgebraError(`“${n}” is not a variable name.`, 'invalid');
   return out;
 }
+/** Like parseNames, but for reading a setting while the pins are being worked out: a name that is not valid (still being typed) is skipped, never an error. */
+export function parseNamesSafe(text: string): string[] {
+  return text.split(/[,\s;]+/).map((x) => x.trim()).filter((n) => /^[\p{L}][\p{L}\p{N}_]*$/u.test(n));
+}

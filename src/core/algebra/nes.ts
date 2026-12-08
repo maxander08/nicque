@@ -15,6 +15,8 @@ const FN_ALIAS: Record<string, string> = { arcsin: 'asin', arccos: 'acos', arcta
 const REL: Record<string, RelOp> = { '=': '=', '≠': '!=', '<': '<', '>': '>', '≤': '<=', '≥': '>=' };
 const PRIME: Record<string, number> = { "'": 1, '′': 1, '″': 2, '‴': 3 };
 const GREEK_NAME: Record<string, string> = { 'α': 'alpha', 'β': 'beta', 'γ': 'gamma_', 'δ': 'delta', 'θ': 'theta', 'λ': 'lambda', 'μ': 'mu', 'σ': 'sigma', 'ω': 'omega', 'φ': 'phi_', 'ψ': 'psi' };
+/** The name a symbol has inside the engine: α is alpha, and every other name is itself. */
+export const symbolName = (v: string): string => GREEK_NAME[v] ?? v;
 const textOf = (row: NesRow): string | null => { let s = ''; for (const n of row) { if (n.t === 'num' || n.t === 'id') s += n.v ?? ''; else return null; } return s; };
 const isOp = (n: NesNode | undefined, ...v: string[]) => !!n && n.t === 'op' && v.includes(n.v ?? '');
 

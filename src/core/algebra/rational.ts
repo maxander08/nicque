@@ -2,8 +2,8 @@
 // Invariants of every Q: d > 0, gcd(|n|, d) = 1, zero is 0/1. Division by zero throws an AlgebraError; nothing is ever turned into a double.
 
 export class AlgebraError extends Error {
-  /** `unsupported`: the engine does not handle this case (not a wrong input). `undefined`: the mathematics has no answer (÷ 0, 0^0). */
-  constructor(message: string, readonly code: 'invalid' | 'unsupported' | 'undefined' | 'limit' = 'invalid') { super(message); }
+  /** `unsupported`: the engine does not handle this case (not a wrong input). `undefined`: the mathematics has no answer (÷ 0, 0^0). `unresolved`: a variable has no value, so a numerical answer cannot be given (the expression itself is fine). */
+  constructor(message: string, readonly code: 'invalid' | 'unsupported' | 'undefined' | 'limit' | 'unresolved' = 'invalid') { super(message); }
 }
 
 export interface Q { readonly n: bigint; readonly d: bigint }

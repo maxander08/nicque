@@ -2,10 +2,16 @@
 //
 // Settings follow the setting-pin rules of the other Engines: every setting is a parameter, so it has its own setting pin, and the
 // settings an operation does not read are kept but hidden (no inspector row, no pin), exactly like the Calculus Engine's modes.
-// The values of variables are mathematical inputs, not settings: the Input variables setting (no pin of its own, since it changes the
-// pin set) gives one input pin per name, and a connected value replaces that variable everywhere except where it is the unknown.
+//
+// Variables. The variables of the expression are *detected*, never listed by hand: the expression is read (NES → exact Expr) and every
+// distinct symbolic variable that needs a value gets one setting pin of its own, `var.<name>` (see algebra/vars.ts), in order of appearance.
+// The unknowns of the operation (the variable being solved for, the polynomial variable …) get none: they are never given a value.
+// A pin's value is resolved with this precedence (algebra/resolve.ts): a signal on the setting pin, then the value typed in the inspector, then
+// the Variables node (only for a name the user accepted as a variable reference). A variable with no value stays a symbol.
+// When the expression changes the pins follow it: a variable that is still there keeps its value and its wire, a new one gets an empty pin, and
+// the value of one that went away is kept hidden (no pin, not used) so typing the name back restores it.
 import type { ModuleDef, ParamDef, Params } from '../types';
-import { inp, num, out, sel, txt } from './kit';
+import { num, out, sel, txt } from './kit';
 import { decodeRows } from '../../nes/store';
 import { fromPlain } from '../../nes/convert';
 import type { Row } from '../../nes/model';
@@ -27,9 +33,49 @@ export function algOp(p: Params): OpDef {
   const chosen = A.OP_BY_ID.get(String(p.op));
   return chosen && chosen.cat === cat ? chosen : A.opsOf(cat)[0]!;
 }
-/** The names of the input variables (one input pin each), at most 12. */
-export function algInputs(p: Params): string[] {
-  try { return [...new Set(A.parseNames(String(p.ins ?? '')))].slice(0, 12); } catch { return []; }
+/** The variable analysis of the expression a module is set to: the variables that need a value (one setting pin each) and the unknowns of the operation.
+ *  Cached, since the pins are asked for whenever the module is drawn; the cache is keyed by everything the answer depends on. */
+const analysisCache = new Map<string, A.VariableAnalysis>();
+export function algAnalysis(p: Params): A.VariableAnalysis {
+  const op = algOp(p);
+  const dep = String(p.dep ?? 'y').trim() || 'y';
+  const second = op.needs.includes('expr2');
+  const key = [op.id, p.expr, p.exprNes, second ? p.expr2 : '', second ? p.expr2Nes : '', p.vars, dep].map((x) => String(x ?? '')).join('\u0000');
+  let r = analysisCache.get(key);
+  if (!r) {
+    const rows = [...decodeRows(String(p.expr ?? ''), p.exprNes), ...(second ? decodeRows(String(p.expr2 ?? ''), p.expr2Nes).slice(0, 1) : [])].filter((x) => x.length > 0);
+    r = A.analyse(rows as A.NesRow[], { needsVar: op.needs.includes('var'), needsVars: op.needs.includes('vars'), ode: op.id === 'ode', explicit: A.parseNamesSafe(String(p.vars ?? '')), dep }, op.needs.includes('dep') ? [dep] : []);
+    if (analysisCache.size > 300) analysisCache.clear();
+    analysisCache.set(key, r);
+  }
+  return r;
+}
+/** The variables that get a setting pin, in order of appearance. */
+export const algVars = (p: Params): string[] => algAnalysis(p).inputs;
+/** Programs saved before the variables were detected listed them by hand (“Input variables”, one input pin each): the names, in the order of those pins. */
+export function legacyAlgebraInputs(p: Params): string[] {
+  return [...new Set(A.parseNamesSafe(String(p.ins ?? '')))].slice(0, 12);
+}
+/** The most values kept for variables that are no longer in the expression. */
+const MAX_STALE = 32;
+
+/** One setting for each variable the expression has that needs a value (a pin each), then — hidden, without a pin — the values kept for variables that went away. */
+function variableParams(p: Params, all: boolean): ParamDef[] {
+  if (all) return [];
+  const names = algVars(p);
+  const live = new Set(names.map(A.varKey));
+  const out: ParamDef[] = names.map((n) => ({
+    ...txt(A.varKey(n), n, '', tr('The value of {name}: a number, a fraction, an exact decimal or an expression, written like the expression itself (3/4, 0.1, 2y). It replaces {name} everywhere in the expression, exactly, except where {name} is the unknown being solved for. Empty keeps {name} as a symbol. A signal on the setting pin replaces it while connected, and it replaces the value of a Variables node of the same name.', { name: n }), { maxLength: 400, placeholder: tr('no value: stays a symbol') }),
+    pinType: 'any', noVars: true, noSuggest: true, group: 'variables',
+  } as ParamDef));
+  let stale = 0;
+  for (const k of Object.keys(p)) {
+    if (!A.isVarKey(k) || live.has(k) || stale >= MAX_STALE) continue;
+    if (typeof p[k] !== 'string' || !String(p[k]).trim()) continue;
+    stale++;
+    out.push({ ...txt(k, A.nameOfKey(k), '', tr('The value kept for {name}, which is not in the expression now. It is not used; it comes back if {name} is written again.', { name: A.nameOfKey(k) }), { hidden: true, maxLength: 400 }), group: 'variables' } as ParamDef);
+  }
+  return out;
 }
 
 function algebraParams(p: Params, all = false): ParamDef[] {
@@ -58,7 +104,7 @@ function algebraParams(p: Params, all = false): ParamDef[] {
     when(needs('ics'), { ...txt('ics', 'Initial conditions', "y(0) = 1; y'(0) = 0", 'Conditions on the solution, one per line or separated by “;”: y(0) = 1, y′(0) = 0. Leave empty for the general solution with constants C1, C2 ….', { maxLength: 2000 }), noVars: true } as ParamDef),
     when(needs('part'), sel('part', 'Part', 'terms', [['terms', 'Terms'], ['factors', 'Factors'], ['numerator', 'Numerator'], ['denominator', 'Denominator']], 'Which part of the expression to take out.')),
     when(needs('places'), num('places', 'Decimal places', 2, 0, 1000, 1, 'How many digits after the point to round to. Halves are rounded away from zero.')),
-    { ...txt('ins', 'Input variables', 'x', 'The names of the variables that get an input pin, separated by commas: x, a, b. A value connected there replaces the variable in every expression (exactly: 5 stays 5, 0.1 is 1/10), except where it is the unknown being solved for.', { maxLength: 200 }), pin: false, noVars: true, noSuggest: true } as ParamDef,
+    ...variableParams(p, all),
   ];
 }
 
@@ -100,13 +146,11 @@ const algebra: ModuleDef = {
     out('nes', 'Result', 'nes', 'The result as an NES object: exact fractions, radicals and π as structured mathematics (23/4 is a fraction, not text), one expression per solution. Connect it to a Projector, a Meter, an Equation pin or another Engine.', 'bottom'),
     out('text', 'Text', 'text', 'The result written out as text, one line per solution.', 'right'),
     out('value', 'Value', 'num', 'The result as a number, when it is a single real number: exact (every digit, a repeating decimal where the fraction repeats) or, for a decimal result, with the chosen precision. Nothing for symbolic results.', 'right'),
-    out('report', 'Report', 'text', 'Notes on the result: assumptions (a ≠ 0), parts without an exact form, dropped candidates, multiplicities, free variables and constants.', 'right'),
+    out('report', 'Report', 'text', 'Notes on the result: assumptions (a ≠ 0), parts without an exact form, dropped candidates, multiplicities, free variables and constants, and the variables that had no value.', 'right'),
+    out('bool', 'Boolean', 'bool', 'The answer of a yes/no operation (Is prime, Is even, Is odd) as a true/false value. Nothing for every other operation, and nothing while the answer is unresolved.', 'right'),
   ],
   params: algebraParams({}, true),
   dynamicParams: (p) => algebraParams(p),
-  dynamicPorts: (p) => ({
-    inputs: algInputs(p).map((name, i) => inp(`v${i + 1}`, tr('Value of {name}', { name }), 'any', tr('The value of {name}: a number, an exact decimal, an NES object or an expression as text. It replaces {name} in every expression, exactly, except where {name} is the unknown being solved for.', { name }), 'top', true)),
-  }),
   run(c) {
     const op = algOp(c.params);
     try {
@@ -117,15 +161,25 @@ const algebra: ModuleDef = {
       const exprs = rows.map((r) => A.rowToExpr(r as A.NesRow, { funcs }));
       const rows2 = op.needs.includes('expr2') ? readRows(c, 'expr2', 'expr2Nes') : [];
       const expr2 = rows2[0] ? A.rowToExpr(rows2[0] as A.NesRow) : null;
-      // input pins and referenced global variables become exact bindings
-      const bind = new Map<string, A.Expr>();
-      algInputs(c.params).forEach((name, i) => { if (c.has(`v${i + 1}`)) bind.set(name, A.valueToExpr(c.get(`v${i + 1}`), textExpr)); });
+      // ---- variables: which ones the expression has, which are the operation's unknowns, and the value each one gets (algebra/resolve.ts)
+      const explicit = A.parseNamesSafe(c.str('vars'));
+      const an = A.analyse([...rows, ...rows2.slice(0, 1)] as A.NesRow[], { needsVar: op.needs.includes('var'), needsVars: op.needs.includes('vars'), ode: op.id === 'ode', explicit, dep }, funcs);
       const refs = refsOf([...rows, ...rows2]);
-      for (const name of refs) {
-        if (bind.has(name)) continue;
-        const v = c.getVar(name);
-        if (v.found) bind.set(name, A.valueToExpr(v.value, textExpr));
-      }
+      const refName = new Map(refs.map((r) => [A.symbolName(r), r] as const));
+      const valueOf1 = (what: string, raw: unknown): A.Expr => {
+        try { return A.valueToExpr(raw, textExpr); } catch (e) { throw new A.AlgebraError(`${what}: ${e instanceof Error ? e.message : String(e)}`, 'invalid'); }
+      };
+      const sources = (name: string): A.Sources => {
+        const s: A.Sources = {};
+        const pin = `p:${A.varKey(name)}`, local = c.str(A.varKey(name)).trim();
+        if (c.has(pin)) s.pin = valueOf1(`The setting pin of ${name}`, c.get(pin));
+        else if (local) s.local = valueOf1(`The value of ${name}`, local);
+        const ref = refName.get(name);
+        if (ref !== undefined) { const v = c.getVar(ref); if (v.found) s.variables = valueOf1(`The Variables node's ${name}`, v.value); }
+        return s;
+      };
+      const resolved = A.resolveBindings(an.all, sources, new Set(an.unknowns));
+      const bind = resolved.bind;
       if (refs.length) c.watchVars();
       const res = A.runOp(op.id, {
         exprs, expr2, bind,
@@ -148,8 +202,18 @@ const algebra: ModuleDef = {
       c.emit('nes', outRows.length ? nesObject(outRows, texts) : undefined);
       c.emit('text', texts.length ? texts.join('\n') : undefined);
       c.emit('value', valueOf(res));
-      c.emit('report', res.notes.length ? res.notes.map((n) => tr(n)).join('\n') : undefined);
-      c.view({ label: op.label, rows: outRows, notes: res.notes, approx: !res.exact, count: outRows.length });
+      // the report also says which variables had no value and were kept as symbols, and which source won where two disagreed
+      const left = [...new Set(res.lines.flatMap((l) => [...A.freeSyms(l.e)]))].filter((n) => !n.startsWith('__') && an.all.includes(n) && !bind.has(n) && !an.unknowns.includes(n));
+      const extra = [
+        ...resolved.notes,
+        ...(left.length ? [`No value for ${left.join(', ')}: kept as ${left.length > 1 ? 'symbols' : 'a symbol'}.`] : []),
+        ...(an.truncated ? [`Only the first ${A.MAX_VARS} variables have a setting pin; the others are kept as symbols.`] : []),
+      ];
+      const report = [...res.notes.map((n) => tr(n)), ...extra];
+      c.emit('report', report.length ? report.join('\n') : undefined);
+      c.emit('bool', res.bool);
+      if (res.unresolved) c.warn(res.notes[0] ?? 'Unresolved.');
+      c.view({ label: op.label, rows: outRows, notes: res.notes, approx: !res.exact, count: outRows.length, bool: res.bool, unresolved: !!res.unresolved, vars: an.inputs });
     } catch (e) {
       c.view({ label: op.label });
       return c.fail(e instanceof Error ? e.message : String(e));
@@ -157,7 +221,7 @@ const algebra: ModuleDef = {
   },
   doc: {
     summary: 'Exact algebra on NES expressions: evaluate with connected variables, solve equations, inequalities, systems and differential equations, factor and expand, and work with fractions, polynomials, complex numbers and trigonometry.',
-    runtime: 'Write an expression, equation or inequality with the NES editor (or connect an NES object to its pin), choose a Category and an Operation, and read the result as structured mathematics on the Result pin. Everything is exact: numbers are fractions of whole numbers of any size (0.1 is 1/10), and radicals, π, e and i stay symbols, so 3/4 + x with 5 on the x pin gives the fraction 23/4, not 5.75. The settings an operation reads (the variable, the solving mode, the domain, the angle unit, the precision, constraints, initial conditions …) each have a setting pin; the others are kept but hidden. Input variables gives one input pin per name: a value connected there replaces that variable, exactly, except where it is the unknown being solved for. A variable you referenced in the editor (Global variables) is filled in the same way. Solving: linear, quadratic and polynomial equations with rational, radical and complex roots (factors of degree 3 or more without a closed form are named, or approximated in the Numerical mode), rational equations (roots that make a denominator zero are dropped), equations with one radical (squared, then checked), exponential, logarithmic and trigonometric equations (with the general solution and its integer n), polynomial and rational inequalities as unions of intervals, linear systems by exact elimination (inconsistent and underdetermined systems are said so, with the free variables), nonlinear systems by substitution, and linear differential equations with constant coefficients and polynomial or exponential right-hand sides, with initial conditions. Decimals appear only from Convert to decimal, Numerical solve or the Numerical mode, with the chosen number of digits worked out exactly.',
+    runtime: 'Write an expression, equation or inequality with the NES editor (or connect an NES object to its pin), choose a Category and an Operation, and read the result as structured mathematics on the Result pin. Everything is exact: numbers are fractions of whole numbers of any size (0.1 is 1/10), and radicals, π, e and i stay symbols, so 3/4 + x with 5 on the x pin gives the fraction 23/4, not 5.75. The settings an operation reads (the variable, the solving mode, the domain, the angle unit, the precision, constraints, initial conditions …) each have a setting pin; the others are kept but hidden. Every variable of the expression (x, y, rate, x₁ … any number of them, each counted once) gets a setting pin of its own, found by reading the expression, and the pins follow it as you edit: a variable that stays keeps its value and its wire. A value is a signal on the pin, a number or expression typed into the setting, or a variable of a Variables node that you accepted in the editor; the first of those that exists is used, in that order (a pin, then the typed value, then the Variables node), and the report says when another value was ignored. The variable being solved for is never replaced, and a variable with no value stays a symbol, never 0. Definitions may use each other (x = 2y, y = 3); a loop is reported by name. The Number tools Is even, Is odd, Square and Cube are exact; the two parity tools answer true or false on the Boolean pin, refuse anything that is not a whole number, and stay unresolved while a variable has no value. Solving: linear, quadratic and polynomial equations with rational, radical and complex roots (factors of degree 3 or more without a closed form are named, or approximated in the Numerical mode), rational equations (roots that make a denominator zero are dropped), equations with one radical (squared, then checked), exponential, logarithmic and trigonometric equations (with the general solution and its integer n), polynomial and rational inequalities as unions of intervals, linear systems by exact elimination (inconsistent and underdetermined systems are said so, with the free variables), nonlinear systems by substitution, and linear differential equations with constant coefficients and polynomial or exponential right-hand sides, with initial conditions. Decimals appear only from Convert to decimal, Numerical solve or the Numerical mode, with the chosen number of digits worked out exactly.',
     errors: [
       'An expression that cannot be read names the problem.',
       'Division by zero, 0^0, ln(0), tan(π/2) and the like are reported as undefined, never answered.',
@@ -165,7 +229,9 @@ const algebra: ModuleDef = {
       'Very large powers, factorials and expansions stop with a message instead of freezing the page.',
     ],
     examples: [
-      'Evaluate 3/4 + x with 5 on the x pin: 23/4.',
+      'Evaluate 3/4 + x + y with 5 in the x setting: 3/4 + x + y = y + 23/4. Give y a value too and the result is a number.',
+      'Is even 100: true. Is odd −3: true. Is even 3/2 is refused: it is not a whole number.',
+      'Square 3/4: 9/16. Cube −3: −27. Cube x: x³.',
       'Solve x² − 5x + 6 = 0: x = 2, x = 3. Solve x² = 2: x = −√2, x = √2.',
       'Solve √(x + 7) = x − 5: x = 9 (x = 2 is checked and dropped).',
       'Factor x⁴ + 4 over the rationals: (x² − 2x + 2)(x² + 2x + 2).',

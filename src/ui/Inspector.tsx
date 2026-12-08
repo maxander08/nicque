@@ -447,7 +447,7 @@ function NodePanel({ id }: { id: string }) {
         <Section title={tr("Settings")}>
           {def.type === 'vision' && node.params.source === 'file' && <VisionFile node={node} />}
           {def.type === 'clock' && <ClockInfo city={String((rt?.driven ? rt.live.city : undefined) ?? node.params.city ?? '')} />}
-          {defs.map((p) => {
+          {defs.map((p, di) => {
             const inputEdge = p.kind !== 'action' ? settingEdge(p.key) : undefined;
             const driven = !!inputEdge;
             const v = (driven && rt?.driven ? rt.live[p.key] : undefined) ?? node.params[p.key] ?? (p as any).default;
@@ -457,7 +457,10 @@ function NodePanel({ id }: { id: string }) {
             const offOn = !!offKey && !!((settingEdge(offKey) && rt?.driven ? rt.live[offKey] : undefined) ?? node.params[offKey] ?? false);
             const row = <ParamRow key={p.key} p={p} value={v} driven={driven} nodeId={id} refs={refsOf(node.params, p.key)} unbounded={offOn ? defs.find((q) => q.key === offKey)?.label : undefined} companion={nesKey ? ((driven && rt?.driven ? rt.live[nesKey] : undefined) ?? node.params[nesKey]) : undefined} onDisconnect={inputEdge ? () => st.removeEdge(inputEdge.id) : undefined} onChange={(val) => (nesKey && val && typeof val === 'object' ? st.setNodeParams(id, { [p.key]: (val as { text: string }).text, [nesKey]: (val as { json: string }).json, ...((val as { refs?: string[] }).refs ? { [REF_KEY]: replaceRefs(node.params, p.key, (val as { refs: string[] }).refs) } : {}) }, p.key) : st.setNodeParams(id, { [p.key]: val }, p.key))} onAction={(c) => { engine.command(id, c); st.toast(tr("Done."), 'ok'); }} />;
             // the mathematical keyboard sits right under the first equation editor and types into whichever one has the focus
-            return nesKey && !driven && defs.find((q) => q.kind === 'text' && q.nesKey) === p ? <Fragment key={p.key}>{row}<NesKeyboard key={p.kind === 'text' && p.duration ? 'time' : 'math'} lead={p.kind === 'text' && p.duration ? [TIME_TAB] : undefined} /></Fragment> : row;
+            const el = nesKey && !driven && defs.find((q) => q.kind === 'text' && q.nesKey) === p ? <Fragment key={p.key}>{row}<NesKeyboard key={p.kind === 'text' && p.duration ? 'time' : 'math'} lead={p.kind === 'text' && p.duration ? [TIME_TAB] : undefined} /></Fragment> : row;
+            // the settings generated from the module's contents (the value of each variable) sit under a heading of their own
+            const head = p.group && !p.hidden && defs.findIndex((q) => q.group === p.group && !q.hidden) === di ? <div className="param-group" role="heading" aria-level={4}>{tr('Variable values')}</div> : null;
+            return head ? <Fragment key={p.key}>{head}{el}</Fragment> : el;
           })}
         </Section>
       )}

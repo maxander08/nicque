@@ -1,6 +1,6 @@
 // The face of the Algebra Engine. It is built like the Linear Algebra Engine's (EngineFace, then LaLines), so the two share one geometry:
 //
-//   • the expression and its result are written as one mathematical statement, “3/4 + x = 23/4”, centred in the node, with the result in the
+//   • the expression and its result are written as one mathematical statement, “3/4 + x = 23/4” (always “=”, or “≈” for a decimal result), centred in the node, with the result in the
 //     Engines' result colour (LaLines, exactly as for “det(A) = 10”);
 //   • what the operation does is named in the upper-right of the node header (NodeView: the same .meter-num slot the Linear Algebra Engine uses
 //     for “det”), never inside the content area;
@@ -11,13 +11,11 @@
 import { useMemo } from 'react';
 import { NesView } from '../nes/NesUI';
 import { liveRows } from '../nes/store';
-import { toPlain } from '../nes/convert';
 import { id, op, type Row } from '../nes/model';
 import type { LaShow } from '../core/linalgshow';
 import type { Params } from '../core/types';
-import { REF_KEY } from '../core/globals';
 import { tr } from '../i18n';
-import { algInputs, algOp } from '../core/modules/algebra';
+import { algOp } from '../core/modules/algebra';
 import { EngineFace } from './EngineFace';
 import { ENGINE_GEOM, ENGINE_LINE_GAP, fitLines } from './EngineMath';
 import { LaLines } from './LaFace';
@@ -56,13 +54,9 @@ export function AlgebraFace({ view, params, width, height, rows: maxRows = 3 }: 
   const approx = !!view.approx;
   const second = def.needs.includes('expr2');
   const exprs = useMemo(() => exprRows(params, second), [params.expr, params.exprNes, params.expr2, params.expr2Nes, second]);
-  // When the expression uses a variable that has an input pin (or a referenced variable), a value may have replaced it, so the arrow
-  // (“becomes”) is used instead of “=”: “3/4 + x → 23/4” is true with x = 5, “3/4 + x = 23/4” is not.
-  const refs = params[REF_KEY];
-  const text = exprs.map((r) => toPlain(r)).join('\n');
-  const usesInput = algInputs(params).some((n) => new RegExp(`(^|[^A-Za-z0-9_])${n.replace(/[^A-Za-z0-9_]/g, '\\$&')}($|[^A-Za-z0-9_])`).test(text));
-  const bound = usesInput || (typeof refs === 'object' && refs !== null && Object.keys(refs).length > 0);
-  const rel = approx ? '≈' : bound ? '→' : '=';
+  // The expression and its result are joined by “=” (or “≈” for a decimal approximation): with the variables' values filled in, “3/4 + x + y = y + 23/4”
+  // reads as one statement, as it does on the Linear Algebra face.
+  const rel = approx ? '≈' : '=';
   // A solution set is never “equal to” the equation, and several lines are several statements: only a single value is joined by a relation.
   const joined = def.cat !== 'solve' && exprs.length <= 1 && (results === null || results.length === 1);
   const shown = results ? results.slice(0, maxRows) : [];

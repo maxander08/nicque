@@ -5,6 +5,8 @@ import { SETTING_PREFIX, compoundModuleDef, defaultParams, getDef, isSettingPort
 import { compatibility, isSafeId, isSafeKey } from './util';
 import { REF_KEY, declaredVars, legacyRefs, pruneRefs, syncDeclared } from './globals';
 import { LEGACY_GROUPS, upgradeLegacyNode } from './modules/combinedkit';
+import { legacyAlgebraInputs } from './modules/algebra';
+import { varKey } from './algebra/vars';
 import type { ModuleDef } from './types';
 
 export const emptyGraph = (): Graph => ({ nodes: {}, edges: {} });
@@ -346,6 +348,12 @@ export function sanitizeGraph(raw: Graph, compounds: Record<string, CompoundDef>
         [SETTING_PREFIX + 'toPrefix']: SETTING_PREFIX + 'legacyToPrefix',
       };
       if (aliases[e.toPort]) e = { ...e, toPort: aliases[e.toPort] };
+    }
+    // Programs saved before the Algebra Engine detected its variables had one input pin per name of “Input variables” (v1, v2 …): the wire now goes to
+    // the setting pin of the same variable, when the expression still has it.
+    if (oldTarget?.type === 'engine-algebra' && /^v\d+$/.test(e.toPort)) {
+      const name = legacyAlgebraInputs(oldTarget.params ?? {})[Number(e.toPort.slice(1)) - 1];
+      if (name) e = { ...e, toPort: SETTING_PREFIX + varKey(name) };
     }
     // Programs saved before the Color module's H, S and V pins became its setting pins keep their wires.
     if (g.nodes[e.to]?.type === 'color' && (e.toPort === 'h' || e.toPort === 's' || e.toPort === 'v')) e = { ...e, toPort: SETTING_PREFIX + e.toPort };

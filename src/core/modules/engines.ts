@@ -1,3 +1,4 @@
+import { substituteRefs } from '../varresolve';
 import type { ModuleDef, ParamDef, Params } from '../types';
 import { compileExpr, isEquation, samplePlot, type EquationData } from '../equation';
 import { CALC_MODES, SUB, analyze, rowText, type CalcMode, type CalcSpec } from '../calculus';
@@ -47,6 +48,16 @@ export const defaultParamName = (k: number) => (k <= POOL.length ? POOL[k - 1] :
 
 const FN_DOC = 'Write it in x; you can also use t (the simulation time in seconds) and the names of your parameters. It understands everything the Equation node does, plus sec, csc, cot and the factorial n!. Constants: pi, e, tau, phi. A leading “y =” is fine, and an empty expression is skipped.';
 
+/** The names an expression of the Calculus Engine keeps for itself: they are the variables of the analysis, not inputs. */
+export function calcOwnVars(p: Params): string[] {
+  const mode = calcMode(p);
+  const names = new Set<string>(['x', 't']);
+  if (mode === 'derivative') String(p.wrt ?? 'x').split(/[,\s]+/).filter(Boolean).forEach((n) => names.add(n));
+  if (mode === 'series') names.add('n');
+  if (mode === 'multivar' || mode === 'integral') [p.mvars, p.mwrt].forEach((v) => String(v ?? '').split(/[,\s]+/).filter(Boolean).forEach((n) => names.add(n)));
+  return [...names];
+}
+
 /**
  * Every setting of the engine, in the order of its pins. Settings of the other modes are kept (a value typed for one mode is still
  * there after a visit to another) but hidden, so they have neither an inspector row nor a setting pin. `all` lists every one, for the
@@ -67,7 +78,9 @@ function calculusParams(p: Params, all = false): ParamDef[] {
   ];
   for (let k = 1; k <= nf; k++) {
     // The pin of each expression takes an NES object (type nes), not text.
-    list.push({ ...txt(`f${k}`, `ƒ${SUB(k)}(x)`, k === 1 ? 'x^3 - 3x' : '', `Expression ƒ${SUB(k)}. ${FN_DOC}`, { maxLength: 400, placeholder: 'y = sin(x)' }), pinType: 'nes', nesKey: `nf${k}` } as ParamDef);
+    // The variable the analysis works on (x, t, what it differentiates by, n in a sum, the variables of a multivariable analysis) is never replaced by the value
+    // of a variable of the same name: d/dx x² is 2x whatever x is in a Variables module. Evaluating at a value is what Point x (and the bounds) are for.
+    list.push({ ...txt(`f${k}`, `ƒ${SUB(k)}(x)`, k === 1 ? 'x^3 - 3x' : '', `Expression ƒ${SUB(k)}. ${FN_DOC}`, { maxLength: 400, placeholder: 'y = sin(x)' }), pinType: 'nes', nesKey: `nf${k}`, noVars: calcOwnVars(p) } as ParamDef);
     list.push({ ...txt(`nf${k}`, `ƒ${SUB(k)} structure`, '', 'The structured form (NES) of this expression, kept next to the text. Only used while it agrees with the text.', { maxLength: 100000 }), hidden: true });
   }
   list.push({ ...num('pn', 'Parameters', 0, 0, Infinity, 1, 'How many named parameters the module holds: any number, 0 or more. A parameter is a number with a name (a, b, c …) that every expression can use and that a signal can change while the program runs. Use the “p” buttons on the module or type a number here. Removing a parameter removes its pins.'), pin: false, hideRange: true });
@@ -361,6 +374,23 @@ const linalg: ModuleDef = {
       return true;
     };
     if (!put('a', 'a') || !put('b', 'b')) { c.view({}); return; }
+    // A matrix entry that references a variable (a name the user accepted from the Variables node) gets the variable's value, exactly, before the
+    // operation runs. Only entries are touched, and only scalars go in: a matrix is never forced into an entry, and the operands are not overwritten.
+    const unresolvedRefs: string[] = [];
+    let followsVars = false;
+    for (let k = 0; k < list.length; k++) {
+      let changed = false;
+      const cells = list[k].cells.map((row) => {
+        const r = substituteRefs(row, (name) => c.getVar(name));
+        if (r.refs.length) followsVars = true;
+        r.skipped.forEach((n) => { if (!unresolvedRefs.includes(n)) unresolvedRefs.push(n); });
+        if (r.used.length) changed = true;
+        return r.row;
+      });
+      if (changed) list[k] = { ...list[k], cells };
+    }
+    if (followsVars) c.watchVars();
+    if (unresolvedRefs.length) c.warn(`No usable value for ${unresolvedRefs.join(', ')} from the Variables node (it is missing, or it is not a single number or expression), so ${unresolvedRefs.length > 1 ? 'they are' : 'it is'} left as ${unresolvedRefs.length > 1 ? 'symbols' : 'a symbol'} in the entries.`);
     const cat = laCat(c.params), vdef = laVecOp(c.params);
     const vec: VecSpec | undefined = cat === 'vector' ? {
       op: vdef.id, items: list, a: c.str('a'), b: c.str('b'), c: c.str('c'), d: c.str('d'), scalar: c.str('s'), coeffs: c.str('vc'), p: c.str('vp'), weights: c.str('vw'), angle: c.num('vang'),
