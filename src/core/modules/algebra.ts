@@ -14,8 +14,11 @@ import { parseDec, type Dec } from '../decimal';
 import * as D from '../decmath';
 import { tr } from '../../i18n';
 import * as A from '../algebra';
+import { ENGINE_W } from './engines';
 import type { Category, Need, OpDef } from '../algebra';
 
+/** The node: the Engines' width, and the height of the header, one statement and a note line (grown for its setting pins like every module). */
+export const ALGEBRA_DIM = { w: ENGINE_W, h: 168 };
 const ALG_CATS = A.CATEGORIES.map(([c]) => c);
 export const algCat = (p: Params): Category => (ALG_CATS.includes(p.cat as Category) ? (p.cat as Category) : 'evaluate');
 /** The operation in effect: the chosen one when it belongs to the chosen category, otherwise the category's first. */
@@ -88,7 +91,9 @@ function valueOf(r: A.OpResult): Dec | undefined {
 }
 
 const algebra: ModuleDef = {
-  type: 'engine-algebra', name: 'Algebra', caption: 'Algebra Engine', category: 'Engines', family: 'engine', glyph: 'x=', size: 'wide', source: true,
+  type: 'engine-algebra', name: 'Algebra', caption: 'Algebra Engine', category: 'Engines', family: 'engine', glyph: 'x=', size: 'square', source: true,
+  // The same width as the Linear Algebra and Calculus Engines (ENGINE_W) and the library card of a square module; the expression and its result are set like Linear Algebra's.
+  dim: ALGEBRA_DIM,
   keywords: 'algebra cas symbolic exact fraction rational solve equation inequality system linear nonlinear zeros roots factor expand simplify common denominator partial fraction polynomial quotient remainder gcd lcm coefficients degree complex real imaginary conjugate argument magnitude trigonometry identity differential equation ode numerical approximate decimal degree radian prime factorial',
   inputs: [],
   outputs: [

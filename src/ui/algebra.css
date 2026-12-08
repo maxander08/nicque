@@ -1,9 +1,22 @@
-/* Algebra Engine face (AlgebraFace.tsx). Node world: reads only the --n-* tokens of ui/tokens.css, like every other node face. */
-.alg { width: 100%; height: 100%; min-width: 0; display: flex; flex-direction: column; gap: var(--n-stack-media); color: #fff; }
-.alg-op { flex: none; display: flex; align-items: baseline; gap: var(--n-title-gap); min-width: 0; font-size: var(--n-fs-caption); line-height: var(--n-lh-meta); color: var(--c); }
-.alg-op .t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.alg-op .approx { flex: none; font-size: var(--n-fs-caps); opacity: 0.8; }
-.alg-rows { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: var(--n-stack); overflow: hidden; }
-.alg-rows svg.nes { flex: none; max-width: 100%; height: auto; }
-.alg-none { font-size: var(--n-fs-body); color: var(--c); opacity: 0.7; }
-.alg-more, .alg-note { flex: none; max-width: 100%; font-size: var(--n-fs-meta); line-height: var(--n-lh-meta); color: var(--c); opacity: 0.75; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Algebra Engine face (AlgebraFace.tsx). Node world: reads only the --n-* tokens of ui/tokens.css and the shared Engine geometry of
+   nes/nes.css “Engine faces” (.eng-face, .eng-expr, .la-eq, .calc-line, .eng-res), like the Linear Algebra and Calculus faces.
+   Only what is specific to this face is here: a pane without a button gutter, and the note line. */
+
+/* The expression pane keeps the Engines' centring, with a small side padding in place of the button gutter. */
+.eng-face.alg-face .eng-expr.alg-body { padding: 0 4px; gap: var(--n-stack-media, 4px); }
+.alg-main { flex: 1 1 0; min-height: 0; width: 100%; min-width: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.alg-stack { display: flex; flex-direction: column; align-items: center; justify-content: safe center; width: 100%; min-width: 0; }
+.alg-stack .calc-line { min-width: 0; max-width: 100%; }
+.alg-stack .calc-line.la-lhs { color: var(--c, #fff); }
+.alg-none { font-size: var(--n-fs-body, 12px); line-height: 1; color: #ffffff80; }
+/* One quiet line under the statement: the first note, or “+n more”. */
+.alg-note { flex: none; max-width: 100%; font-size: var(--n-fs-meta, 10px); line-height: var(--n-lh-meta, 14px); color: #ffffff80; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; }
+
+/* The header: the operation sits in the upper right like the Linear Algebra Engine's mode (.meter-num), and may not push the title out. */
+.node.alg-node .node-title .t { flex: none; }
+.node.alg-node .node-title .meter-num { flex: 0 1 auto; }
+.node.alg-node .node-title .meter-num .approx { margin-right: 3px; }
+
+/* The library preview: a short symbolic statement, set like the Linear Algebra preview (a la-main with NES mathematics). */
+.alg-ph { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; width: 100%; height: 100%; min-height: 40px; overflow: hidden; color: #fff; }
+.alg-ph .alg-ph-in { color: var(--c, #fff); }

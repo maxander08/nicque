@@ -82,3 +82,10 @@ Edited by the installer:
   - The operation battery from this document.
   - Setting-pin visibility per operation.
   - Persistence of params across save and reload.
+
+## 7. Face and library card (layout)
+
+- **Size.** The module is a `square` module (the library card is the same 144 × 132 preview as the Calculus and Linear Algebra cards) whose node is `ALGEBRA_DIM` wide: the Engines' `ENGINE_W`, as tall as the header, one statement and a note line need, grown for its setting pins like every module. Nothing about the pins, settings or their persistence changed; node sizes are derived, not stored, so saved workspaces simply take the new size.
+- **Header.** The operation (“Evaluate”, “Solve” …, with ≈ for a decimal result) is drawn in the `.meter-num` slot at the upper right of the node title, the slot the Linear Algebra Engine uses for “det”. It is the same style and cannot push the title out (`.alg-node`).
+- **Face.** `AlgebraFace` is built on `EngineFace` and `LaLines`: the expression and its result are one NES statement (`3/4 + 5 = 23/4`), the result in the shared `--eng-result` colour. `=` is used when the result equals the expression, `→` when the expression uses an input variable (a value may have replaced it), `≈` for decimals. Solution sets, systems and several results are stacked instead (expression lines, then results, one size via `fitLines`). Exact fractions stay NES fractions throughout.
+- **Library preview.** A static symbolic placeholder (`x² − 5x + 6 = 0` over `x = 2, 3`, `ALG_PLACEHOLDER_*` in `NodeView.tsx`), typeset by NES like the Linear Algebra preview. It is never read by the module.

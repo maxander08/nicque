@@ -46,6 +46,7 @@ import { getLang, langInfo, normalizeLang, tr, trFace, trPlace } from '../i18n';
 import { fmtClockDate, fmtClockTime, fmtCountdown } from '../i18n/format';
 import { textGlyph } from './textGlyph';
 import { AlgebraFace } from './AlgebraFace';
+import { algOp } from '../core/modules/algebra';
 
 const CALC_VIEW_NEXT: Record<CalcView, CalcView> = { all: 'graph', graph: 'expr', expr: 'result', result: 'all' };
 const CALC_VIEW_NAME: Record<CalcView, string> = { all: 'Graph, expressions and results', graph: 'Graph only', expr: 'Expressions only', result: 'Results only' };
@@ -536,7 +537,7 @@ function NodeViewImpl({ node, def, selected, conn, prefix, ro }: Props) {
         {more && <div className="tk-sub clamp1">{Number(view.laps) > 0 ? tr('Lap {n} · {t}', { n: String(view.laps), t: String(view.lap) }) : ' '}</div>}
       </div>
     ); break;
-    case 'engine-algebra': body = <AlgebraFace view={view} params={params} />; break;
+    case 'engine-algebra': body = <AlgebraFace view={view} params={params} width={size.w} height={size.h} />; break;
     case 'comment': body = <div className="text-body note clamp3">{shownDefault('text', String(params.text ?? ''))}</div>; break;
     case 'sense': body = <Art kind="radial" level={view.level ?? 0.15} />; break;
     case 'knowledge': body = <Art kind="triangle" level={out('score') !== undefined ? Number(out('score')) : 0.3} />; break;
@@ -580,13 +581,15 @@ function NodeViewImpl({ node, def, selected, conn, prefix, ro }: Props) {
     : def.type === 'meter' && !view.plot && params.showNumber !== false
     ? (view.lastText !== undefined ? String(view.lastText) : view.last !== undefined ? String(view.last) : '')
     : def.type === 'engine-calculus' ? String(view.short ?? '')
-    : def.type === 'engine-linalg' ? trFace(String(view.short ?? '')) : '';
+    : def.type === 'engine-linalg' ? trFace(String(view.short ?? ''))
+    // The Algebra Engine names its operation in the same upper-right slot (“Evaluate”, “Solve” …), marked ≈ when the result is a decimal.
+    : def.type === 'engine-algebra' ? `${view.approx ? '≈ ' : ''}${tr(String(view.label ?? algOp(params).label))}` : '';
 
   // Base Data chips show the value they last emitted, so a converted Input shows as what it became.
   const chipText = (def.family === 'data' && typeof view.chip === 'string' ? view.chip : def.chip?.(params)) ?? '';
 
   const style = { transform: `translate(${node.x}px, ${node.y}px)`, width: size.w, height: size.h, ['--c' as string]: col } as React.CSSProperties;
-  const classes = ['node', `f-${def.family}`, chip ? 'chip' : '', sq ? 'sq' : '', `sz-${def.size}`, selected ? 'sel' : '', drop.over ? 'drop-over' : '', level === 'error' ? 'err' : level === 'warn' ? 'warn' : '', node.disabled || parked ? 'off' : ''].filter(Boolean).join(' ');
+  const classes = ['node', `f-${def.family}`, chip ? 'chip' : '', sq ? 'sq' : '', def.type === 'engine-algebra' ? 'alg-node' : '', `sz-${def.size}`, selected ? 'sel' : '', drop.over ? 'drop-over' : '', level === 'error' ? 'err' : level === 'warn' ? 'warn' : '', node.disabled || parked ? 'off' : ''].filter(Boolean).join(' ');
 
   const portEls = (dir: 'in' | 'out') => {
     const list = dir === 'in' ? def.inputs : def.outputs;
@@ -639,6 +642,9 @@ export { toText };
 const LA_PLACEHOLDER = [matrix(2, 2, ['1', '0', '0', '1'].map((v) => [num(v)]))];
 const VEC_PLACEHOLDER = [{ ...matrix(3, 1, ['1', '2', '3'].map((v) => [num(v)])), a: { r: 3, c: 1, d: '[', k: 'vec' } }];
 const EQ_PLACEHOLDER = fromPlain('y = sin(x)').row;
+// The Algebra Engine's library preview: a symbolic equation and its solution (static, not computed: the live face is AlgebraFace).
+const ALG_PLACEHOLDER_IN = fromPlain('x^2 - 5x + 6 = 0').row;
+const ALG_PLACEHOLDER_OUT = fromPlain('x = 2, 3').row;
 const EQ_CHIP = fromPlain('y=x').row;
 const PREVIEW_ART: Record<string, string> = { sense: 'radial', knowledge: 'triangle', imagination: 'lens', attention: 'frame', fear: 'cross', memory: 'dots', emotion: 'quad', reward: 'circle', decision: 'fork', state: 'cycle', compound: 'grid', audio: 'audio', haptic: 'haptic', light: 'light', notify: 'notify' };
 
@@ -666,6 +672,7 @@ export function PreviewNode({ def, scale = 0.78, fillH }: { def: ModuleDef; scal
   else if (def.type === 'actor-numfmt') body = <QuantityFace math text="1.235e+3" sub="" hideSub />;
   else if (def.type === 'actor-baseconv') body = <QuantityFace text="FF" sub="" hideSub plain />;
   else if (def.type === 'engine-linalg') body = <div className="la-main"><NesView row={LA_PLACEHOLDER} size={12} /></div>;
+  else if (def.type === 'engine-algebra') body = <div className="alg-ph" data-i18n-exempt="math"><span className="alg-ph-in"><NesView row={ALG_PLACEHOLDER_IN} size={12} /></span><span className="eng-res"><NesView row={ALG_PLACEHOLDER_OUT} size={12} /></span></div>;
   else if (def.type === 'matrix' || def.type === 'vector') body = <div className="text-body nes-obj"><NesView row={def.type === 'vector' ? VEC_PLACEHOLDER : LA_PLACEHOLDER} size={13} /></div>;
   else if (def.type === 'engine-calculus') body = <svg className="art meter" viewBox="0 0 100 40" preserveAspectRatio="none"><polyline points="0,30 14,27 28,15 40,8 52,13 66,27 80,33 100,24" fill="none" stroke="currentColor" strokeWidth="1.4" vectorEffect="non-scaling-stroke" /><polyline points="0,36 18,32 36,22 52,20 68,22 86,12 100,4" fill="none" stroke="#e6c48a" strokeWidth="1.4" vectorEffect="non-scaling-stroke" /></svg>;
   else if (def.type === 'graph2d') body = <svg className="art meter" viewBox="0 0 100 40" preserveAspectRatio="none"><polyline points="0,30 14,27 28,15 40,8 52,13 66,27 80,33 100,24" fill="none" stroke="currentColor" strokeWidth="1.4" vectorEffect="non-scaling-stroke" strokeLinejoin="round" /></svg>;

@@ -27,9 +27,9 @@ const RESERVE: Row = [op('='), id('?'), id('?'), id('?')];
  *  operation at the largest size that fits the node's content region (width and, when given, height), and only then does the type get smaller.
  *  On one line the two views are butted together and their facing side padding cancelled, so the “=” is spaced by the typesetter's own relation
  *  spacing and nothing else: the same clearance on both sides, and one baseline and one maths axis for the whole expression. */
-export function LaLines({ show, avail, availH, sizes = SIZES, dim }: { show: LaShow; avail: number; availH?: number; sizes?: number[]; dim?: boolean }) {
+export function LaLines({ show, avail, availH, sizes = SIZES, dim, rel = '=' }: { show: LaShow; avail: number; availH?: number; sizes?: number[]; dim?: boolean; /** The relation joining the operation to its result (the Algebra Engine also uses ≈ and →). */ rel?: string }) {
   const lay = useMemo(() => {
-    const rhs: Row = show.join ? [op('='), ...show.rhs] : show.rhs;
+    const rhs: Row = show.join ? [op(rel), ...show.rhs] : show.rhs;
     const at = (size: number) => {
       const a = typeset(show.lhs, size), b = typeset(rhs, size), pad = Math.max(2, size * 0.12);
       const ha = a.box.a + a.box.d + 2 * pad, hb = b.box.a + b.box.d + 2 * pad;
@@ -45,7 +45,7 @@ export function LaLines({ show, avail, availH, sizes = SIZES, dim }: { show: LaS
     for (const s of ladder) if (s >= (availH === undefined ? 0 : INLINE_MIN)) { const m = at(s); if (oneLine(m)) return { inline: true, m, rhs }; }
     for (const s of ladder) { const m = at(s); if (oneLine(m)) return { inline: true, m, rhs }; if (stacked(m)) return { inline: false, m, rhs }; }
     return { inline: false, m: at(ladder[ladder.length - 1]), rhs };
-  }, [show, avail, availH, sizes, dim]);
+  }, [show, avail, availH, sizes, dim, rel]);
   const { m, rhs } = lay;
   if (lay.inline) {
     // One svg for the whole equation: the operation and “= result” share a baseline, so the “=” is level with the middle of a matrix.
