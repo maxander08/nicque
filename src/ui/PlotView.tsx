@@ -5,6 +5,7 @@ import { useMemo, useRef, useState } from 'react';
 import { samplePlot, type EquationData, type Plot } from '../core/equation';
 import { EquationPlot } from './EquationPlot';
 import { GraphTools, svgPoint, useGraphGestures } from './useGraphGestures';
+import { fitEqual } from '../core/graphing/sample';
 
 interface Win { xMin: number; xMax: number; yMin: number; yMax: number }
 // the geometry of EquationPlot's full-size view
@@ -15,15 +16,19 @@ export function PlotView({ plot }: { plot: Plot }) {
   const box = useRef<HTMLDivElement>(null);
   const [win, setWin] = useState<Win | null>(null);
   // a different set of curves starts from its own window again
-  const key = plot.curves.map((c) => c.expr).join('\n');
+  const key = plot.curves.map((c) => c.expr).join('\n') + (plot.layers ? `\u0000${plot.mode}\u0000${plot.layers.map((l) => l.label).join('\n')}` : '');
   const keyRef = useRef(key);
   if (keyRef.current !== key) { keyRef.current = key; if (win) setWin(null); }
-  const base: Win = { xMin: plot.xMin, xMax: plot.xMax, yMin: plot.yMin, yMax: plot.yMax };
+  // A graph that carries its own mathematics (relations, curves…) is redrawn for whatever is in view; with equal axes its window is first fitted to this frame.
+  const raw: Win = { xMin: plot.xMin, xMax: plot.xMax, yMin: plot.yMin, yMax: plot.yMax };
+  const base: Win = plot.equal && plot.resample ? fitEqual(raw, IW / IH) : raw;
   const shown = useMemo<Plot>(() => {
+    if (plot.resample) return (win || plot.equal) ? plot.resample(win ?? base) ?? plot : plot;
     if (!win) return plot;
     const data: EquationData = { kind: 'nes', exprs: plot.curves.map((c) => c.expr), xMin: win.xMin, xMax: win.xMax, yMin: win.yMin, yMax: win.yMax, yAuto: false, samples: 800, t: plot.t };
     const r = samplePlot(data);
     return r.ok ? r.plot : plot;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [win, plot]);
   const svgOf = () => box.current?.querySelector('svg') as SVGSVGElement | null;
   const cur = () => win ?? base;

@@ -130,6 +130,11 @@ export function MeterWindow({ onClose }: { onClose: () => void }) {
         {plot && !surf && !vectors?.length && (
           <ul className="graph-legend">
             {plot.curves.map((c, i) => <li key={i}><i style={{ background: CURVE_COLORS[i % CURVE_COLORS.length] }} /><NesView row={fromPlain(c.expr).row} size={13} /></li>)}
+            {plot.layers?.filter((l) => l.kind !== 'fill').map((l, i) => {
+              const read = fromPlain(l.label);
+              return <li key={`g${i}`}><i style={{ background: CURVE_COLORS[(l.color ?? plot.curves.length + i) % CURVE_COLORS.length] }} />{read.error || l.label.includes('·') ? <span>{l.label}</span> : <NesView row={read.row} size={13} />}</li>;
+            })}
+            {plot.notes?.map((n, i) => <li key={`n${i}`} className="muted">{tr(n)}</li>)}
             <li className="muted">x ∈ [{fmtNum(plot.xMin)}, {fmtNum(plot.xMax)}] · y ∈ [{fmtNum(plot.yMin, 3)}, {fmtNum(plot.yMax, 3)}]{plot.usesT ? ` · t = ${fmtNum(plot.t, 2)} s` : ''}</li>
           </ul>
         )}

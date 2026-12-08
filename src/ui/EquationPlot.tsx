@@ -46,7 +46,7 @@ export function EquationPlot({ plot, detail = false, className }: { plot: Plot; 
   const allX = detail ? niceTicks(plot.xMin, plot.xMax, 8) : [], allY = detail ? niceTicks(plot.yMin, plot.yMax, 6) : [];
   const xt = thinTicks(allX, X, Math.max(...allX.map((v) => labelWidth(fmtNum(v, 2), fs)), 0) + 10);
   const yt = thinTicks([...allY].reverse(), (v) => -Y(v), fs * 1.7).reverse();
-  const title = `${plot.curves.map((c) => c.expr).join(' ; ')}  ·  x ∈ [${fmtNum(plot.xMin)}, ${fmtNum(plot.xMax)}]  ·  y ∈ [${fmtNum(plot.yMin, 2)}, ${fmtNum(plot.yMax, 2)}]`;
+  const title = `${[...plot.curves.map((c) => c.expr), ...(plot.layers ?? []).filter((l) => l.kind !== 'fill').map((l) => l.label)].join(' ; ')}  ·  x ∈ [${fmtNum(plot.xMin)}, ${fmtNum(plot.xMax)}]  ·  y ∈ [${fmtNum(plot.yMin, 2)}, ${fmtNum(plot.yMax, 2)}]`;
   const clipId = `plotclip-${detail ? 'd' : 'n'}`;
   const axisProps = { stroke: AXIS, strokeOpacity: AXIS_OPACITY, strokeWidth: 1, vectorEffect: 'non-scaling-stroke' as const };
 
@@ -63,7 +63,51 @@ export function EquationPlot({ plot, detail = false, className }: { plot: Plot; 
         {plot.curves.map((c, i) => (
           <path key={i} d={pathFor(c.ys, plot, X, Y)} fill="none" stroke={CURVE_COLORS[i % CURVE_COLORS.length]} strokeWidth={detail ? 2 : 1.4} vectorEffect="non-scaling-stroke" strokeLinejoin="round" strokeLinecap="round" />
         ))}
+        {plot.layers && <GeometryLayers plot={plot} X={X} Y={Y} detail={detail} />}
       </g>
     </svg>
+  );
+}
+
+const f2 = (v: number) => (Math.round(v * 100) / 100).toString();
+
+/** The geometry of the graph types beyond y = ƒ(x): traced curves (runs are never joined to each other), shaded regions and discrete points. */
+function GeometryLayers({ plot, X, Y, detail }: { plot: Plot; X: (x: number) => number; Y: (y: number) => number; detail: boolean }) {
+  let series = plot.curves.length;
+  const w = detail ? 2 : 1.4;
+  return (
+    <>
+      {plot.layers!.map((l, i) => {
+        if (l.kind === 'fill') {
+          const d = [];
+          for (let k = 0; k + 3 < l.rects.length; k += 4) d.push(`M${f2(X(l.rects[k]!))} ${f2(Y(l.rects[k + 3]!))}H${f2(X(l.rects[k + 2]!))}V${f2(Y(l.rects[k + 1]!))}H${f2(X(l.rects[k]!))}Z`);
+          return <path key={i} className="eq-fill" d={d.join('')} fill={CURVE_COLORS[(l.color ?? 0) % CURVE_COLORS.length]} fillOpacity={0.2} stroke="none" />;
+        }
+        const color = CURVE_COLORS[(l.color ?? series++) % CURVE_COLORS.length];
+        if (l.kind === 'lines') {
+          const d = l.runs.map((r, ri) => {
+            let s = '';
+            for (let k = 0; k + 1 < r.length; k += 2) s += `${k === 0 ? 'M' : 'L'}${f2(X(r[k]!))} ${f2(Y(r[k + 1]!))}`;
+            return l.closed?.[ri] ? `${s}Z` : s;
+          }).join('');
+          return <path key={i} className="eq-curve" d={d} fill="none" stroke={color} strokeWidth={w} strokeDasharray={l.dashed ? '5 4' : undefined} vectorEffect="non-scaling-stroke" strokeLinejoin="round" strokeLinecap="round" />;
+        }
+        // discrete points: a round dot made from a zero-length stroke, so a stretched compact frame cannot turn it into an ellipse
+        let dots = '', stems = '', join = '';
+        for (let k = 0; k + 1 < l.pts.length; k += 2) {
+          const px = f2(X(l.pts[k]!)), py = f2(Y(l.pts[k + 1]!));
+          dots += `M${px} ${py}h0`;
+          if (l.stems) stems += `M${px} ${f2(Y(0))}L${px} ${py}`;
+          if (l.connect) join += `${k === 0 ? 'M' : 'L'}${px} ${py}`;
+        }
+        return (
+          <g key={i} className="eq-points" stroke={color} fill="none" vectorEffect="non-scaling-stroke" strokeLinecap="round">
+            {stems && <path d={stems} strokeWidth={1} vectorEffect="non-scaling-stroke" strokeOpacity={0.7} />}
+            {join && <path d={join} strokeWidth={w} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />}
+            <path d={dots} strokeWidth={detail ? 6 : 3.4} vectorEffect="non-scaling-stroke" />
+          </g>
+        );
+      })}
+    </>
   );
 }

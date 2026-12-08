@@ -306,6 +306,21 @@ export interface Curve {
   /** y at each sample; null where the function is undefined (gaps in the line). */
   ys: (number | null)[];
 }
+/** The visible part of the plane. */
+export interface Win { xMin: number; xMax: number; yMin: number; yMax: number }
+
+/**
+ * Rendered geometry of the graph modes beyond y = f(x): numbers only (the mathematics stays NES, in the node). Coordinates are flat
+ * [x0, y0, x1, y1, …] arrays in graph units, so a layer is cheap to keep and to draw.
+ *   lines   runs of connected points; a gap between runs is never bridged (a branch, a discontinuity, an undefined region)
+ *   points  discrete points (a sequence, the samples of a solution); `stems` drops a line to the axis, `connect` joins them
+ *   fill    axis-aligned rectangles that tile the solution region of an inequality
+ */
+export type Layer =
+  | { kind: 'lines'; label: string; runs: number[][]; dashed?: boolean; closed?: boolean[]; color?: number }
+  | { kind: 'points'; label: string; pts: number[]; stems?: boolean; connect?: boolean; color?: number }
+  | { kind: 'fill'; label: string; rects: number[]; color?: number };
+
 export interface Plot {
   xMin: number;
   xMax: number;
@@ -314,6 +329,16 @@ export interface Plot {
   curves: Curve[];
   t: number;
   usesT: boolean;
+  /** Geometry of the non-function graph modes. Drawn after `curves`. */
+  layers?: Layer[];
+  /** The mode that made this plot (absent for y = f(x) from an Equation). */
+  mode?: string;
+  /** Equal scale on both axes: a circle is round. The window is fitted to the shape of the drawing area. */
+  equal?: boolean;
+  /** Redo the same graph for another window (pan, zoom, a different drawing area). Pure and bounded; absent for plots that carry no maths of their own. */
+  resample?: (w: Win) => Plot | null;
+  /** Plain notes about what was drawn (numerical solver, undefined regions…), shown with the legend. */
+  notes?: string[];
 }
 
 /** Sample every curve and choose a y range. Returns an error message instead when anything cannot be plotted. */

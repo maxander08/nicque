@@ -173,6 +173,18 @@ x = 0 and y = 0. Click the expand icon on the Meter for a full-size view with ti
 - The optional **X** input and the **y(x)** output evaluate the first equation at a point, so an Equation can also act like a Math-style node.
 - A small hand-written evaluator does the parsing, with no `eval` and no `Function`. Errors name the problem.
 
+#### Graph types
+
+The **2D Graph** draws more than y = ƒ(x). Pick a **Category** and a **Graph type** in its settings:
+
+* **Functions**: *Function* (the connected Equation, or a function with parameters written in the node) and *Relation* (`x^2 + y^2 = 25`, `x*y = 4`, `y^2 = x^3 - x`, inequalities such as `y > x^2`, shaded).
+* **Equation templates**: Line, Parabola, Circle, Ellipse, Hyperbola and General conic. Fill in the parameters (each has a setting pin); the node builds the exact relation and emits it on its **Relation** output. Ellipses, hyperbolas and parabolas can be rotated.
+* **Coordinate modes**: *Parametric* (`x(t)`, `y(t)`) and *Polar* (`r(θ)`), in radians or degrees.
+* **Discrete mathematics**: *Sequence*, explicit `aₙ = ƒ(n)` or recursive `aₙ₊₁ = g(n, a, b)` with initial terms, drawn as points, stems or connected points, with exact terms.
+* **Differential equations**: `y′ = ƒ(x, y)` or `y″ = ƒ(x, y, y′)` with one or several initial values, solved numerically (adaptive Runge–Kutta 5(4) or fixed-step RK4) and labelled as numerical.
+
+Names that are not coordinates are parameters: one setting and pin each (a typed exact value, a signal, or a Variables-node value). How it works, the numerical decisions and the limits are in [docs/graphing.md](docs/graphing.md).
+
 ### Exact decimals
 
 Numbers keep every digit you give them. Nothing in the data flow rounds to a fixed number of places. That only
