@@ -12,6 +12,7 @@ import { quantities } from './modules/quantities';
 import { files } from './modules/files';
 import { actors } from './modules/actors';
 import { engines } from './modules/engines';
+import { algebraEngine } from './modules/algebra';
 import { logic } from './modules/logic';
 import { gates } from './modules/gates';
 import { workspace } from './modules/workspace';
@@ -52,7 +53,7 @@ const compoundShell: ModuleDef = {
 
 // The 2D Graph and the 3D Graph sit in the Behavior section straight after the Projector and the Meter Display (the library lists modules in this order).
 const behaviorsWithGraphs: ModuleDef[] = (() => { const i = behaviors.findIndex((m) => m.type === 'meter'); return [...behaviors.slice(0, i + 1), graph2d, graph3d, ...behaviors.slice(i + 1)]; })();
-export const MODULES: ModuleDef[] = [...sensors, ...nuclei, ...thirdParty, ...behaviorsWithGraphs, ...places, ...nodes, ...strmods, ...baseData, ...logic, ...gates, ...timekeeping, ...quantities, ...files, ...actors, ...engines, ...info, ...workspace];
+export const MODULES: ModuleDef[] = [...sensors, ...nuclei, ...thirdParty, ...behaviorsWithGraphs, ...places, ...nodes, ...strmods, ...baseData, ...logic, ...gates, ...timekeeping, ...quantities, ...files, ...actors, ...engines, algebraEngine, ...info, ...workspace];
 const BY_TYPE = new Map(MODULES.map((m) => [m.type, m]));
 /** Library view: the modules with their text in the current language. */
 export const localizedModules = (): ModuleDef[] => MODULES.map(localizeDef);

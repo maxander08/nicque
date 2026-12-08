@@ -45,6 +45,7 @@ import type { FileKindId } from '../core/files';
 import { getLang, langInfo, normalizeLang, tr, trFace, trPlace } from '../i18n';
 import { fmtClockDate, fmtClockTime, fmtCountdown } from '../i18n/format';
 import { textGlyph } from './textGlyph';
+import { AlgebraFace } from './AlgebraFace';
 
 const CALC_VIEW_NEXT: Record<CalcView, CalcView> = { all: 'graph', graph: 'expr', expr: 'result', result: 'all' };
 const CALC_VIEW_NAME: Record<CalcView, string> = { all: 'Graph, expressions and results', graph: 'Graph only', expr: 'Expressions only', result: 'Results only' };
@@ -535,6 +536,7 @@ function NodeViewImpl({ node, def, selected, conn, prefix, ro }: Props) {
         {more && <div className="tk-sub clamp1">{Number(view.laps) > 0 ? tr('Lap {n} · {t}', { n: String(view.laps), t: String(view.lap) }) : ' '}</div>}
       </div>
     ); break;
+    case 'engine-algebra': body = <AlgebraFace view={view} params={params} />; break;
     case 'comment': body = <div className="text-body note clamp3">{shownDefault('text', String(params.text ?? ''))}</div>; break;
     case 'sense': body = <Art kind="radial" level={view.level ?? 0.15} />; break;
     case 'knowledge': body = <Art kind="triangle" level={out('score') !== undefined ? Number(out('score')) : 0.3} />; break;

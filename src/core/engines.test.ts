@@ -31,7 +31,7 @@ describe('Engines in the library', () => {
   it('has its own section after the Actors, with the Calculus module in it', () => {
     expect(CATEGORIES).toContain('Engines');
     expect(CATEGORIES.indexOf('Engines')).toBe(CATEGORIES.indexOf('Actors') + 1);
-    expect(MODULES.filter((m) => m.category === 'Engines').map((m) => m.type)).toEqual(['engine-calculus', 'engine-linalg']);
+    expect(MODULES.filter((m) => m.category === 'Engines').map((m) => m.type)).toEqual(['engine-calculus', 'engine-linalg', 'engine-algebra']);
     expect(MODULES.find((m) => m.type === 'engine-calculus')!.family).toBe('engine');
   });
   it('is a Meter-sized module with an Equation input and a graph output', () => {

@@ -34,3 +34,7 @@ const base: Record<string, string> = { ...rangesHans, ...graphsHans, ...vectors,
 export const unitKeysAdded: Set<string> = new Set(Object.keys(units).filter((k) => !(k in base)));
 
 export const zhHans: Record<string, string> = { ...base, ...Object.fromEntries([...unitKeysAdded].map((k) => [k, units[k]])) };
+
+// Added by hand: the Algebra Engine. Only keys that are not there yet, so no existing wording changes.
+import { algebraHans } from './hans/algebra';
+for (const [k, v] of Object.entries(algebraHans)) if (!(k in zhHans)) zhHans[k] = v;

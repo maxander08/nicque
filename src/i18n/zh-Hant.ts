@@ -5321,3 +5321,7 @@ export const zhHant: Record<string, string> = {
 Object.assign(zhHant, graphsHant);
 // Added by hand: the infinity switches under minimum / maximum limits.
 Object.assign(zhHant, rangesHant);
+
+// Added by hand: the Algebra Engine. Only keys that are not there yet, so no existing wording changes.
+import { algebraHant } from './hans/algebra';
+for (const [k, v] of Object.entries(algebraHant)) if (!(k in zhHant)) zhHant[k] = v;
