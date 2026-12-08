@@ -11,7 +11,7 @@ import { DecError } from './decmath';
 import { boundPeriod } from './exactqty';
 import type { Algebra } from './equation';
 
-export interface ExactVars { x: Dec; t: Dec }
+export interface ExactVars { x: Dec; t: Dec; /** every other variable by name; a name missing here is unresolved */ env?: Record<string, Dec> }
 export type ExactFn = (v: ExactVars) => Dec;
 
 const dec = (s: string): Dec => { const r = parseDec(s); if (!r.ok) throw new DecError(r.error); return r.dec; };
@@ -115,6 +115,7 @@ export function exactAlgebra(P: number = D.DEFAULT_PRECISION): Algebra<ExactFn> 
     num: (s) => { const d = dec(s); return () => d; },
     x: () => (v) => v.x,
     t: () => (v) => v.t,
+    v: (name) => (v) => { const c = v.env?.[name]; if (c === undefined) throw new DecError(`“${name}” has no value yet.`); return c; },
     konst: (name) => { let c: Dec | undefined; return () => (c ??= consts[name]()); },
     neg: (a) => (v) => D.neg(a(v)),
     add: (a, b) => (v) => D.add(a(v), b(v)),

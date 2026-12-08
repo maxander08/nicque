@@ -1,7 +1,8 @@
 // Full-size windows for the Meter, Image, Map and Globe, opened from the expand button on the node just like the Projector's. Each opens on
 // the node's runtime id (the dialog argument) and follows it while the program runs. Every window has the same “full screen” button as the
 // Projector's, which takes the browser itself to full screen.
-import { useMemo, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
+import { GraphToolsSlot } from './useGraphGestures';
 import type { Plot } from '../core/equation';
 import { fmtCoords, placeLabel, type Place } from '../core/geo';
 import { fmtNum, isImage, unitFraction } from '../core/util';
@@ -107,11 +108,13 @@ export function MeterWindow({ onClose }: { onClose: () => void }) {
   const surf = view.surf as SurfaceSet | undefined;
   const vectors = view.vectors as PlotVector[] | undefined;
   const hist = view.hist as number[] | undefined;
+  const [toolsSlot, setToolsSlot] = useState<HTMLElement | null>(null);
   const series = view.series as FileSeries | undefined;
   const stats = useMemo(() => (hist && hist.length ? { last: hist[hist.length - 1], min: Math.min(...hist), max: Math.max(...hist), n: hist.length } : null), [hist]);
   return (
     <FullWindow title={tr('Graph')} label={tr('Meter, full size')} onClose={onClose}>
       <div className="pw-col">
+        <GraphToolsSlot.Provider value={toolsSlot}>
         <div className="graph-full" aria-live="polite" style={{ flex: '1 1 auto', minHeight: 0 }}>
           {vectors?.length ? <VectorPlot vectors={vectors} dim={view.dim === '3d' ? '3d' : '2d'} detail />
             : surf ? <Surface3D surf={surf} detail />
@@ -120,6 +123,8 @@ export function MeterWindow({ onClose }: { onClose: () => void }) {
             : stats ? <History hist={hist!} auto={params.auto !== false} />
             : <p className="muted">{running ? tr('Nothing has arrived at this Meter yet.') : tr('Press Run to see what this Meter receives.')}</p>}
         </div>
+        </GraphToolsSlot.Provider>
+        <div className="gv-slot" ref={setToolsSlot} />
         {vectors?.length ? <VectorLegend vectors={vectors} /> : null}
         {surf && !vectors?.length && (
           <ul className="graph-legend">

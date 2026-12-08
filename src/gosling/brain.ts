@@ -700,7 +700,7 @@ function mathIntent(raw: string): Reply | null {
   if (!/[+\-*/^%]|sqrt|sin|cos|tan|log|ln|exp|abs|pow/.test(s)) return null;
   if (/[a-z]{3,}/.test(s.replace(/sqrt|sin|cos|tan|asin|acos|atan|log10|log2|log|ln|exp|abs|pow|floor|ceil|round|min|max|pi|tau|phi/g, ''))) return null;
   const c = compileExpr(s);
-  if (!c.ok) return null;
+  if (!c.ok || c.free.length) return null;
   const v = c.fn({ x: 0, t: 0 });
   if (!Number.isFinite(v)) return { text: 'That doesn’t come out as a finite number (division by zero, perhaps).' };
   return { text: `${s.replace(/\*/g, '×').replace(/\//g, '÷')} = **${Number(v.toPrecision(12))}**` };

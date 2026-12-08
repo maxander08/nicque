@@ -3,6 +3,7 @@ import { clamp, fmtNum, toBool, toNum, toText } from '../util';
 import { exactText, leadExp, packDec, sameValue, toPlain, type Dec } from '../decimal';
 import * as D from '../decmath';
 import { DEFAULT_PRECISION, MAX_PRECISION, DecError, needDec, toDec } from '../decmath';
+import { unresolvedName } from '../ident';
 import { FUNCTION_NAMES, analyseRow, splitEquations, type EquationData, type RowInfo } from '../equation';
 import { fromPlain, toPlain as nesPlain } from '../../nes/convert';
 import { isObjectRow, nesObject, objectText } from '../nesobject';
@@ -519,7 +520,7 @@ export const nodes: ModuleDef[] = [
     inputs: [inp('x', 'X', 'num', 'Evaluate the first equation at this x for the y(x) output. Optional: the “Evaluate at x” setting is used when it isn’t connected.', 'top', true)],
     outputs: [out('eq', 'Equation', 'nes', 'The equation as an NES object: fractions, powers, roots, matrices and vectors are kept as structure, with the plot range and time. Route it to a Meter to see its graph, to a Calculus Engine to work on it, or to a Projector to read it.'), out('text', 'Equation text', 'text', 'The equation as text: the expressions as typed, one per line.'), out('y', 'y(x)', 'num', 'Value of the first equation at x.', 'right'), out('yn', 'y(x) (NES)', 'nes', 'The value of the first equation at x as an NES object: the number itself, every digit kept, set as mathematics. It is a value, not the function: use the Equation output for the function. It can feed any pin that takes NES (an Equation, a Quantities module, a Projector).', 'right')],
     params: [
-      { ...(txt('expr', 'Equation', 'sin(x)', `Any expression in x (and t, the simulation time in seconds). Put one equation on each line, or split them with “;”, to graph several curves. A leading “y =” is fine. Functions: ${FUNCTION_NAMES.join(', ')}. Constants: pi, e, tau, phi. Operators: + − * / ^ %, and you can leave out the multiplication sign in things like 2x or 3sin(x).`, { multiline: true, maxLength: 6000, placeholder: 'y = sin(x)' })), noVars: ['x', 't'], nesKey: 'nes', nesMulti: true, pinType: 'nes' } as ParamDef,
+      { ...(txt('expr', 'Equation', 'sin(x)', `Any expression in x (and t, the simulation time in seconds). Put one equation on each line, or split them with “;”, to graph several curves. A leading “y =” is fine. Functions: ${FUNCTION_NAMES.join(', ')}. Constants: pi, e, tau, phi. Any other name (y, ax, velocity, theta …) is a variable of your own, and a name is read whole: ax is one variable, not a×x. Operators: + − * / ^ %. Always write multiplication: a*x, x*(x+1). Only a number may sit directly in front of a name, function or bracket (2x, 3sin(x)).`, { multiline: true, maxLength: 6000, placeholder: 'y = sin(x)' })), noVars: ['x', 't'], nesKey: 'nes', nesMulti: true, pinType: 'nes' } as ParamDef,
       { ...txt('nes', 'Equation structure', '', 'The structured form (NES) of the equations, kept next to the text so a saved project remembers fractions, powers and roots exactly. Only used while it agrees with the text.', { maxLength: 400000 }), hidden: true },
       num('xMin', 'x min', -10, -1e6, 1e6, 0.1, 'The left edge of the graph.'),
       num('xMax', 'x max', 10, -1e6, 1e6, 0.1, 'The right edge of the graph. It has to be greater than x min.'),
@@ -551,7 +552,10 @@ export const nodes: ModuleDef[] = [
       const data: EquationData = { kind: 'nes', exprs, nes, xMin: c.num('xMin'), xMax: c.num('xMax'), yMin: c.num('yMin'), yMax: c.num('yMax'), yAuto: c.bool('yAuto'), samples: c.num('samples'), t };
       c.emit('eq', data);
       c.emit('text', objects.some(Boolean) ? objectText(nes).join('\n') : exprs.join('\n'));
-      const first = fns.findIndex(Boolean);
+      // A name with no value is an unresolved symbol, not a mistake: the equation is kept and sent on as it is; only the number waits for a value.
+      const unresolved = [...new Set(fns.flatMap((f) => f?.free ?? []))];
+      if (unresolved.length) c.warn(unresolvedName(unresolved));
+      const first = unresolved.length ? -1 : fns.findIndex(Boolean);
       if (first < 0) { c.emit('y', undefined); c.emit('yn', undefined); c.view({ count: exprs.length }); return; }
       // y(x) is worked out on exact decimals (every digit of x and of the answer is kept); the plot is sampled in doubles.
       const xd = c.has('x') ? toDec(c.get('x')) ?? D.ZERO : c.dec('x');
@@ -569,7 +573,7 @@ export const nodes: ModuleDef[] = [
       summary: 'Stores one or more equations as data. Route its Equation output to a Meter to draw the graph.',
       runtime: 'The equation is edited only in the right sidebar (inspector); the node just displays it. Parses the expressions with a built-in safe evaluator (no scripts are run) and sends out them with the plot range. Meter samples them over x min…x max and draws the curves on dimmed gray axes. The y(x) output evaluates the first equation at the X input. Equations that use t re-evaluate every tick, so graphs animate in simulation time.',
       errors: ['A syntax error, unknown name, wrong number of arguments or empty equation gives an error that names the problem.', 'x max not greater than x min gives an error.', 'y(x) not being a finite number (for example sqrt of a negative) gives a warning and clears the y output; the graph shows a gap there.'],
-      examples: ['sin(x)', 'y = x^2 - 3x + 1', 'sin(x); cos(x) (two curves)', 'sin(x - 2t) (a travelling wave)', 'exp(-x^2/4) * cos(3x)'],
+      examples: ['sin(x)', 'y = x^2 - 3x + 1', 'sin(x); cos(x) (two curves)', 'sin(x - 2t) (a travelling wave)', 'exp(-x^2/4) * cos(3*x)', 'a*x + b'],
     },
   },
   {

@@ -4,6 +4,7 @@
 import { AlgebraError, parseQ } from './rational';
 import * as X from './expr';
 import type { Expr, RelOp } from './expr';
+import { missingMultiply } from '../ident';
 
 export const FUNCTIONS = new Set([
   'sin', 'cos', 'tan', 'sec', 'csc', 'cot', 'asin', 'acos', 'atan', 'sinh', 'cosh', 'tanh', 'exp', 'ln', 'log', 'log10', 'log2', 'sqrt', 'cbrt', 'root',
@@ -22,7 +23,7 @@ function tokenize(src: string): Tok[] {
     const rest = src.slice(i);
     const m = /^(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+(?![A-Za-z_]))?/.exec(rest);
     if (m) { out.push({ k: 'num', v: m[0] }); i += m[0].length; continue; }
-    const id = /^[\p{L}][\p{L}\p{N}_]*/u.exec(rest);
+    const id = /^[\p{L}][\p{L}\p{Nd}_]*/u.exec(rest);
     if (id && id[0] !== 'π') { out.push({ k: 'id', v: id[0] }); i += id[0].length; continue; }
     const two = rest.slice(0, 2);
     if (['<=', '>=', '!=', '==', '**'].includes(two)) { out.push({ k: 'op', v: two === '**' ? '^' : two }); i += 2; continue; }
@@ -71,12 +72,19 @@ export function parse(text: string, o: ParseOptions = {}): Expr {
     }
     return terms.length === 1 ? terms[0]! : { k: 'add', t: terms };
   };
+  // Multiplication is written (a*x, x*(x+1)); the one shorthand kept is a number directly before a name, function or bracket (2x, 3sin(x)).
   const term = (): Expr => {
+    let from = p;
     const fs = [unary()];
     for (;;) {
-      if (isOp('*')) { p++; fs.push(unary()); }
-      else if (isOp('/')) { p++; fs.push({ k: 'pow', b: unary(), e: X.MINUS_ONE }); }
-      else if (startsOperand() && !(isOp('|') && pipeDepth > 0)) fs.push(power());
+      const lastWasNumber = p - from === 1 && toks[from]!.k === 'num';
+      from = p;
+      if (isOp('*')) { p++; from = p; fs.push(unary()); }
+      else if (isOp('/')) { p++; from = -9; fs.push({ k: 'pow', b: unary(), e: X.MINUS_ONE }); }
+      else if (startsOperand() && !(isOp('|') && pipeDepth > 0)) {
+        if (!lastWasNumber || peek().k === 'num') throw new AlgebraError(missingMultiply(toks[p - 1]!.v, peek().v), 'invalid');
+        fs.push(power());
+      }
       else break;
     }
     return fs.length === 1 ? fs[0]! : { k: 'mul', f: fs };
@@ -138,7 +146,7 @@ export function parse(text: string, o: ParseOptions = {}): Expr {
       if (low === 'inf' || low === 'infinity') return { k: 'inf', s: 1 };
       if (low === 'tau') return { k: 'mul', f: [X.TWO, X.PI] };
       if (low === 'phi') return { k: 'mul', f: [X.HALF, { k: 'add', t: [X.ONE, { k: 'fn', f: 'sqrt', a: [X.int(5)] }] }] };
-      // a longer name followed by brackets is a function of its own (f(x)); a single letter followed by brackets is a product: x(x + 1)
+      // a longer name followed by brackets is a function of its own (f(x)); a single letter followed by brackets is not a product: write x * (x + 1)
       if (name.length > 1 && isOp('(') && !/_/.test(name)) return { k: 'fn', f: name, a: args() };
       return X.sym(name);
     }
@@ -157,10 +165,10 @@ export function parseList(text: string, o: ParseOptions = {}): Expr[] {
 /** A list of names: “x, y” → ['x', 'y']. */
 export function parseNames(text: string): string[] {
   const out = text.split(/[,\s;]+/).map((s) => s.trim()).filter(Boolean);
-  for (const n of out) if (!/^[\p{L}][\p{L}\p{N}_]*$/u.test(n)) throw new AlgebraError(`“${n}” is not a variable name.`, 'invalid');
+  for (const n of out) if (!/^[\p{L}][\p{L}\p{Nd}_]*$/u.test(n)) throw new AlgebraError(`“${n}” is not a variable name.`, 'invalid');
   return out;
 }
 /** Like parseNames, but for reading a setting while the pins are being worked out: a name that is not valid (still being typed) is skipped, never an error. */
 export function parseNamesSafe(text: string): string[] {
-  return text.split(/[,\s;]+/).map((x) => x.trim()).filter((n) => /^[\p{L}][\p{L}\p{N}_]*$/u.test(n));
+  return text.split(/[,\s;]+/).map((x) => x.trim()).filter((n) => /^[\p{L}][\p{L}\p{Nd}_]*$/u.test(n));
 }

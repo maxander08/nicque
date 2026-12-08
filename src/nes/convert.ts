@@ -3,6 +3,7 @@
 
 import { SET_TEX, SYM_CHARS, SYM_REL, SYM_BIN, SYM_TEX, SYM_TEX_BACK, SYM_SETS } from './symbols';
 import { CONSTS, N, V, F, bin, neg, derivative, type Ast } from '../core/calcexpr';
+import { missingMultiply, nameRunLength } from '../core/ident';
 import { CONST_NAMES, FUNCTION_LIST, GREEK_NAMES, GREEK_TO_NAME, cst, fn, frac, group, id, isRefNode, num, op, pow, root, slotsOf, sub, type Node, type Row, cases, matrix, big, lim, type BigKind } from './model';
 
 export class NesUnsupported extends Error {}
@@ -47,14 +48,23 @@ export function nesToAst(row: Row, o: AstOpts = {}): Ast {
       if (v === '+') { p++; l = bin('+', l, term()); } else if (v === '−' || v === '-') { p++; l = bin('-', l, term()); } else return l;
     }
   };
+  // Multiplication is written (a × x); the one shorthand kept is a number directly before a name, function or bracket (2x, 3sin(x)).
+  const shown = (n: Node | undefined) => (n ? n.v ?? n.t : '');
   const term = (): Ast => {
+    let from = p;
     let l = unary();
     for (;;) {
       const v = peekOp();
-      if (v && MUL.has(v)) { p++; l = bin('*', l, unary()); }
-      else if (v && DIV.has(v)) { p++; l = bin('/', l, unary()); }
-      else if (v === '%') { p++; l = F('mod', l, unary()); }
-      else if (startsOperand()) l = bin('*', l, unary());
+      const lastWasNumber = p - from === 1 && row[from].t === 'num';
+      const prev = row[p - 1];
+      from = p;
+      if (v && MUL.has(v)) { p++; from = p; l = bin('*', l, unary()); }
+      else if (v && DIV.has(v)) { p++; from = -9; l = bin('/', l, unary()); }
+      else if (v === '%') { p++; from = -9; l = F('mod', l, unary()); }
+      else if (startsOperand()) {
+        if (!lastWasNumber || row[p].t === 'num') throw new NesUnsupported(missingMultiply(shown(prev), shown(row[p])));
+        l = bin('*', l, unary());
+      }
       else return l;
     }
   };
@@ -79,10 +89,7 @@ export function nesToAst(row: Row, o: AstOpts = {}): Ast {
     const low = name.toLowerCase();
     if (low === 'inf' || low === 'infinity') return N(Infinity);
     if (low in CONSTS && !(o.vars?.has(name))) return o.keepConsts ? V(low) : N(CONSTS[low]);
-    if (name.length > 1 && o.vars && !o.vars.has(name) && [...name].every((ch) => o.vars!.has(ch))) {
-      const ls = [...name].map(V);
-      return ls.reduce((a, b) => bin('*', a, b));
-    }
+    // a name is read whole: ax is the variable ax, never a·x (and x is never found inside ax or x1)
     return V(name);
   };
   const atom = (): Ast => {
@@ -91,7 +98,13 @@ export function nesToAst(row: Row, o: AstOpts = {}): Ast {
     p++;
     switch (n.t) {
       case 'num': { const v = Number(n.v); if (!Number.isFinite(v)) throw new NesUnsupported(`“${n.v}” is not a number.`); return N(v); }
-      case 'id': return sym(latinName(n.v ?? ''));
+      case 'id': {
+        // letters that touch are ONE name (ax, velocity, x1): the editor stores them a node at a time
+        const len = n.a?.ref ? 1 : Math.max(1, nameRunLength(row, p - 1));
+        const whole = row.slice(p - 1, p - 1 + len).map((m) => latinName(m.v ?? '')).join('');
+        p += len - 1;
+        return sym(whole);
+      }
       case 'const': { const name = CONST_NAMES[n.v ?? ''] ?? n.v ?? ''; return name === 'inf' ? N(Infinity) : sym(name); }
       case 'unit': throw new NesUnsupported(`“${n.v}” is a unit. A unit says what an amount is measured in, so it is not calculated with here.`);
       case 'fn': {
@@ -181,6 +194,7 @@ export function toPlain(row: Row): string {
     const nx = row[i + 1];
     // a variable reference is a name of its own: whatever touches it is a product (number2 would be another name, number(2) a function call)
     if (nx && (isRefNode(n) || isRefNode(nx)) && (n.t === 'id' || n.t === 'const' || n.t === 'num') && (nx.t === 'id' || nx.t === 'const' || nx.t === 'fn' || nx.t === 'num' || (isRefNode(n) && nx.t === 'group'))) out += ' * ';
+    else if (nx && n.t === 'id' && nx.t === 'id') out += ''; // letters that touch are one name: ax stays ax
     else if (nx && (n.t === 'id' || n.t === 'const' || n.t === 'num') && (nx.t === 'id' || nx.t === 'const' || nx.t === 'fn') && n.t !== 'num') out += ' * ';
     else if (nx && n.t === 'num' && nx.t === 'num') out += ' * ';
     else if (nx && n.t === 'unit' && nx.t === 'unit') out += ' ';
@@ -201,7 +215,7 @@ function tokenizePlain(src: string): Tok[] {
     const rest = src.slice(i);
     const m = /^(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+(?![A-Za-z_]))?/.exec(rest);
     if (m) { out.push({ k: 'num', v: m[0] }); i += m[0].length; continue; }
-    const idm = /^[\p{L}][\p{L}\p{N}_]*/u.exec(rest);
+    const idm = /^[\p{L}][\p{L}\p{Nd}_]*/u.exec(rest);
     if (idm) { out.push({ k: 'id', v: idm[0] }); i += idm[0].length; continue; }
     const two = rest.slice(0, 2);
     if (REL_PLAIN[two]) { out.push({ k: 'op', v: REL_PLAIN[two] }); i += 2; continue; }
@@ -237,12 +251,21 @@ export function fromPlain(text: string): { row: Row; error?: string } {
       return out;
     };
     const product = (): Row => {
+      let from = p;
       let f: Row = factor();
       for (;;) {
-        if (isOp('*') || isOp('×') || isOp('·')) { p++; f.push(op('×'), ...factor()); }
-        else if (isOp('/') || isOp('÷')) { p++; const d = factor(); f = [frac(unwrap(f), unwrap(d))]; }
-        else if (isOp('%')) { p++; f.push(op('%'), ...factor()); }
-        else if (startsOperand()) f.push(...factor());
+        const lastWasNumber = p - from === 1 && toks[from].k === 'num';
+        const prev = toks[p - 1];
+        from = p;
+        if (isOp('*') || isOp('×') || isOp('·')) { p++; from = p; f.push(op('×'), ...factor()); }
+        else if (isOp('/') || isOp('÷')) { p++; from = -9; const d = factor(); f = [frac(unwrap(f), unwrap(d))]; }
+        else if (isOp('%')) { p++; from = -9; f.push(op('%'), ...factor()); }
+        else if (startsOperand()) {
+          // the one shorthand kept is a number directly before a name, function or bracket (2x); everything else is written with ×
+          // f(x): a name followed by a bracket is call syntax; the reader that uses the row decides whether f is a function
+          if (!(prev.k === 'id' && isOp('(')) && (!lastWasNumber || toks[p].k === 'num')) throw new Error(missingMultiply(prev.v, toks[p].v));
+          f.push(...factor());
+        }
         else return f;
       }
     };
@@ -317,7 +340,7 @@ export function fromPlain(text: string): { row: Row; error?: string } {
         if (low === 'e' && name === 'e') return [cst('e')];
         if (low === 'inf' || low === 'infinity') return [cst('∞')];
         if (GREEK_NAMES[name]) return [id(GREEK_NAMES[name])];
-        const sm = /^([\p{L}]+)_([\p{L}\p{N}]+)$/u.exec(name);
+        const sm = /^([\p{L}]+)_([\p{L}\p{Nd}]+)$/u.exec(name);
         if (sm) return [sub([id(GREEK_NAMES[sm[1]] ?? sm[1])], /^\d+$/.test(sm[2]) ? [num(sm[2])] : [id(GREEK_NAMES[sm[2]] ?? sm[2])])];
         return [id(name)];
       }

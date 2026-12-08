@@ -7,6 +7,7 @@ import { AlgebraError } from './rational';
 import * as X from './expr';
 import type { Expr, Interval, RelOp } from './expr';
 import { displayOrder, splitFraction } from './print';
+import { missingMultiply, nameRunLength } from '../ident';
 
 export interface NesNode { t: string; v?: string; s?: Record<string, NesNode[]>; a?: Record<string, string | number> }
 export type NesRow = NesNode[];
@@ -41,12 +42,21 @@ export function rowToExpr(row: NesRow, o: RowOptions = {}): Expr {
     return t.length === 1 ? t[0]! : { k: 'add', t };
   };
   const startsOperand = () => p < row.length && row[p]!.t !== 'op';
+  // Multiplication is written (a × x, a * x); the one shorthand kept is a number directly before a name, function or bracket (2x, 3sin(x)).
+  const shown = (n: NesNode | undefined) => (n ? n.v ?? n.t : '');
   const term = (): Expr => {
+    let from = p;
     const f = [unary()];
     for (;;) {
-      if (isOp(row[p], '×', '·', '*')) { p++; f.push(unary()); }
-      else if (isOp(row[p], '÷', '/')) { p++; f.push({ k: 'pow', b: unary(), e: X.MINUS_ONE }); }
-      else if (startsOperand()) f.push(postfix());
+      const lastWasNumber = p - from === 1 && row[from]!.t === 'num';
+      const prev = row[p - 1];
+      from = p;
+      if (isOp(row[p], '×', '·', '*')) { p++; from = p; f.push(unary()); }
+      else if (isOp(row[p], '÷', '/')) { p++; from = -9; f.push({ k: 'pow', b: unary(), e: X.MINUS_ONE }); }
+      else if (startsOperand()) {
+        if (!lastWasNumber || row[p]!.t === 'num') throw new AlgebraError(missingMultiply(shown(prev), shown(row[p])), 'invalid');
+        f.push(postfix());
+      }
       else break;
     }
     return f.length === 1 ? f[0]! : { k: 'mul', f };
@@ -74,7 +84,10 @@ export function rowToExpr(row: NesRow, o: RowOptions = {}): Expr {
     switch (n.t) {
       case 'num': { const v = R.parseQ(n.v ?? ''); if (!v) throw new AlgebraError(`“${n.v}” is not a number.`, 'invalid'); return X.num(v); }
       case 'id': {
-        const name = GREEK_NAME[n.v ?? ''] ?? n.v ?? '';
+        // letters that touch are ONE name (ax, velocity, x1): the editor stores them a node at a time
+        const run = n.a?.ref ? 1 : Math.max(1, nameRunLength(row, p - 1));
+        const name = run === 1 ? GREEK_NAME[n.v ?? ''] ?? n.v ?? '' : row.slice(p - 1, p - 1 + run).map((m) => GREEK_NAME[m.v ?? ''] ?? m.v ?? '').join('');
+        p += run - 1;
         if (!n.a?.ref) {
           if (name === 'i') return X.I;
           if (name === 'e') return X.E;
@@ -180,7 +193,10 @@ function product(fs: Expr[], o: WriteOptions, lead?: NesRow): NesRow {
   const out: NesRow = lead ? [...lead] : [];
   for (const f of fs) {
     const r = factorRow(f, o);
+    // the written form is read back by the same grammar: factors are joined by ×, except a leading number (2x, 3sin(x))
+    const coefficient = lead && out.length === lead.length && out.length === 1 && out[0]!.t === 'num';
     if (out.length && endsNum(out) && startsNum(r)) out.push(OP('·'));
+    else if (out.length && !coefficient) out.push(OP('×'));
     out.push(...r);
   }
   return out;

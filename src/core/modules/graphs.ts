@@ -8,6 +8,7 @@ import { isObjectRow } from '../nesobject';
 import { decodeRows } from '../../nes/store';
 import { toPlain as nesPlain } from '../../nes/convert';
 import { inp, num, txt } from './kit';
+import { ENGINE_SQUARE } from './engines';
 
 const base = { category: 'Behavior' as const, family: 'behavior' as const, size: 'square' as const };
 
@@ -27,7 +28,7 @@ const surfaceParams: ParamDef[] = [
 ];
 
 export const graph3d: ModuleDef = {
-  ...base, type: 'graph3d', name: '3D Graph', caption: '3D Graph', glyph: '3D', source: true, keywords: 'graph plot surface function equation z x y draw 3d mesh',
+  ...base, squarable: true, squareDim: ENGINE_SQUARE, type: 'graph3d', name: '3D Graph', caption: '3D Graph', glyph: '3D', source: true, keywords: 'graph plot surface function equation z x y draw 3d mesh',
   inputs: [inp('eq', 'Equation', 'nes', 'Surfaces z = ƒ(x, y) to draw: the NES output of a Calculus Engine set to 3D. While it is connected, its expressions replace the Equation set here.', 'top', true)],
   outputs: [],
   params: surfaceParams,

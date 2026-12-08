@@ -6,17 +6,20 @@ import { CONST_NAMES, GREEK_TO_NAME, type Node, type Row } from '../nes/model';
 import { fromPlain, toPlain as rowToPlain } from '../nes/convert';
 import { DecError } from './decmath';
 import { parseDec } from './decimal';
+import { IDENT_AT, missingMultiply, nameRunLength, notAFunction, unresolvedName } from './ident';
 
 // ---- evaluation -----------------------------------------------------------------------------------------------
 
 export interface Vars {
   x: number;
   t: number;
+  /** Values of every other variable by name (y, ax, velocity …). A name that is missing here is an unresolved symbol and evaluates to NaN. */
+  env?: Record<string, number>;
 }
 export type EvalFn = (v: Vars) => number;
 
 /** `fn` works in doubles (it draws the plot); `exact` works on exact decimals (it gives the y(x) output every digit). */
-export type Compiled = { ok: true; fn: EvalFn; exact: ExactFn; usesX: boolean; usesT: boolean; text: string } | { ok: false; error: string };
+export type Compiled = { ok: true; fn: EvalFn; exact: ExactFn; usesX: boolean; usesT: boolean; /** names with no value: variables other than x and t */ free: string[]; text: string } | { ok: false; error: string };
 
 const CONSTS: Record<string, number> = { pi: Math.PI, e: Math.E, tau: Math.PI * 2, phi: (1 + Math.sqrt(5)) / 2 };
 
@@ -94,7 +97,7 @@ function tokenize(src: string): Tok[] {
       i += num[0].length;
       continue;
     }
-    const id = /^[A-Za-z_\u03c0\u03c4][A-Za-z0-9_]*/.exec(rest);
+    const id = IDENT_AT.exec(rest);
     if (id) {
       out.push({ k: 'id', v: id[0] });
       i += id[0].length;
@@ -132,6 +135,8 @@ export interface Algebra<T> {
   num(text: string, value: number): T;
   x(): T;
   t(): T;
+  /** A user-defined variable (any identifier that is not x, t, a constant or a function). */
+  v(name: string): T;
   konst(name: string): T;
   neg(a: T): T;
   add(a: T, b: T): T;
@@ -147,6 +152,7 @@ export const doubles: Algebra<EvalFn> = {
   num: (_s, c) => () => c,
   x: () => (v) => v.x,
   t: () => (v) => v.t,
+  v: (name) => (v) => v.env?.[name] ?? NaN,
   konst: (name) => { const c = CONSTS[name]; return () => c; },
   neg: (a) => (v) => -a(v),
   add: (a, b) => (v) => a(v) + b(v),
@@ -163,8 +169,9 @@ export const doubles: Algebra<EvalFn> = {
 };
 
 /** Parse an expression once into whatever `A` builds. Throws an Error that names the problem. */
-function parseWith<T>(text: string, A: Algebra<T>): { value: T; usesX: boolean; usesT: boolean } {
+function parseWith<T>(text: string, A: Algebra<T>): { value: T; usesX: boolean; usesT: boolean; free: string[] } {
   let usesX = false, usesT = false;
+  const free: string[] = [];
   const toks = tokenize(text);
   let p = 0;
   const peek = () => toks[p];
@@ -189,15 +196,24 @@ function parseWith<T>(text: string, A: Algebra<T>): { value: T; usesX: boolean; 
     }
     return l;
   };
-  // Terms: explicit * / % and implicit multiplication (2x, 3sin(x), (x+1)(x-1)).
+  // Terms: explicit * / %, and the one retained shorthand: a number directly before a name, function or bracket (2x, 3sin(x)).
+  // Names that merely touch (a b, x(x+1), (x+1)(x-1)) are never a product: the multiplication has to be written.
+  const textOf = (t: Tok) => (t.k === 'end' ? '' : t.k === 'num' ? t.s : t.v);
   const parseTerm = (): T => {
+    let from = p;
     let l = parseUnary();
     for (;;) {
       const a = l;
-      if (isOp('*')) { p++; l = A.mul(a, parseUnary()); }
-      else if (isOp('/')) { p++; l = A.div(a, parseUnary()); }
-      else if (isOp('%')) { p++; l = A.mod(a, parseUnary()); }
-      else if (startsOperand()) l = A.mul(a, parseUnary());
+      const lastWasNumber = p - from === 1 && toks[from].k === 'num';
+      from = p;
+      if (isOp('*')) { p++; from = p; l = A.mul(a, parseUnary()); }
+      else if (isOp('/')) { p++; from = -9; l = A.div(a, parseUnary()); }
+      else if (isOp('%')) { p++; from = -9; l = A.mod(a, parseUnary()); }
+      else if (startsOperand()) {
+        const next = peek();
+        if (!lastWasNumber || next.k === 'num') throw new Error(missingMultiply(textOf(toks[p - 1]), textOf(next)));
+        l = A.mul(a, parseUnary());
+      }
       else return l;
     }
   };
@@ -243,11 +259,14 @@ function parseWith<T>(text: string, A: Algebra<T>): { value: T; usesX: boolean; 
         }
         return A.call(lname, args);
       }
-      if (lname === 'x') { usesX = true; return A.x(); }
-      if (lname === 't') { usesT = true; return A.t(); }
-      if (lname in CONSTS) return A.konst(lname);
+      if (isOp('(')) throw new Error(notAFunction(t.v, FUNCTION_NAMES.join(', ')));
+      if (name === 'x') { usesX = true; return A.x(); }
+      if (name === 't') { usesT = true; return A.t(); }
+      if (name in CONSTS) return A.konst(name);
       if (FUNCS[lname]) throw new Error(`“${name}” is a function: write ${name}(…).`);
-      throw new Error(`Unknown name “${t.v}”. Use x, t, a constant (${CONSTANT_NAMES.join(', ')}) or a function.`);
+      // Any other well-formed name is a variable of the user's: it stays symbolic until it has a value.
+      if (!free.includes(t.v)) free.push(t.v);
+      return A.v(t.v);
     }
     throw new Error(t.k === 'end' ? 'The equation ends too early.' : `Unexpected “${t.v}”.`);
   };
@@ -255,16 +274,16 @@ function parseWith<T>(text: string, A: Algebra<T>): { value: T; usesX: boolean; 
   const value = parseSum();
   const rest = peek();
   if (rest.k !== 'end') throw new Error(`Unexpected “${rest.v}”.`);
-  return { value, usesX, usesT };
+  return { value, usesX, usesT, free };
 }
 
 export function compileExpr(source: string): Compiled {
   const text = stripLhs(source);
   if (text === '') return { ok: false, error: 'The equation is empty.' };
   try {
-    const { value: fn, usesX, usesT } = parseWith(text, doubles);
+    const { value: fn, usesX, usesT, free } = parseWith(text, doubles);
     // The same expression again, worked out on exact decimals for the y(x) output (the parse cannot fail now: it just succeeded).
-    return { ok: true, fn, usesX, usesT, text, exact: parseWith(text, exactAlgebra()).value };
+    return { ok: true, fn, usesX, usesT, free, text, exact: parseWith(text, exactAlgebra()).value };
   } catch (err) {
     // The text reader is the narrower one: when it cannot read what the structure reader can (5!, θ, a bracketed list …), the structure decides.
     const read = fromPlain(text);
@@ -360,6 +379,8 @@ export function samplePlot(eq: EquationData): { ok: true; plot: Plot } | { ok: f
       c = info.kind === 'curve' ? info.compiled : { ok: false, error: info.kind === 'error' ? info.error : 'The equation is empty.' };
     } else c = compileExpr(expr);
     if (!c.ok) return { ok: false, error: `“${expr}”: ${c.error}` };
+    // An unresolved symbol is not a mistake, but there is nothing to draw until it has a value.
+    if (c.free.length) return { ok: false, error: `“${expr}”: ${unresolvedName(c.free)}` };
     usesT ||= c.usesT;
     const ys: (number | null)[] = [];
     for (let i = 0; i < n; i++) {
@@ -424,7 +445,7 @@ const nameOf = (row: Row): string | null => {
 };
 const KIND_NAMES: Record<string, string> = { big: 'summation, product or integral', lim: 'limit', deriv: 'derivative', matrix: 'matrix', cases: 'piecewise definition', over: 'bar or vector arrow' };
 
-interface RowState { usesX: boolean; usesT: boolean; vars: boolean }
+interface RowState { usesX: boolean; usesT: boolean; vars: boolean; free: string[] }
 
 function buildRow<T>(row: Row, A: Algebra<T>, st: RowState, top = false): T {
   // “y = …” and “f(x) = …” on the left are only a label; any other relation is an equation, not an expression to evaluate.
@@ -454,15 +475,24 @@ function buildRow<T>(row: Row, A: Algebra<T>, st: RowState, top = false): T {
       else return l;
     }
   };
+  const shown = (n: Node | undefined): string => (n ? (n.t === 'op' ? n.v ?? '' : n.v ?? n.t) : '');
   const term = (): T => {
+    let from = p;
     let l = unary();
     for (;;) {
       const v = peekOp();
       const a = l;
-      if (v === '×' || v === '·' || v === '*') { p++; l = A.mul(a, unary()); }
-      else if (v === '÷' || v === '/') { p++; l = A.div(a, unary()); }
-      else if (v === '%') { p++; l = A.mod(a, unary()); }
-      else if (startsOperand()) l = A.mul(a, unary());
+      const lastWasNumber = p - from === 1 && row[from].t === 'num';
+      const prev = row[p - 1];
+      from = p;
+      if (v === '×' || v === '·' || v === '*') { p++; from = p; l = A.mul(a, unary()); }
+      else if (v === '÷' || v === '/') { p++; from = -9; l = A.div(a, unary()); }
+      else if (v === '%') { p++; from = -9; l = A.mod(a, unary()); }
+      else if (startsOperand()) {
+        // only a number may stand directly in front of a name, function or bracket (2x, 3sin(x)); nothing else is a product
+        if (!lastWasNumber || row[p].t === 'num') throw new RowError(missingMultiply(shown(prev), shown(row[p])));
+        l = A.mul(a, unary());
+      }
       else return l;
     }
   };
@@ -486,16 +516,17 @@ function buildRow<T>(row: Row, A: Algebra<T>, st: RowState, top = false): T {
   };
   const name = (raw: string): T => {
     const lname = raw.toLowerCase();
-    if (lname === 'x' || lname === 't') {
+    if (raw === 'x' || raw === 't') {
       if (!st.vars) throw new RowError(`Unknown name “${raw}”. Here you can use numbers, constants (${CONSTANT_NAMES.join(', ')}) and functions.`);
-      if (lname === 'x') { st.usesX = true; return A.x(); }
+      if (raw === 'x') { st.usesX = true; return A.x(); }
       st.usesT = true; return A.t();
     }
-    if (lname in CONSTS) return A.konst(lname);
+    if (raw in CONSTS) return A.konst(raw);
     if (funcInfo(lname)) throw new RowError(`“${raw}” is a function: write ${raw}(…).`);
-    throw new RowError(st.vars
-      ? `Unknown name “${raw}”. Use x, t, a constant (${CONSTANT_NAMES.join(', ')}) or a function.`
-      : `Unknown name “${raw}”. Here you can use numbers, constants (${CONSTANT_NAMES.join(', ')}) and functions.`);
+    // A plain number context (a Quantities amount) has no variables at all; everywhere else any other name is the user's variable.
+    if (!st.vars) throw new RowError(`Unknown name “${raw}”. Here you can use numbers, constants (${CONSTANT_NAMES.join(', ')}) and functions.`);
+    if (!st.free.includes(raw)) st.free.push(raw);
+    return A.v(raw);
   };
   const atom = (): T => {
     const n = row[p];
@@ -509,9 +540,12 @@ function buildRow<T>(row: Row, A: Algebra<T>, st: RowState, top = false): T {
         return A.num(n.v ?? '', Number(n.v));
       }
       case 'id': {
-        const raw = latin(n.v ?? '');
-        // a run of x and t letters (xt, xx) is a product of them, as in 2xt
-        if (raw.length > 1 && /^[xtXT]+$/.test(raw) && st.vars) return [...raw].map((ch) => name(ch)).reduce((a, b) => A.mul(a, b));
+        // letters that touch are ONE name (ax, velocity, x1): the editor stores them a node at a time
+        const len = Math.max(1, nameRunLength(row, p - 1));
+        const raw = row.slice(p - 1, p - 1 + len).map((m) => latin(m.v ?? '')).join('');
+        p += len - 1;
+        // a name followed by a bracket is a call: only a registered function can be called
+        if (row[p]?.t === 'group' && (row[p].a?.o ?? '(') === '(' && !n.a?.ref && !funcInfo(raw.toLowerCase())) throw new RowError(notAFunction(raw, FUNCTION_NAMES.join(', ')));
         return name(raw);
       }
       case 'unit': throw new RowError(`“${n.v}” is a unit. A unit says what an amount is measured in, so it is not calculated with here: use a Quantities module or the Unit Converter.`);
@@ -577,12 +611,12 @@ function buildRow<T>(row: Row, A: Algebra<T>, st: RowState, top = false): T {
 
 /** Compile one NES row. `vars: false` is for a plain number (a Quantities amount): x and t are then names nobody defined. */
 export function compileRow(row: Row, o: { vars?: boolean; precision?: number } = {}): Compiled {
-  const st = (): RowState => ({ usesX: false, usesT: false, vars: o.vars !== false });
+  const st = (): RowState => ({ usesX: false, usesT: false, vars: o.vars !== false, free: [] });
   try {
     const a = st();
     const fn = buildRow(row, doubles, a, true);
     const exact = buildRow(row, exactAlgebra(o.precision), st(), true);
-    return { ok: true, fn, exact, usesX: a.usesX, usesT: a.usesT, text: rowToPlain(row) };
+    return { ok: true, fn, exact, usesX: a.usesX, usesT: a.usesT, free: a.free, text: rowToPlain(row) };
   } catch (err) {
     if (err instanceof RowError) return { ok: false, error: err.message };
     if (err instanceof DecError) return { ok: false, error: err.message };

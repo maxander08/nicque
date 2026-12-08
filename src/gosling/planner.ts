@@ -478,7 +478,7 @@ function exprOf(raw: string): string | null {
   if (!cand || cand.length > 120) return null;
   if (!/\b[xt]\b|\d[xt]\b|[xt]\s*[\^*+\-/)]|[(^*+\-/]\s*[xt]\b/.test(cand) && !/^[xt]$/.test(cand)) return null;
   const c = compileExpr(cand);
-  return c.ok ? cand : null;
+  return c.ok && !c.free.length ? cand : null; // only a formula in x or t: another name has no value to draw with
 }
 
 // ---- entry point -----------------------------------------------------------------------------------------------

@@ -125,7 +125,7 @@ describe('NES · plain text, LaTeX, MathML, MathJSON', () => {
     expect(ev([root([num('27')], [num('3')])])).toBeCloseTo(3, 12);
     expect(ev(fromPlain('2^3!').row)).toBe(64);
     expect(ev(fromPlain('pi').row)).toBeCloseTo(Math.PI, 12);
-    expect(ev(fromPlain('x/2x').row, { x: 4, t: 0 })).toBe(8); // legacy precedence: (x/2)*x
+    expect(ev(fromPlain('x/2*x').row, { x: 4, t: 0 })).toBe(8);
   });
   it('derivatives written with the derivative template are differentiated symbolically', () => {
     const d = { t: 'deriv', v: 'd', s: { k: [], f: fromPlain('x^3').row, x: [id('x')] } };

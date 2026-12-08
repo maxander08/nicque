@@ -384,7 +384,7 @@ describe('equations', () => {
     expect(ev('y = x^2 - 3x + 1', 2)).toBe(-1);
     expect(ev('f(x) = 2x')).toBe(0);
     expect(ev('3sin(x)', Math.PI / 2)).toBeCloseTo(3);
-    expect(ev('(x+1)(x-1)', 3)).toBe(8);
+    expect(ev('(x+1)*(x-1)', 3)).toBe(8);
     expect(ev('max(x, 2, 5) + min(4, 9)', 1)).toBe(9);
     expect(ev('mod(-1, 5)')).toBe(4);
     expect(ev('sin(x - 2t)', 0, Math.PI / 4)).toBeCloseTo(-1);
@@ -402,7 +402,7 @@ describe('equations', () => {
     expect(msg('sin(')).toMatch(/too early/);
     expect(msg('(1 + 2')).toMatch(/Expected “\)”/);
     expect(msg('2 +')).toMatch(/too early/);
-    expect(msg('foo(x)')).toMatch(/Unknown name/);
+    expect(msg('foo(x)')).toMatch(/not a function/);
     expect(msg('sin')).toMatch(/function/);
     expect(msg('pow(1)')).toMatch(/2 arguments/);
     expect(msg('x $ 2')).toMatch(/character/);

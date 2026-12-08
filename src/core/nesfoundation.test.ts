@@ -67,7 +67,7 @@ describe('#1 one decision about what an expression is', () => {
 
   const GOOD = [
     'x', 'sin(x)', 'x^2 - 3x + 1', 'y = x^2', 'f(x) = 2x', '1/x', '(x+1)/(x-1)', 'sqrt(x^2+1)', 'abs(x)', 'e^(-x^2)', 'pi*x', 'tau', 'phi',
-    '5!', '(x+1)!', '2^-x', '-x^2', '3x^2', '2(x+1)(x-1)', 'min(x, 2, 3)', 'atan2(x, 1)', 'log(x, 2)', 'ln(2)', 'sec(x)', 'csc(x)', 'cot(x)',
+    '5!', '(x+1)!', '2^-x', '-x^2', '3x^2', '2(x+1)*(x-1)', 'min(x, 2, 3)', 'atan2(x, 1)', 'log(x, 2)', 'ln(2)', 'sec(x)', 'csc(x)', 'cot(x)',
     'arctan(x)', 'x % 3', 'cbrt(27)', 'sqrt(2)', '1e5 + 2.5e-3', '0.5x', 'x/2/3', 'sin(x)^2 + cos(x)^2', 'hypot(3, 4)', 'clamp(x, 0, 1)', 'sign(x)',
   ];
   it('every ordinary expression is accepted, and none ever says “Unexpected character”', () => {
@@ -78,7 +78,7 @@ describe('#1 one decision about what an expression is', () => {
   });
 
   const BAD: [string, RegExp][] = [
-    ['sin(x', /Expected/], ['2 +', /ends too early/], ['foo(x)', /Unknown name/], ['3 y', /Unknown name/], ['sin(1, 2)', /takes 1 argument/],
+    ['sin(x', /Expected/], ['2 +', /ends too early/], ['foo(x)', /not a function/], ['x(x+1)', /not a function/], ['sin(1, 2)', /takes 1 argument/],
     ['x^2 = 4', /equation or inequality/], ['1 +* 2', /Unexpected/],
   ];
   it('real mistakes get a message that names the problem', () => {

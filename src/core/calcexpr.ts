@@ -2,6 +2,8 @@
 // a rule-based antiderivative, a simplifier and a printer whose output the Equation parser (equation.ts) can read back,
 // so every result can be handed to a Meter as an ordinary equation. Pure logic, testable in Node.
 
+import { IDENT_AT, missingMultiply, notAFunction, unresolvedName } from './ident';
+
 export type Ast =
   | { k: 'num'; v: number }
   | { k: 'var'; n: string }
@@ -64,7 +66,7 @@ function tokenize(src: string): Tok[] {
     const rest = src.slice(i);
     const num = /^(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/.exec(rest);
     if (num) { out.push({ k: 'num', v: Number(num[0]) }); i += num[0].length; continue; }
-    const id = /^[A-Za-z_\u03c0\u03c4][A-Za-z0-9_]*/.exec(rest);
+    const id = IDENT_AT.exec(rest);
     if (id) { out.push({ k: 'id', v: id[0] }); i += id[0].length; continue; }
     if ('+-*/^%(),!'.includes(ch)) { out.push({ k: 'op', v: ch }); i++; continue; }
     if (ch === '\u00d7' || ch === '\u00b7') { out.push({ k: 'op', v: '*' }); i++; continue; }
@@ -100,13 +102,21 @@ export function parseExpr(source: string, vars: ReadonlySet<string>): Ast {
     while (isOp('+') || isOp('-')) { const plus = isOp('+'); p++; l = bin(plus ? '+' : '-', l, parseTerm()); }
     return l;
   };
+  // Multiplication is written (a*x, x*(x+1)); the one shorthand kept is a number directly before a name, function or bracket (2x, 3sin(x)).
+  const shownTok = (t: Tok) => (t.k === 'end' ? '' : t.k === 'num' ? String(t.v) : t.v);
   const parseTerm = (): Ast => {
+    let from = p;
     let l = parseUnary();
     for (;;) {
-      if (isOp('*')) { p++; l = bin('*', l, parseUnary()); }
-      else if (isOp('/')) { p++; l = bin('/', l, parseUnary()); }
-      else if (isOp('%')) { p++; l = F('mod', l, parseUnary()); }
-      else if (startsOperand()) l = bin('*', l, parseUnary());
+      const lastWasNumber = p - from === 1 && toks[from].k === 'num';
+      from = p;
+      if (isOp('*')) { p++; from = p; l = bin('*', l, parseUnary()); }
+      else if (isOp('/')) { p++; from = -9; l = bin('/', l, parseUnary()); }
+      else if (isOp('%')) { p++; from = -9; l = F('mod', l, parseUnary()); }
+      else if (startsOperand()) {
+        if (!lastWasNumber || peek().k === 'num') throw new Error(missingMultiply(shownTok(toks[p - 1]), shownTok(peek())));
+        l = bin('*', l, parseUnary());
+      }
       else return l;
     }
   };
@@ -147,19 +157,13 @@ export function parseExpr(source: string, vars: ReadonlySet<string>): Ast {
         }
         return F(name, ...args);
       }
+      // A name is read whole (ax is one name). A name that has a value (x, t, a parameter) is that variable.
+      if (isOp('(')) throw new Error(notAFunction(t.v, Object.keys(FN).join(', ')));
       if (vars.has(raw)) return V(raw);
-      if ((name === 'x' || name === 't') && vars.has(name)) return V(name);
       if (name in CONSTS) return N(CONSTS[name]);
       if (isFn) throw new Error(`“${t.v}” is a function: write ${t.v}(…).`);
-      // Juxtaposed single-letter names are a product: ax is a·x, abx is a·b·x.
-      const letters = [...raw];
-      if (letters.length > 1 && letters.every((ch) => vars.has(ch))) {
-        const head = letters.slice(0, -1).map(V).reduce((a, b) => bin('*', a, b));
-        const last = V(letters[letters.length - 1]);
-        if (isOp('^')) { p++; return bin('*', head, bin('^', last, parseUnary())); }
-        return bin('*', head, last);
-      }
-      throw new Error(`Unknown name “${t.v}”. Use x, t, a parameter, a constant (${Object.keys(CONSTS).join(', ')}) or a function.`);
+      // Any other well-formed name is a variable that has no value in this engine yet: say so (it is not a typo, and it is not a function).
+      throw new Error(unresolvedName([t.v]));
     }
     throw new Error(t.k === 'end' ? 'The expression ends too early.' : `Unexpected “${t.v}”.`);
   };

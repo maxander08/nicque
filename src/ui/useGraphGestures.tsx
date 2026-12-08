@@ -5,7 +5,8 @@
 //   keys    arrows turn or pan, + and − zoom, 0 or Home resets;  double-click or double-tap resets
 // The graph keeps the pointer (pointer capture), the page never scrolls or zooms underneath it (touch-action: none, a non-passive wheel
 // listener that also keeps the workspace behind it from zooming), and every listener is removed when the graph goes away.
-import { useEffect, useRef, type RefObject } from 'react';
+import { createContext, useContext, useEffect, useRef, type RefObject } from 'react';
+import { createPortal } from 'react-dom';
 import { Icon } from './icons';
 import { tr } from '../i18n';
 
@@ -102,16 +103,22 @@ export function useGraphGestures(ref: RefObject<Element | null>, handlers: Gestu
   }, [ref, enabled]);
 }
 
-/** The zoom in, zoom out and reset buttons under a full-size graph, with the one-line hint of what the mouse and the fingers do. */
+/** Where the graph controls are drawn: a row of its own under the graph window (see MeterWindow). Without one they stay inside the graph. */
+export const GraphToolsSlot = createContext<HTMLElement | null>(null);
+
+/** The zoom in, zoom out and reset buttons of a full-size graph, with the one-line hint of what the mouse and the fingers do.
+ *  They sit outside the graph window, at its far right, so they never cover the drawing. */
 export function GraphTools({ onZoom, onReset, three }: { onZoom: (factor: number) => void; onReset: () => void; three?: boolean }) {
-  return (
-    <div className="gv-tools" data-interactive>
+  const slot = useContext(GraphToolsSlot);
+  const bar = (
+    <div className={`gv-tools${slot ? ' outside' : ''}`} data-interactive>
       <button type="button" className="icon-btn" aria-label={tr('Zoom in')} title={tr('Zoom in')} onClick={() => onZoom(1.25)}><Icon name="plus" size={15} /></button>
       <button type="button" className="icon-btn" aria-label={tr('Zoom out')} title={tr('Zoom out')} onClick={() => onZoom(0.8)}><Icon name="minus" size={15} /></button>
       <button type="button" className="icon-btn" aria-label={tr('Reset the view')} title={tr('Reset the view')} onClick={onReset}><Icon name="focus" size={15} /></button>
       <span className="gv-hint">{three ? tr('Drag to turn · shift-drag or two fingers to pan · scroll or pinch to zoom · double-click to reset') : tr('Drag to pan · scroll or pinch to zoom · double-click to reset')}</span>
     </div>
   );
+  return slot ? createPortal(bar, slot) : bar;
 }
 
 /** The point of an SVG that is under a screen position, in the SVG's own coordinates (its viewBox units), plus how many screen pixels one unit is. */

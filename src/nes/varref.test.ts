@@ -52,7 +52,7 @@ describe('NES: an explicit variable reference is not an ordinary identifier', ()
     expect(toPlain(ref)).toBe('2 * number * x');
     expect(toPlain([refId('number'), num('2')])).toBe('number * 2');
     expect(toPlain([refId('number')])).toBe('number');
-    expect(toPlain([id('n'), id('u')])).toBe('n * u');
+    expect(toPlain([id('n'), id('u')])).toBe('nu'); // letters that touch are one name
   });
   it('is kept by the stored structure, and found inside fractions and powers', () => {
     const row: Row = [{ t: 'frac', s: { n: [refId('number')], d: [num('4')] } }, id('y')];

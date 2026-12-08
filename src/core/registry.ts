@@ -283,7 +283,7 @@ export const nodeSize = (def: ModuleDef) => def.dim ?? SIZES[def.size];
 const baseSize = (def: ModuleDef) => (def.dimFor ? { w: SIZES[def.size].w, h: Math.max(SIZES[def.size].h, def.dim?.h ?? 0) } : nodeSize(def));
 
 /** The shape a squarable module takes when its node is switched to the square shape: the longer side sets both sides. */
-export const squareSize = (def: ModuleDef) => { const s = baseSize(def); const side = Math.max(s.w, s.h); return { w: side, h: side }; };
+export const squareSize = (def: ModuleDef) => { if (def.squareDim) return def.squareDim; const s = baseSize(def); const side = Math.max(s.w, s.h); return { w: side, h: side }; };
 
 /** True when this node is drawn in its square shape. */
 export const isSquare = (node: { sq?: boolean } | undefined, def: ModuleDef | undefined) => !!(node?.sq && def?.squarable);

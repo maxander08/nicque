@@ -204,7 +204,7 @@ describe('symbolic engine', () => {
     expect(d('sin(x)*cos(x)')).toBe('cos(x)^2 - sin(x)^2');
     expect(d('ln(x)/x')).toBe('(1 - ln(x))/x^2');
     expect(d('2^x')).toMatch(/2\^x/);
-    expect(d('a x^2')).toBe('2*a*x');
+    expect(d('a*x^2')).toBe('2*a*x');
   });
   it('agrees with finite differences', () => {
     for (const [s, x] of [['x^x', 1.7], ['atan(x)*exp(-x)', 0.4], ['sqrt(1+x^2)', 2], ['tanh(a*x)', 0.3], ['x/(1+x^2)', -1.2], ['abs(x)^3', 0.9]] as [string, number][]) {
@@ -224,8 +224,8 @@ describe('symbolic engine', () => {
   });
   it('simplifies and reads implicit products', () => {
     expect(show(simplify(parseExpr('0*x + 1*x^1 + x*x', vs)))).toBe('x + x^2');
-    expect(show(parseExpr('2x(x+1)', vs))).toBe('2*x*(x + 1)');
-    expect(show(parseExpr('ax^2', vs))).toBe('a*x^2');
+    expect(show(parseExpr('2*x*(x+1)', vs))).toBe('2*x*(x + 1)');
+    expect(show(parseExpr('a*x^2', vs))).toBe('a*x^2');
   });
 });
 
@@ -273,7 +273,7 @@ describe('analyses', () => {
     expect(r.value).toBe(9);
     expect(r.exprs).toEqual(['3*x^2 - 3']);
     expect(r.curves).toEqual(['x^3 - 3*x', '3*x^2 - 3', '2 + 9*(x - 2)']);
-    const partial = run({ exprs: ['a x^2 + sin(a)'], params: [{ name: 'a', value: 2 }], wrt: 'a', at: 3 });
+    const partial = run({ exprs: ['a*x^2 + sin(a)'], params: [{ name: 'a', value: 2 }], wrt: 'a', at: 3 });
     expect(partial.value).toBeCloseTo(9 + Math.cos(2), 10);
   });
   it('derivative: falls back to a numerical derivative with a note when there’s no closed form', () => {
@@ -288,7 +288,7 @@ describe('analyses', () => {
     expect(r.exprs[0]).toBe('x^3/3 - x');
     expect(r.rows.find((x) => x.k === 'Mean value')?.v).toBe('2');
     expect(run({ mode: 'integral', exprs: ['1/x^2'], lower: '1', upper: 'inf' }).value).toBeCloseTo(1, 9);
-    expect(run({ mode: 'integral', exprs: ['sin(a x)'], params: [{ name: 'a', value: 2 }], lower: '0', upper: 'pi/2' }).value).toBeCloseTo(1, 10);
+    expect(run({ mode: 'integral', exprs: ['sin(a*x)'], params: [{ name: 'a', value: 2 }], lower: '0', upper: 'pi/2' }).value).toBeCloseTo(1, 10);
   });
   it('limit: reads bounds with infinity and constants', () => {
     expect(run({ mode: 'limit', exprs: ['(1 - cos(x))/x^2'], to: '0' }).value).toBeCloseTo(0.5, 6);

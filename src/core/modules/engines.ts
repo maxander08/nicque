@@ -164,6 +164,8 @@ function specOf(c: { str(k: string): string; num(k: string): number; bool(k: str
  *  kind of node. A pin never moves: more pins (more expressions, more matrices) grow a node past this size, as they always did. */
 export const ENGINE_W = 228;
 export const ENGINE_DIM = { w: ENGINE_W, h: 408 };
+/** The Calculus Engine's square shape (its shape button): the longer side of ENGINE_DIM on both sides. The graph nodes take exactly this square. */
+export const ENGINE_SQUARE = { w: Math.max(ENGINE_DIM.w, ENGINE_DIM.h), h: Math.max(ENGINE_DIM.w, ENGINE_DIM.h) };
 /** The Linear Algebra Engine has far fewer setting pins than the Calculus Engine, so it does not need to be as tall: same width, a shorter face. */
 export const LINALG_DIM = { w: ENGINE_W, h: 324 };
 

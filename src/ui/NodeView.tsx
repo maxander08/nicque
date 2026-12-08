@@ -422,7 +422,12 @@ function NodeViewImpl({ node, def, selected, conn, prefix, ro }: Props) {
         <div className="meter-wrap graph-node">
           {three ? (view.surf ? <Surface3D surf={view.surf} /> : <svg className="art meter" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><path d="M8 26 L34 12 L62 20 L90 8 M8 34 L34 22 L62 30 L90 18 M8 26 L8 34 M34 12 L34 22 M62 20 L62 30 M90 8 L90 18" fill="none" stroke="currentColor" strokeWidth="1.2" vectorEffect="non-scaling-stroke" strokeLinejoin="round" opacity=".45" /></svg>)
             : (view.plot ? <EquationPlot plot={view.plot} /> : <svg className="art meter" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><polyline points="0,30 18,25 36,13 50,9 64,13 82,25 100,30" fill="none" stroke="currentColor" strokeWidth="1.4" vectorEffect="non-scaling-stroke" strokeLinejoin="round" opacity=".45" /></svg>)}
-          {!ro && <button className="expand" data-interactive aria-label={gtip} title={gtip} onClick={() => useStore.getState().openDialog('meter', rid)}><Icon name="expand" /></button>}
+          {!ro && (
+            <EngineButtons items={[
+              { id: 'shape', cls: 'shape', pressed: sq, label: sq ? tr("Return to the default shape") : tr("Make the module square"), onClick: () => useStore.getState().toggleSquare(node.id), children: <Icon key={sq ? 'tall' : 'sq'} name={sq ? 'shapeTall' : 'shapeSquare'} /> },
+              { id: 'open', label: gtip, onClick: () => useStore.getState().openDialog('meter', rid), children: <Icon name="expand" /> },
+            ]} />
+          )}
         </div>
       );
       break;

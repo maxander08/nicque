@@ -7,6 +7,7 @@ import {
   type Ast, type Env,
 } from './calcexpr';
 import { tr } from '../i18n';
+import { isIdentifier } from './ident';
 
 export type Fn = (x: number) => number;
 export type CalcMode = 'derivative' | 'integral' | 'limit' | 'series' | 'curve' | 'multivar';
@@ -362,7 +363,7 @@ function run(spec: CalcSpec): CalcResult {
   for (const p of spec.params) {
     const name = p.name.trim();
     if (!name) throw new Error('A parameter has no name.');
-    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name) || RESERVED.has(name.toLowerCase())) throw new Error(`“${name}” can’t be used as a parameter name. Use letters, digits and _, starting with a letter, and avoid names that already mean something (x, t, pi, sin…).`);
+    if (!isIdentifier(name) || RESERVED.has(name.toLowerCase())) throw new Error(`“${name}” can’t be used as a parameter name. Use letters, digits and _, starting with a letter, and avoid names that already mean something (x, t, pi, sin…).`);
     if (name in consts) throw new Error(`Two parameters are called “${name}”.`);
     consts[name] = p.value;
     names.add(name);

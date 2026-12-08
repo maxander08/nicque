@@ -262,6 +262,8 @@ export interface ModuleDef {
   size: NodeSize;
   /** The module can be toggled between its default shape and a square one (a button on the node). */
   squarable?: boolean;
+  /** The exact size of the square shape, when it is not derived from the module's own size (the graph nodes take the Calculus Engine's square). */
+  squareDim?: { w: number; h: number };
   /** Short title shown on the node. Defaults to name. */
   title?: (p: Params) => string;
   chip?: (p: Params) => string;

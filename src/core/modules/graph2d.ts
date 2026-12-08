@@ -10,6 +10,7 @@ import { decodeRows } from '../../nes/store';
 import { fromPlain, toPlain as nesPlain } from '../../nes/convert';
 import type { Row } from '../../nes/model';
 import { nesObject } from '../nesobject';
+import { ENGINE_SQUARE } from './engines';
 import { isEquation, samplePlot, type EquationData, type Plot, type Win } from '../equation';
 import { tr } from '../../i18n';
 import * as A from '../algebra';
@@ -426,7 +427,7 @@ function parseConditions(c: Ctx, dep: string, x0: R.Q, order: 1 | 2): { y0: R.Q[
 }
 
 export const graph2d: ModuleDef = {
-  category: 'Behavior', family: 'behavior', size: 'square', type: 'graph2d', name: '2D Graph', caption: '2D Graph', glyph: '2D', source: true,
+  category: 'Behavior', family: 'behavior', size: 'square', squarable: true, squareDim: ENGINE_SQUARE, type: 'graph2d', name: '2D Graph', caption: '2D Graph', glyph: '2D', source: true,
   keywords: 'graph plot curve function equation axes y x draw 2d relation implicit conic circle ellipse hyperbola parabola line parametric polar sequence differential ode',
   title: (p) => { const m = graphMode(p); return m.id === 'function' ? '2D Graph' : m.label; },
   inputs: [inp('eq', 'Equation', 'nes', 'The Equation to draw: the NES output of an Equation node, or of a Calculus Engine. Its curves are drawn as y against x on gray axes. For the other graph types it replaces the expression written in the node (Parametric reads its first two expressions as x(t) and y(t)).', 'top', true)],
