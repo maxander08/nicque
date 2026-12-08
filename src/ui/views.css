@@ -1,0 +1,82 @@
+/* ==========================================================================
+   View layer — the full-size views and the shell components the earlier layers did not reach.
+
+   Loaded after system.css and nodes.css, before typography.css (see main.tsx). Shell world: reads the --s-* / --ctl / --fs-* / --stage-*
+   tokens of ui/tokens.css and the --k-* skin of gui.css. Never targets a node, a pin, the canvas or the minimap, and declares no font-family.
+
+   What it settles
+     · Stages. Every surface in a window that holds a picture, plot, page, player or number (.pw-img, .pw-plot, .pw-frame, .pw-video,
+       .pw-media, .pw-number, .graph-full, .place-stage, .viewer, .vs-frame) had 10 / 12 / 14px corners and 1 or 1.5px borders in three
+       colours from two older skins, next to .pw-pre / .pw-scroll / .mp.video that already used the GUI's hairline and 2px corner.
+       They now share one frame (--stage-rule, --stage-r). Pictures, plots and video stay on black; nothing decorative is added.
+     · Floating stage controls. The map's zoom buttons (.place-ctl: 30px, 6px corner, translucent) now match the graph's (.gv-tools).
+     · Doubled gaps. A graph legend inside a window column added its own 12px on top of the column gap (24px); a picture drawn on a
+       canvas sat 10px inside its frame while a picture drawn as <img> sat 8px inside the same frame.
+     · Weight. The shell uses weights 400 / 500 only; five leftovers used 600.
+     · Stragglers. The equation editor's two error reds, Gosling's 32px settings fields, the docs viewer's 4 / 6px corners, and the
+       Calculus analysis rows that sat 0px under their helper text.
+   ========================================================================== */
+
+/* ── Stages: one frame ───────────────────────────────────────────────────── */
+.pw-img { background: var(--stage-bg); border: 1px solid var(--stage-rule); border-radius: var(--stage-r); padding: var(--stage-pad); }
+.pw-img img, .pw-img canvas { border-radius: 0; }
+.pw-img canvas { inset: var(--stage-pad); width: calc(100% - 2 * var(--stage-pad)); height: calc(100% - 2 * var(--stage-pad)); }
+.pw-plot, .graph-full { background: var(--stage-bg); border: 1px solid var(--stage-rule); border-radius: var(--stage-r); padding: var(--stage-pad-plot); }
+.graph-full { min-height: var(--stage-min-h); }
+.pw-video { border-radius: var(--stage-r); }
+.pw-frame { border: 1px solid var(--stage-rule); border-radius: var(--stage-r); }
+.pw-media { background: var(--k-0); border: 1px solid var(--stage-rule); border-radius: var(--stage-r); }
+.place-stage, .viewer { border: 1px solid var(--stage-rule); border-radius: var(--stage-r); }
+.vs-frame { border-radius: var(--stage-r); }
+/* A projected number keeps the Projector's colour (it is content); its frame is the stage frame. */
+.pw-number { background: var(--stage-bg); border: 1px solid var(--stage-rule); border-radius: var(--stage-r); padding: var(--s-6); }
+.pw-badge { border-width: 1px; padding: var(--s-1) var(--s-4); }
+
+/* ── Controls floating over a stage: the graph's and the map's are the same buttons ── */
+.place-ctls { top: var(--s-2); right: var(--s-2); gap: var(--s-1); }
+.place-ctl { width: var(--ctl); height: var(--ctl); background: var(--k-1); border: 1px solid var(--k-rule-2); border-radius: var(--k-r); color: var(--k-ink-2); transition: background var(--dur-micro), border-color var(--dur-micro), color var(--dur-micro); }
+.place-ctl:hover:not(:disabled) { background: var(--k-3); border-color: var(--k-ink-3); color: var(--k-ink); }
+.place-ctl:active:not(:disabled) { background: var(--k-2); }
+.place-ctl:disabled { opacity: 0.4; }
+.place-ctl:focus-visible { outline: var(--focus-w) solid var(--k-accent); outline-offset: 1px; }
+.gv-hint { font-size: var(--fs-xs); line-height: var(--lh-tight); }
+@media (max-width: 640px) {
+  .gv-tools .icon-btn, .place-ctl { width: var(--stage-ctl-touch); height: var(--stage-ctl-touch); }
+  .graph-full { padding: var(--s-2); min-height: calc(var(--s) * 50); }
+}
+
+/* ── Graph legend ────────────────────────────────────────────────────────── */
+.graph-legend { margin: var(--s-3) 0 0; gap: var(--s-2) var(--s-4); font-size: var(--fs-sm); line-height: var(--lh-ui); }
+.graph-legend li { gap: var(--s-2); }
+.pw-col > .graph-legend { margin-top: 0; } /* the column's own gap already separates it from the graph */
+
+/* ── Projector window text ───────────────────────────────────────────────── */
+.pw-name { font-weight: 500; }
+.pw-table th { font-weight: 500; }
+.fs-h { font-size: var(--fs-2xs); font-weight: 500; letter-spacing: var(--k-track); color: var(--k-ink-2); }
+
+/* ── Math editor (NES) and the Linear Algebra panel: the shell's error colour and type sizes ── */
+/* An invalid expression used two unrelated reds (#e5484d border, #ff8a8a message); the GUI has one error colour. */
+.nes-ed { min-height: var(--s-10); padding: var(--s-2); }
+.nes-ed.bad { border-color: var(--k-err); }
+.nes-msg { font-size: var(--fs-xs); line-height: var(--lh-ui); }
+.nes-msg.bad { color: var(--k-err); }
+.nes-item .nes-n { width: var(--s-6); font-size: var(--fs-xs); }
+.la-grid .nes-ed { min-height: var(--ctl-lg); padding: var(--s-1) var(--s-2); }
+.la-k { font-size: var(--fs-xs); line-height: var(--lh-ui); }
+.la-t { font-size: var(--fs-sm); line-height: var(--lh-ui); }
+.pw-nes { gap: var(--s-4); padding: var(--s-6); }
+
+/* ── Gosling: its settings fields are fields like the inspector's (one height, one inset, the field's text size) ── */
+.g-fields input:not([type="range"]):not([type="checkbox"]), .g-fields select { height: var(--field-h); padding: 0 var(--pad-field-x); font-size: var(--fs-input); }
+.g-tb-short { font-weight: 500; }
+
+/* ── Documentation viewer: the two surfaces gui.css did not reach still had shell.css's 4 / 6px corners ── */
+.dx-shell .dx-diagram, .dx-shell .dx-pinmap, .dx-shell .dx-pm-pin { border-radius: var(--k-r); }
+
+/* ── Inspector: the Calculus Engine's analysis (same rhythm and skin as the rest of the inspector) ── */
+.field > .doc + .eng-rows { margin-top: var(--gap-desc); }
+.eng-rows { gap: var(--s-2); }
+.eng-row { gap: var(--s-2); font-size: var(--fs-sm); line-height: var(--lh-ui); }
+.eng-k { color: var(--k-ink-3); }
+.eng-h { padding-top: var(--s-2); border-top-color: var(--k-rule); color: var(--k-ink); font-size: var(--fs-sm); font-weight: 500; }

@@ -1,5 +1,5 @@
 import { createRoot } from 'react-dom/client';
-import './ui/tokens.css'; import './index.css'; import './ui/shell.css'; import './ui/gui.css'; import './ui/system.css'; import './ui/typography.css';
+import './ui/tokens.css'; import './index.css'; import './ui/shell.css'; import './ui/gui.css'; import './ui/system.css'; import './ui/nodes.css'; import './ui/views.css'; import './ui/typography.css';
 import { NesView, NesKeyboard, NesField } from './nes/NesUI';
 import { fromPlain, fromLatex } from './nes/convert';
 import { big, frac, group, id, num, op, pow, root, sub, fn, matrix, cst, deriv, lim } from './nes/model';

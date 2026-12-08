@@ -1,29 +1,31 @@
 /* Media player (Projector window: audio and video files).
-   Uses the GUI layer's --k-* tokens: warm paper surfaces, hairlines, the 2px radius and the one vermilion accent.
+   Skin: the GUI layer's --k-* tokens (warm paper surfaces, hairlines, the 2px radius and the one vermilion accent).
+   Geometry: the shell scale of ui/tokens.css — the bar is one band (--s-12), its buttons are the large control (--ctl-lg, 44px on touch),
+   the bar floats one gutter (--s-3) inside the video. The narrow-frame container queries below restate the steps in the same tokens.
    Every selector is namespaced .mp-* / .mp so nothing else in the shell or the nodes is touched. No font-family is set here:
    the face is inherited from the dialog (typography.css); the readout uses the shared .mono class. */
 
 .mp { position: relative; container-type: inline-size; outline: none; }
 .mp.audio { width: min(720px, 90%); }
-.mp.video { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; background: #000; border: 1px solid var(--k-rule); border-radius: var(--k-r); }
+.mp.video { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; background: var(--stage-bg, #000); border: 1px solid var(--stage-rule, var(--k-rule)); border-radius: var(--stage-r, var(--k-r)); }
 .mp.video:fullscreen { border: 0; border-radius: 0; }
-.mp.video:focus-visible, .mp.audio:focus-visible { outline: 2px solid var(--k-accent); outline-offset: 2px; }
+.mp.video:focus-visible, .mp.audio:focus-visible { outline: var(--focus-w) solid var(--k-accent); outline-offset: 2px; }
 
 /* video picture */
-.mp-screen { position: relative; flex: 1 1 auto; min-height: 160px; display: grid; place-items: center; overflow: hidden; border-radius: var(--k-r); cursor: pointer; }
+.mp-screen { position: relative; flex: 1 1 auto; min-height: calc(var(--s) * 40); display: grid; place-items: center; overflow: hidden; border-radius: var(--k-r); cursor: pointer; }
 /* The picture fills the frame from its corners instead of asking for 100% of a height that isn't fixed: a tall phone recording used to
    be laid out at its full natural height and cropped to the middle. */
 .mp-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; display: block; }
-.mp-note { position: relative; z-index: 1; max-width: min(420px, 86%); margin: 0 0 56px; padding: 12px 14px; font-size: 12px; line-height: 1.5; text-align: center; color: var(--k-ink-2); background: rgb(23 22 21 / 0.82); border: 1px solid var(--k-rule-2); border-radius: var(--k-r); pointer-events: none; }
-.mp-big { position: absolute; width: 64px; height: 64px; display: grid; place-items: center; background: rgb(23 22 21 / 0.82); border: 1px solid var(--k-rule-2); border-radius: var(--k-r); color: var(--k-ink); pointer-events: none; }
+.mp-note { position: relative; z-index: 1; max-width: min(420px, 86%); margin: 0 0 calc(var(--s) * 14); padding: var(--s-3) var(--s-4); font-size: var(--fs-sm); line-height: var(--lh-ui); text-align: center; color: var(--k-ink-2); background: rgb(23 22 21 / 0.82); border: 1px solid var(--k-rule-2); border-radius: var(--k-r); pointer-events: none; }
+.mp-big { position: absolute; width: calc(var(--s) * 16); height: calc(var(--s) * 16); display: grid; place-items: center; background: rgb(23 22 21 / 0.82); border: 1px solid var(--k-rule-2); border-radius: var(--k-r); color: var(--k-ink); pointer-events: none; }
 
 /* control bar */
-.mp-bar { display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 8px 0 8px; background: var(--k-2); border: 1px solid var(--k-rule-2); border-radius: var(--k-r); color: var(--k-ink); transition: opacity var(--dur-panel), transform var(--dur-panel); }
-.mp.video .mp-bar { position: absolute; left: 12px; right: 12px; bottom: 12px; background: rgb(23 22 21 / 0.92); }
-.mp.video.idle.playing:not(.open) .mp-bar { opacity: 0; transform: translateY(6px); pointer-events: none; }
+.mp-bar { display: flex; align-items: center; gap: var(--s-2); height: var(--s-12); padding: 0 var(--s-2); background: var(--k-2); border: 1px solid var(--k-rule-2); border-radius: var(--k-r); color: var(--k-ink); transition: opacity var(--dur-panel), transform var(--dur-panel); }
+.mp.video .mp-bar { position: absolute; left: var(--s-3); right: var(--s-3); bottom: var(--s-3); background: rgb(23 22 21 / 0.92); }
+.mp.video.idle.playing:not(.open) .mp-bar { opacity: 0; transform: translateY(var(--shift)); pointer-events: none; }
 .mp.video.idle.playing:not(.open) .mp-screen { cursor: none; }
 
-.mp-play, .mp-btn { flex: none; display: inline-grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: var(--k-r); background: none; color: var(--k-ink-2); transition: background var(--dur-micro), color var(--dur-micro); }
+.mp-play, .mp-btn { flex: none; display: inline-grid; place-items: center; width: var(--ctl-lg); height: var(--ctl-lg); padding: 0; border: 0; border-radius: var(--k-r); background: none; color: var(--k-ink-2); transition: background var(--dur-micro), color var(--dur-micro); }
 .mp-btn:hover { background: var(--k-3); color: var(--k-ink); }
 .mp-btn[aria-pressed='true'], .mp-btn[aria-expanded='true'] { background: var(--k-3); color: var(--k-ink); }
 .mp-play { background: var(--k-accent); color: var(--k-accent-ink); }
@@ -31,10 +33,10 @@
 .mp-play svg { fill: currentColor; }
 .mp .mp-play:focus-visible { outline-color: var(--k-ink); outline-offset: 2px; }
 
-.mp-time { flex: none; min-width: 7ch; font-size: 12px; color: var(--k-ink-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.mp-time { flex: none; min-width: 7ch; font-size: var(--fs-sm); color: var(--k-ink-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
 
 /* sliders */
-.mp-range { -webkit-appearance: none; appearance: none; flex: 1 1 auto; min-width: 0; height: 24px; margin: 0; padding: 0; background: none; cursor: pointer; --p: 0%; }
+.mp-range { -webkit-appearance: none; appearance: none; flex: 1 1 auto; min-width: 0; height: var(--ctl-sm); margin: 0; padding: 0; background: none; cursor: pointer; --p: 0%; }
 .mp-range:disabled { cursor: default; opacity: 0.45; }
 .mp-range::-webkit-slider-runnable-track { height: 3px; border-radius: 0; background: linear-gradient(to right, var(--k-accent) var(--p), var(--k-rule-2) var(--p)); }
 .mp-range::-moz-range-track { height: 3px; border-radius: 0; background: var(--k-rule-2); }
@@ -45,31 +47,31 @@
 .mp .mp-range:focus-visible { outline-offset: 2px; }
 
 .mp-vol { flex: none; display: flex; align-items: center; gap: 2px; }
-.mp-volume { flex: none; width: 72px; }
+.mp-volume { flex: none; width: calc(var(--s) * 18); }
 
 /* “more” menu: the shared .menu-pop, anchored above the bar */
 .mp-more { position: relative; flex: none; }
-.mp .mp-menu { top: auto; bottom: calc(100% + 10px); left: auto; right: 0; min-width: 200px; max-height: min(70vh, 340px); overflow: auto; z-index: 130; }
-.mp .mp-menu.down { top: calc(100% + 10px); bottom: auto; }
-.mp-menu-h { padding: 6px 14px 4px; font-size: 10.5px; font-weight: 500; letter-spacing: var(--k-track); text-transform: uppercase; color: var(--k-ink-3); }
-.mp-opt { display: inline-flex; align-items: center; gap: 8px; }
+.mp .mp-menu { top: auto; bottom: calc(100% + var(--s-2)); left: auto; right: 0; min-width: calc(var(--s) * 50); max-height: min(70vh, 340px); overflow: auto; z-index: 130; }
+.mp .mp-menu.down { top: calc(100% + var(--s-2)); bottom: auto; }
+.mp-menu-h { padding: var(--s-2) var(--s-3) var(--s-1); font-size: var(--fs-2xs); font-weight: 500; letter-spacing: var(--k-track); text-transform: uppercase; color: var(--k-ink-3); }
+.mp-opt { display: inline-flex; align-items: center; gap: var(--gap-icon); }
 .mp-menu button[aria-checked='true'] { color: var(--k-accent-hi); }
 
 /* narrow windows: the volume slider folds away, the mute button stays */
 @container (max-width: 480px) {
   .mp-volume { display: none; }
-  .mp-bar { gap: 6px; }
-  .mp.video:not(.tall) .mp-big { width: 48px; height: 48px; margin-top: -44px; }
+  .mp-bar { gap: var(--s-1); }
+  .mp.video:not(.tall) .mp-big { width: var(--s-12); height: var(--s-12); margin-top: -44px; }
 }
 /* very narrow frames (a tall phone recording): the seek bar takes a row of its own above the buttons */
 @container (max-width: 320px) {
-  .mp-bar { height: auto; flex-wrap: wrap; row-gap: 0; padding: 4px 6px 6px; }
-  .mp.video .mp-bar { left: 8px; right: 8px; bottom: 8px; }
+  .mp-bar { height: auto; flex-wrap: wrap; row-gap: 0; padding: var(--s-1) var(--s-1) var(--s-2); }
+  .mp.video .mp-bar { left: var(--s-2); right: var(--s-2); bottom: var(--s-2); }
   .mp-seek { order: -1; flex: 1 0 100%; }
-  .mp-time { flex: 1 1 auto; min-width: 0; text-align: left; font-size: 11px; }
-  .mp-play, .mp-btn { width: 30px; height: 30px; }
-  .mp-bar { gap: 4px; }
-  .mp-big { width: 44px; height: 44px; }
+  .mp-time { flex: 1 1 auto; min-width: 0; text-align: left; font-size: var(--fs-xs); }
+  .mp-play, .mp-btn { width: var(--ctl); height: var(--ctl); }
+  .mp-bar { gap: var(--s-1); }
+  .mp-big { width: calc(var(--s) * 11); height: calc(var(--s) * 11); }
   .mp.video:not(.tall) .mp-big { margin-top: -52px; }
 }
 @container (max-width: 270px) {

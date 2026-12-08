@@ -1,6 +1,6 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-// Design tokens: base spacing unit S = 4px, control sizes and type scale (no font families).
+// Design tokens: base spacing unit S = 4px, control sizes and type scale (no font families); the node world's --n-* tokens; view stages.
 import "./ui/tokens.css";
 import "./index.css";
 import App from "./App";
@@ -17,6 +17,10 @@ import "./ui/shell.css";
 import "./ui/gui.css";
 // System layer: spacing / control size / type scale of every shell surface, from the tokens. Geometry only; never nodes or pins.
 import "./ui/system.css";
+// Node layer: frame, content edges, radii, rhythm and type roles of every node face, from the --n-* tokens. Never pins, wires or canvas.
+import "./ui/nodes.css";
+// View layer: one frame for every window stage (picture, plot, map, player), the floating stage controls, legends and shell leftovers.
+import "./ui/views.css";
 // Typography layer: loaded after everything else. Single source of every font stack; Chinese = Noto Sans SC / TC only.
 import "./ui/typography.css";
 

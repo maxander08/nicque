@@ -1,0 +1,93 @@
+/* ==========================================================================
+   Node layer — frame, content edges, radii, rhythm and type roles of every node face.
+
+   Loaded after system.css, before typography.css (see main.tsx). Reads ONLY the --n-* tokens of ui/tokens.css (node world: fixed px,
+   never raised for touch, because nodes live inside the zoomed canvas). Colour stays where it is (family colours, --c / --f).
+
+   Never touched here: pins (.port, .pin-label), wires, the canvas, the minimap, node outer sizes (SIZES in core/types.ts), hover /
+   selection filters, and the hero values (.big, .qty-val, .tk-time, .clock-time, .lg-big, .ac-route), whose tiers are chosen in TS by
+   character count. Selectors repeat the specificity of the rule they supersede (index.css, logic.css, thirdparty.css), so no !important.
+
+   Changes to rendered output (everything else here restates the current value through a token):
+     CHANGE 1  title row right edge 10 → 12px: title, readout and status mark end on the body's right content edge.
+     CHANGE 2  File node title 14/12 → 12/12px: every node title starts on the same left edge.
+     CHANGE 3  inner-surface radius 8 → 6px (switch, File ring, found-song ring) and badge radius 6 → 4px (nested radius rule).
+     CHANGE 4  Projector face stack 3 → 4px gap, with the name offset recomputed: picture → name stays exactly --n-ring-gap.
+     CHANGE 5  extension list 8.5 → 9px (the only text below the fine-print size).
+     CHANGE 6  third-party empty / loading / error hint 10 → 10.5px, Workspace language sub line 10 → 10.5px (same role as the File hint).
+     CHANGE 7  Text node top offset 6 → 4px (same as the Projector's text).
+   ========================================================================== */
+
+/* Legacy names used by index.css / thirdparty.css follow the node tokens, so the ring is defined once. */
+:root { --file-ring-w: var(--n-ring-w); --file-ring-mix: var(--n-ring-mix); --file-pad: var(--n-ring-pad); --file-gap: var(--n-ring-gap); }
+
+/* ── Frame ───────────────────────────────────────────────────────────────── */
+.node { border-width: var(--n-border-w); border-radius: var(--n-r); }
+
+/* ── Title row ───────────────────────────────────────────────────────────── */
+.node-title { left: var(--n-pad-x); right: var(--n-pad-x); top: var(--n-title-top); height: var(--n-title-h); gap: var(--n-title-gap); font-size: var(--n-fs-title); line-height: var(--n-title-h); }
+.node.f-file .node-title { left: var(--n-pad-x); right: var(--n-pad-x); }
+.node-title .meter-num { font-size: var(--n-fs-caption); }
+
+/* ── Body: one content edge; ring faces sit closer to the outline (the ring is their edge) ── */
+.node-body { left: var(--n-pad-x); right: var(--n-pad-x); top: var(--n-body-top); bottom: var(--n-pad-b); }
+.node.f-file .node-body { top: var(--n-body-top); bottom: var(--n-ring-inset); left: var(--n-ring-inset); right: var(--n-ring-inset); }
+.node .node-body:has(> .tp-face.ready) { top: var(--n-body-top); bottom: var(--n-ring-inset); left: var(--n-ring-inset); right: var(--n-ring-inset); }
+.chip-row { padding: 0 var(--n-pad-x); font-size: var(--n-fs-body); }
+
+/* ── Radii: outline 10 → inner surface 6 → frame inside it 4 ─────────────── */
+.pad, .sw, .imgcv, .grad, .hsv span, .hsv i, .place-wrap { border-radius: var(--n-r-in); }
+.file-face, .tp-face.ready { border-radius: var(--n-r-in); }
+.ff-badge, .ff-thumb, .ff-thumb .imgcv, .pf-frame, .tp-cover { border-radius: var(--n-r-fine); }
+.sw { border-width: var(--n-border-w); }
+
+/* ── Rings (File nodes, a found song or video) ───────────────────────────── */
+.file-face { padding: var(--n-ring-pad); gap: var(--n-stack-media); border-width: var(--n-ring-w); }
+.tp-face.ready { padding: var(--n-ring-pad); gap: var(--n-stack-media); border-width: var(--n-ring-w); }
+.file-face .ff-name { margin-top: calc(var(--n-ring-gap) - var(--n-stack-media)); }
+.tp-face.ready .tp-name { margin-top: calc(var(--n-ring-gap) - var(--n-stack-media)); }
+
+/* ── Vertical rhythm inside a face ───────────────────────────────────────── */
+.clock, .tk { gap: var(--n-stack-tight); }
+.lg-loop { gap: var(--n-stack-tight); }
+.qty { gap: var(--n-stack); }
+.actor, .tp-face { gap: var(--n-stack-media); }
+.pf { gap: var(--n-stack-media); }
+.proj-nes { gap: var(--n-stack-media); }
+/* picture → name is always --n-ring-gap, whatever the stack gap (a video keeps its own, below). */
+.pf .pf-slot + .ff-name { margin-top: calc(var(--n-ring-gap) - var(--n-stack-media)); }
+.pf:has(.pf-frame.vid) .pf-slot + .ff-name { margin-top: 0; }
+.text-body { margin-top: var(--n-text-top); }
+.proj-text { margin-top: var(--n-text-top); }
+.pf .proj-text { margin-top: 0; }
+
+/* ── Type roles ──────────────────────────────────────────────────────────── */
+/* fine print */
+.ff-exts { font-size: var(--n-fs-fine); }
+.expand.dim .dim-label { font-size: var(--n-fs-fine); }
+.mapv-credit { font-size: var(--n-fs-fine); }
+/* detail line under a name */
+.ff-meta, .ac-state, .tp-sub { font-size: var(--n-fs-meta); line-height: var(--n-lh-meta); }
+.pf .ff-meta { line-height: 13px; } /* the Projector's detail line keeps its fixed 13px row so it never moves */
+/* small tracked words */
+.tk-state, .lg-state, .lg-more, .calc-more { font-size: var(--n-fs-caps); }
+.pf .ff-meta.pf-brand { font-size: var(--n-fs-caps); }
+/* secondary line */
+.ff-hint, .ff-name, .qty-sub, .clock-date, .clock-zone, .tk-sub, .ac-name, .lg-sub, .place-cap, .eng-step { font-size: var(--n-fs-caption); }
+.pf .proj-text { font-size: var(--n-fs-caption); }
+.tp-face.empty .tp-name, .tp-face.error .tp-name, .tp-face.loading .tp-name { font-size: var(--n-fs-caption); }
+.lang-face span { font-size: var(--n-fs-caption); }
+/* rows and labels */
+.lg-row, .state-name, .hsv span, .place-note, .tp-name { font-size: var(--n-fs-row); }
+/* title-weight text */
+.dim-text { font-size: var(--n-fs-title); }
+/* primary text */
+.text-body, .clock-city { font-size: var(--n-fs-body); }
+
+/* ── In-face buttons: expand, Calculus / Logic steppers ──────────────────── */
+.expand { width: var(--n-chrome-w); height: var(--n-chrome-h); border-radius: var(--n-r-pill); background: var(--n-chrome-bg); border-color: var(--n-chrome-rule); }
+.expand:hover { border-color: var(--n-chrome-rule-hot); }
+.expand.on { border-color: var(--n-chrome-rule-on); }
+.eng-step { height: var(--n-chrome-h); border-radius: var(--n-r-pill); background: var(--n-chrome-bg); border-color: var(--n-chrome-rule); }
+/* The map caption stops where the expand button starts. */
+.place-cap { right: var(--n-chrome-w); border-radius: 0 var(--n-r-fine) 0 0; }

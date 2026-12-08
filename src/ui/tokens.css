@@ -1,10 +1,20 @@
 /* ==========================================================================
-   Design tokens — the single source of spacing, control size and type scale for the application shell.
+   Design tokens — the single source of spacing, control size and type scale.
 
-   BASE UNIT   S = 4px.  Every gap, padding, margin and control size in ui/system.css is a multiple of S.
+   Two worlds, two token sets. They never mix.
+
+   SHELL (--s-*, --ctl*, --gap-*, --fs-*, --stage-*)
+     Toolbar, panels, menus, dialogs, windows, viewers, toasts, Gosling, Docs.
+     BASE UNIT S = 4px. Every gap, padding, margin and control size in ui/system.css and ui/views.css is a multiple of S.
+     Raised for touch (pointer: coarse) and stepped down on narrow windows.
+
+   NODE WORLD (--n-*)
+     Every node face, its title row, its in-face buttons, the File / Projector rings. Read only by ui/nodes.css.
+     Fixed pixel values: nodes live inside the zoomed canvas (.world is scaled), their outer size comes from SIZES in
+     core/types.ts and the pin geometry from the registry, so these tokens are NEVER raised for touch or by media queries.
+     Pins (.port, .pin-label) keep their own geometry and read none of them.
+
    Fonts       NOT defined here. Every font-family lives in ui/typography.css and is untouched.
-   Scope       Shell only (toolbar, panels, menus, dialogs, windows, viewers, toasts, Gosling, Docs).
-               Nodes, pins, the canvas and the map keep their own geometry and never read these tokens.
 
    Spacing scale (S × n)
      --s-1  4   inside tight clusters: icon-only buttons, tag padding, label → field
@@ -34,6 +44,11 @@
      field height            --field-h     (= --ctl)  text field · select · number box · pop-up button · name field
      owner rule              .field owns margin-bottom; label owns margin-bottom; .doc owns margin-top. Nothing else.
 
+   View stages (Projector window, full-size graph, map, file viewers, compound viewer)
+     One frame for every surface that holds a picture, plot, page or player: --stage-rule hairline, --stage-r corner,
+     the content inset --stage-pad. Pictures, plots and video sit on --stage-bg (black: media first); text-like surfaces
+     keep the GUI paper (--k-0). Controls floating over a stage are the shell's own icon buttons (--ctl, --k-r).
+
    Motion (defined in index.css, listed so there is one place to read them)
      --dur-instant 80ms   press feedback      · --dur-micro 140ms  hover, focus, toggles, menus, popovers
      --dur-panel  240ms   side panels         · --dur-major 260ms  dialogs
@@ -42,6 +57,7 @@
    Documented exceptions
      · 1px hairlines and 1.5px focus/active rules are borders, not spacing.
      · The Docs reading column keeps its own measure (max-width) and body line-height.
+     · Third-party embeds (Spotify, X …) keep the provider's own corner radius.
    ========================================================================== */
 
 :root {
@@ -97,6 +113,66 @@
   --lh-ui: 1.5;     /* single and short multi-line UI text */
   --lh-read: 1.6;   /* paragraphs */
   --ls-0: 0;
+
+  /* view stages (ui/views.css). The --k-* skin is defined in gui.css; custom properties resolve at use, so the order does not matter. */
+  --stage-bg: #000;                         /* pictures, plots, video: media first */
+  --stage-rule: var(--k-rule, #2a2825);      /* the one hairline around a stage */
+  --stage-r: var(--k-r, 2px);               /* the GUI's only radius */
+  --stage-pad: var(--s-2);                  /* picture ↔ frame */
+  --stage-pad-plot: var(--s-3);             /* plot ↔ frame (axis labels need room) */
+  --stage-min-h: calc(var(--s) * 60);       /* 240: an empty stage still reads as a stage */
+  --stage-ctl-touch: calc(var(--s) * 10);   /* 40: floating stage controls on small screens */
+}
+
+/* ==========================================================================
+   NODE WORLD — read only by ui/nodes.css. Fixed px (see header): no media query may change these.
+   ========================================================================== */
+:root {
+  /* frame */
+  --n-border-w: 1.5px;     /* node outline */
+  --n-r: 10px;             /* node outline corner */
+  --n-r-in: 6px;           /* a surface inside the body: switch, pad, ring, picture, map, swatch */
+  --n-r-fine: 4px;         /* a frame inside an inner surface: thumbnail, cover, badge, picture frame */
+  --n-r-pill: 9px;         /* an 18px in-face button: expand, Calculus / Logic steppers */
+
+  /* title row and body: one left / right content edge for every node */
+  --n-pad-x: 12px;         /* title ↔ outline and body ↔ outline, left and right */
+  --n-title-top: 9px;
+  --n-title-h: 16px;
+  --n-title-gap: 7px;      /* status dot ↔ title ↔ mark */
+  --n-body-top: 32px;      /* = title-top + title-h + 7 */
+  --n-pad-b: 12px;         /* body ↔ bottom outline */
+  --n-text-top: 4px;       /* a text block that starts at the top of the body (Text, Projector text) */
+
+  /* ring faces (File nodes, a found song / video): the ring is the visual edge, so it sits closer to the outline */
+  --n-ring-inset: 10px;    /* ring ↔ node outline */
+  --n-ring-w: 1.5px;
+  --n-ring-mix: 35%;       /* ring strength (share of the family colour) */
+  --n-ring-pad: 8px;       /* ring ↔ what it holds, all four sides */
+  --n-ring-gap: 8px;       /* picture / badge ↔ the name under it */
+
+  /* vertical rhythm inside a face */
+  --n-stack-tight: 1px;    /* faces with four stacked rows (World Clock, Timer, loops) */
+  --n-stack: 2px;          /* hero value ↔ its sub line */
+  --n-stack-media: 4px;    /* picture / icon ↔ name ↔ detail */
+
+  /* in-face buttons ("node chrome") */
+  --n-chrome-w: 24px;
+  --n-chrome-h: 18px;
+  --n-chrome-bg: #000d;
+  --n-chrome-rule: #ffffff44;
+  --n-chrome-rule-hot: #ffffff88;
+  --n-chrome-rule-on: #ffffffaa;
+
+  /* type roles (sizes only; the node font stack is --font in typography.css) */
+  --n-fs-fine: 9px;        /* fine print: extension lists, map credit, the dimension label on a button */
+  --n-fs-meta: 9.5px;      /* the detail line under a name: size · type, actor state, track info */
+  --n-fs-caps: 10px;       /* small tracked words: RUNNING, +3 more, a service logo line */
+  --n-fs-caption: 10.5px;  /* a secondary line: file name, empty-state hint, sub-value, caption, readout in the title */
+  --n-fs-row: 11px;        /* rows and labels inside a face: variables, HSV cells, a state name */
+  --n-fs-title: 11.5px;    /* the node title, and placeholder text standing in for a title-weight value */
+  --n-fs-body: 12px;       /* primary text in a face: chips, Text node, city name */
+  --n-lh-meta: 1.2;
 }
 
 /* Chinese needs more leading than Latin; fonts are not touched. */
