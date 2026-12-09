@@ -26,6 +26,7 @@ import { LinAlgPanel, LinAlgResult } from './LinAlgPanel';
 import { NesKeyboard, TIME_TAB } from '../nes/NesUI';
 import { FILE_KIND_BY_TYPE } from '../core/files';
 import { getLang, tr, trFace } from '../i18n';
+import { catTag } from '../core/lexicon';
 
 type VarAttrs = Record<string, string>;
 
@@ -216,9 +217,9 @@ function PortTable({ node, def }: { node: NodeInst; def: ModuleDef }) {
     return o;
   }, [graph.nodes, compounds, node.id, lang]);
   const st = useStore.getState();
-  // Any value on any pin can be opened in the Projector's full-size window.
+  // Any value on any pin can be opened in the Display's full-size window.
   const viewBtn = (label: string, value: unknown) => (
-    <button type="button" className="icon-btn sm view-btn" aria-label={tr('View “{label}” in the Projector', { label })} title={tr('View in the Projector')}
+    <button type="button" className="icon-btn sm view-btn" aria-label={tr('View “{label}” in the Display', { label })} title={tr('View in the Display')}
       onClick={() => st.openDialog('projector', { value, title: `${def.name} · ${label}` })}><Icon name="expand" size={12} /></button>
   );
   return (
@@ -417,7 +418,7 @@ function NodePanel({ id }: { id: string }) {
     <>
       <header className="ihead">
         <div className="ititle"><span className={`swatch f-${def.family}`} style={{ ['--c' as string]: FAMILY_VAR[def.family] }} /><h2 title={def.name}>{nodeTitle(def, node.params)}</h2></div>
-        <div className="imeta"><span className="tag">{tr(def.category)}</span><code title={tr("Module id")}>{node.id}</code></div>
+        <div className="imeta"><span className="tag">{catTag(def.category)}</span><code title={tr("Module id")}>{node.id}</code></div>
         <div className="btn-row">
           <button className="btn sm" onClick={() => bridge.focus?.([id])}><Icon name="focus" size={13} />{tr("Focus")}</button>
           <button className="btn sm" onClick={() => st.duplicateSelection()}><Icon name="copy" size={13} />{tr("Duplicate")}</button>
@@ -428,12 +429,12 @@ function NodePanel({ id }: { id: string }) {
       {diag.length > 0 && <div className="callouts">{diag.map((d, i) => <p key={i} className={`callout ${d.level}`}><Icon name="alert" size={14} />{tr(d.message)}</p>)}</div>}
       {live && missing.length > 0 && !node.disabled && <p className="callout info"><Icon name="alert" size={14} />{tr(missing.length > 1 ? "Waiting for required inputs: {list}. The module stays idle until they get a signal." : "Waiting for a required input: {list}. The module stays idle until it gets a signal.", { list: missing.join(', ') })}</p>}
       {node.disabled && <p className="callout info"><Icon name="alert" size={14} />{tr("Disabled: this module doesn’t run and sends nothing.")}</p>}
-      {parked && !node.disabled && <p className="callout info"><Icon name="alert" size={14} />{tr("Third-party nuclei are turned off in Settings, so this module doesn’t run and sends nothing.")}</p>}
+      {parked && !node.disabled && <p className="callout info"><Icon name="alert" size={14} />{tr("Connected services are turned off in Settings, so this module doesn’t run and sends nothing.")}</p>}
       <SensorStatus node={node} def={def} />
       <OutputStatus def={def} />
       {rt && rt.evals > 0 && <p className="runline">{tr("Evaluated")} {rt.evals}×{rt.lastFire >= 0 ? tr(" · last output at ") + fmtNum(rt.lastFire / 1000, 2) + ' s simulated' : tr(" · no output signal")}</p>}
       {cdef && <CompoundPanel node={node} cdef={cdef} />}
-      {node.type === 'projector' && <Section title={tr("Projector")}><ProjectorPanel id={id} /></Section>}
+      {node.type === 'projector' && <Section title={tr("Display")}><ProjectorPanel id={id} /></Section>}
       {node.type === 'actor-fileconv' && <Section title={tr("Conversion")}><FileConverterPanel node={node} /></Section>}
       {node.type === 'actor-unitconv' && <Section title={tr("Result")}><UnitConverterPanel node={node} /></Section>}
       {node.type === 'actor-numfmt' && <Section title={tr("Result")}><ExactValuePanel node={node} field="text" hint={tr('The full result, every digit. The node face only shows as much as fits.')} /></Section>}
@@ -490,7 +491,7 @@ function EdgePanel({ id }: { id: string }) {
         <div className="btn-row"><button className="btn sm danger" onClick={() => st.removeEdge(id)}><Icon name="trash" size={13} />{tr("Disconnect")}</button></div>
       </header>
       <Section title={tr("Signal processing")}>
-        <ParamRow p={{ key: 'weight', label: tr("Strength weight"), kind: 'number', min: 0, max: 4, step: 0.05, default: 1, doc: tr("Multiplies the strength of every signal on this connection. 0 silences it. Attention, Hypernerve and Reward pay attention to strength.") }} value={edge.weight} onChange={(v) => st.setEdge(id, { weight: Number(v) }, 'w')} />
+        <ParamRow p={{ key: 'weight', label: tr("Strength weight"), kind: 'number', min: 0, max: 4, step: 0.05, default: 1, doc: tr("Multiplies the strength of every signal on this connection. 0 silences it. Attention, Signal Selector and Reward pay attention to strength.") }} value={edge.weight} onChange={(v) => st.setEdge(id, { weight: Number(v) }, 'w')} />
         <ParamRow p={{ key: 'delay', label: tr("Propagation delay"), kind: 'number', min: 0, max: 86400000, step: 10, default: 0, unit: 'ms', time: 'ms', doc: tr("How many simulation milliseconds each signal waits on this connection. A delayed connection also makes a feedback loop allowed.") }} value={edge.delay} onChange={(v) => st.setEdge(id, { delay: Number(v) }, 'd')} />
         <ParamRow p={{ key: 'enabled', label: tr("Enabled"), kind: 'bool', default: true, doc: tr("Disabled connections carry nothing and are drawn dashed.") }} value={edge.enabled} onChange={(v) => st.setEdge(id, { enabled: !!v })} />
       </Section>

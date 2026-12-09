@@ -275,7 +275,7 @@ describe('Unit Converter', () => {
   });
 });
 
-describe('Projector view', () => {
+describe('Display view', () => {
   it('shows a file by its content, not as the record that travels on the wire', () => {
     setFileInfo({ id: 'pv1', name: 'readme.md', ext: 'md', size: 42, mime: 'text/markdown', modified: 0, text: '# Title\n\nBody' });
     const rec = { kind: 'file', type: 'text', id: 'pv1', name: 'readme.md', ext: 'md', size: 42, mime: 'text/markdown', modified: 0 };
@@ -294,7 +294,7 @@ describe('Projector view', () => {
     expect(projectView(undefined)).toEqual({ kind: 'empty' });
   });
 
-  it('runs inside a graph: a Text file’s File output reaches the Projector as a file view', () => {
+  it('runs inside a graph: a Text file’s File output reaches the Display as a file view', () => {
     setFileInfo({ id: 'pv2', name: 'a.txt', ext: 'txt', size: 5, mime: 'text/plain', modified: 0, text: 'hello\nworld' });
     const { e } = build({ nodes: [['f', 'file-text', { fileId: 'pv2', fileName: 'a.txt' }], ['p', 'projector']], wires: [['f', 'file', 'p', 'in'], ] });
     e.runFor(100);

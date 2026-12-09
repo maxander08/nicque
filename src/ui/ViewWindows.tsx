@@ -1,6 +1,6 @@
-// Full-size windows for the Meter, Image, Map and Globe, opened from the expand button on the node just like the Projector's. Each opens on
+// Full-size windows for the Meter, Image, Map and Globe, opened from the expand button on the node just like the Display's. Each opens on
 // the node's runtime id (the dialog argument) and follows it while the program runs. Every window has the same “full screen” button as the
-// Projector's, which takes the browser itself to full screen.
+// Display's, which takes the browser itself to full screen.
 import { useMemo, useState, type ReactNode } from 'react';
 import { GraphToolsSlot } from './useGraphGestures';
 import type { Plot } from '../core/equation';
@@ -25,7 +25,7 @@ import type { FileSeries } from '../core/meterseries';
 
 const toast = (m: string, k: 'ok' | 'info' | 'error' = 'ok') => useStore.getState().toast(m, k);
 
-/** A big window with the Projector's full-screen button. */
+/** A big window with the Display's full-screen button. */
 export function FullWindow({ title, label, onClose, children, actions }: { title: string; label: string; onClose: () => void; children: ReactNode; actions?: ReactNode }) {
   const fullscreen = () => {
     const el = document.querySelector<HTMLElement>('.modal.full');

@@ -1,4 +1,4 @@
-// Inspector sections of the Actors and of the Projector: what each actor is doing right now and the buttons that act on its result.
+// Inspector sections of the Actors and of the Display: what each actor is doing right now and the buttons that act on its result.
 import type { NodeInst } from '../core/types';
 import { FILE_KIND_BY_ID, fmtBytes, isFileDescriptor, type FileKindId } from '../core/files';
 import { ROUTES, isKindId } from '../core/convert';
@@ -38,7 +38,7 @@ export function FileConverterPanel({ node }: { node: NodeInst }) {
       </p>
       <div className="btn-row">
         <button type="button" className="btn sm primary" disabled={!file} onClick={download}><Icon name="save" size={13} />{tr('Download result')}</button>
-        <button type="button" className="btn sm" disabled={!file} onClick={() => file && useStore.getState().openDialog('projector', { value: file, title: file.name })}><Icon name="expand" size={13} />{tr('View in Projector')}</button>
+        <button type="button" className="btn sm" disabled={!file} onClick={() => file && useStore.getState().openDialog('projector', { value: file, title: file.name })}><Icon name="expand" size={13} />{tr('View in Display')}</button>
       </div>
       <p className="doc">{tr('A {from} file can become:', { from: tr(FILE_KIND_BY_ID.get(from)?.name ?? from) })}</p>
       <dl className="file-facts">{rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd title={v}>{v}</dd></div>)}</dl>
@@ -67,7 +67,7 @@ export function ProjectorPanel({ id }: { id: string }) {
   return (
     <div className="field">
       <div className="btn-row"><button type="button" className="btn sm primary" onClick={() => useStore.getState().openDialog('projector', id)}><Icon name="expand" size={13} />{tr('Open full size')}</button></div>
-      <p className="doc">{tr('Opens a large window that shows everything this Projector receives: a long text in full, a picture at full size, a PDF, sound or video, or any file by its content.')}</p>
+      <p className="doc">{tr('Opens a large window that shows everything this Display receives: a long text in full, a picture at full size, a PDF, sound or video, or any file by its content.')}</p>
     </div>
   );
 }

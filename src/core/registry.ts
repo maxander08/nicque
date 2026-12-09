@@ -19,6 +19,7 @@ import { workspace } from './modules/workspace';
 import { thirdParty } from './modules/thirdparty';
 import { getLang, tr } from '../i18n';
 import { localizeDef } from './localize';
+import { withLegacyKeywords } from './lexicon';
 import { txt } from './modules/kit';
 import { clamp, fmtBound, numText } from './util';
 import { fromNumber, isDec, packDec, toNumber, toPlain, type Dec } from './decimal';
@@ -38,7 +39,7 @@ const info: ModuleDef[] = [
     doc: { summary: 'A note for yourself. It never affects how the program runs.', runtime: 'None. Long notes wrap and get clipped inside the node. The full text is in the inspector.' },
   },
   {
-    type: 'by', name: 'By', caption: 'Biomark', category: 'Info', family: 'info', glyph: 'BY', size: 'chip', keywords: 'author signature credit owner',
+    type: 'by', name: 'By', caption: 'Credit', category: 'Info', family: 'info', glyph: 'BY', size: 'chip', keywords: 'author signature credit owner',
     chip: (p) => String(p.author || '—'), inputs: [], outputs: [], params: [txt('author', 'Author', 'anonymous', 'Credit shown on the program. It’s just a label, not a verified identity.', { maxLength: 60 })],
     run() {},
     doc: { summary: 'Puts an author’s name on the workspace.', runtime: 'None. This is plain text. It’s not a signature, and it doesn’t prove who made the program.' },
@@ -51,9 +52,10 @@ const compoundShell: ModuleDef = {
   doc: { summary: 'A reusable subsystem: a group of modules wrapped with defined inputs, outputs and exposed settings.', runtime: 'At run time the compound is expanded into its inner modules. Open it to inspect the inner graph.' },
 };
 
-// The 2D Graph and the 3D Graph sit in the Behavior section straight after the Projector and the Meter Display (the library lists modules in this order).
+// The 2D Graph and the 3D Graph sit in the Behavior section straight after the Display and the Meter Display (the library lists modules in this order).
 const behaviorsWithGraphs: ModuleDef[] = (() => { const i = behaviors.findIndex((m) => m.type === 'meter'); return [...behaviors.slice(0, i + 1), graph2d, graph3d, ...behaviors.slice(i + 1)]; })();
-export const MODULES: ModuleDef[] = [...sensors, ...nuclei, ...thirdParty, ...behaviorsWithGraphs, ...places, ...nodes, ...strmods, ...baseData, ...logic, ...gates, ...timekeeping, ...quantities, ...files, ...actors, ...engines, algebraEngine, ...info, ...workspace];
+// Renamed modules keep their old visible names as search keywords (see core/lexicon.ts); ids and saved data are untouched.
+export const MODULES: ModuleDef[] = [...sensors, ...nuclei, ...thirdParty, ...behaviorsWithGraphs, ...places, ...nodes, ...strmods, ...baseData, ...logic, ...gates, ...timekeeping, ...quantities, ...files, ...actors, ...engines, algebraEngine, ...info, ...workspace].map(withLegacyKeywords);
 const BY_TYPE = new Map(MODULES.map((m) => [m.type, m]));
 /** Library view: the modules with their text in the current language. */
 export const localizedModules = (): ModuleDef[] => MODULES.map(localizeDef);

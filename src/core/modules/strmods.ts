@@ -397,7 +397,7 @@ export const strmods: ModuleDef[] = [
       summary: 'Fills values into a template, like str.format and f-strings.',
       runtime: 'Fills every {} in the Template with a connected value: {} and {0} take A, {1} takes B, {2} takes C, and {a} {b} {c} work as names for them. A colon adds a format spec ({:.2f}, {:>8}, {:05d}, {:,}, {:x}), and !r shows the value with quotes. Only numbers take number specs. A field with no connected value gives an error.',
       errors: ['A {} or {n} field that has no connected value gives an error.', 'A { or } without its partner gives an error. Write {{ and }} for literal braces.'],
-      examples: ['Number → String Formatter (“{:.1f} °C”) → Projector: show a reading with one decimal.'],
+      examples: ['Number → String Formatter (“{:.1f} °C”) → Display: show a reading with one decimal.'],
     },
   },
 

@@ -51,7 +51,7 @@ export const sensors: ModuleDef[] = [
       summary: 'Produces images. Use the built-in simulated scene to test programs without any hardware, switch to your camera, or load an image file.',
       runtime: 'Simulated: sends out a new frame every 1/rate seconds of simulation time. Camera: frames arrive from the browser at ≈10 fps while the program runs. File: sends out the loaded image once.',
       errors: ['Camera permission denied or no camera present: the node shows a warning and sends out nothing.', 'Camera access requires a secure context (https or localhost); it may be blocked for file:// pages in some browsers.'],
-      examples: ['Vision → Sense (brightness) → Projector shows live brightness.'],
+      examples: ['Vision → Sense (brightness) → Display shows live brightness.'],
     },
   },
   {

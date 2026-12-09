@@ -93,7 +93,7 @@ export const TEMPLATES: Template[] = [
   {
     id: 'sensory-response', name: 'Sensory input and response',
     summary: 'A simulated voice rises and falls in loudness while stepping through a melody.',
-    expect: 'The meter follows loudness, the Knowledge nucleus names the current note, and the indicator fills while loudness is high.',
+    expect: 'The meter follows loudness, the Knowledge model names the current note, and the indicator fills while loudness is high.',
     build: () => make('Sensory response', 'Hearing → Sense → indicator, plus note naming.', (b) => {
       b.add('ear', 'hearing', 0, 0);
       b.add('sense', 'sense', 0, 96, { feature: 'raw', onset: 0.6 });
@@ -138,7 +138,7 @@ export const TEMPLATES: Template[] = [
   {
     id: 'equation-graphs', name: 'Equation graphs',
     summary: 'Equation nodes store formulas, and 2D Graphs draw them on gray axes.',
-    expect: 'The first 2D Graph shows a decaying cosine, the second shows sin(x) and cos(x) together, and the third shows a wave travelling to the right as time passes. The Projector reads y(x) of the animated equation at x = 1.',
+    expect: 'The first 2D Graph shows a decaying cosine, the second shows sin(x) and cos(x) together, and the third shows a wave travelling to the right as time passes. The Display reads y(x) of the animated equation at x = 1.',
     build: () => make('Equation graphs', 'Equation → 2D Graph: any formula, drawn as a graph.', (b) => {
       b.add('damped', 'equation', 0, 0, { expr: 'y = exp(-x^2/16) * cos(3x)', xMin: -8, xMax: 8 });
       b.add('pair', 'equation', 0, 156, { expr: 'sin(x)\ncos(x)', xMin: -6.2832, xMax: 6.2832 });
@@ -170,7 +170,7 @@ export const TEMPLATES: Template[] = [
     id: 'image-pipeline', name: 'Basic image-processing pipeline',
     summary: 'A simulated camera scene is displayed, named by color, and measured for brightness.',
     expect: 'The image display shows a moving bright disc, COLOR names the average colour, and the brightness meter plots a rescaled 0–100 reading.',
-    build: () => make('Image pipeline', 'Vision → Image, Color classifier, Sense brightness → Plastic Nerve.', (b) => {
+    build: () => make('Image pipeline', 'Vision → Image, Color classifier, Sense brightness → Range Map.', (b) => {
       b.add('eye', 'vision', 0, 0, { rate: 8 });
       b.add('pic', 'image', 0, 96);
       b.add('hue', 'knowledge', 156, 96, { package: 'image-color' });
@@ -216,7 +216,7 @@ export const TEMPLATES: Template[] = [
   {
     id: 'unit-conversion', name: 'Unit conversion',
     summary: 'Two Unit Converters: a marathon written in miles becomes kilometres, and 100 °C becomes °F.',
-    expect: 'The first Projector shows 42.1648128km and the second 212°F. Change a unit in the inspector, or send text such as 5280ft into the Quantity pin.',
+    expect: 'The first Display shows 42.1648128km and the second 212°F. Change a unit in the inspector, or send text such as 5280ft into the Quantity pin.',
     build: () => make('Unit conversion', 'Unit Converters turn a quantity into another unit of the same kind.', (b) => {
       b.add('dist', 'constant', 0, 0, { kind: 'text', value: '26.2mi' });
       b.add('km', 'actor-unitconv', 0, 48, { group: 'length', from: 'm', to: 'm', toPrefix: 'k' });
@@ -229,10 +229,10 @@ export const TEMPLATES: Template[] = [
     }),
   },
   {
-    id: 'file-conversion', name: 'File conversion and Projector',
-    summary: 'A picture goes through a File Converter to become a PDF, and the Projector shows the result.',
-    expect: 'Drop a picture on the Image node and press Run. The converter says “Converting…” and then shows the PDF’s name and size. The Projector shows it too, and its expand icon opens it in a full-size window.',
-    build: () => make('File conversion', 'Image → File Converter (PDF) → Projector.', (b) => {
+    id: 'file-conversion', name: 'File conversion and Display',
+    summary: 'A picture goes through a File Converter to become a PDF, and the Display shows the result.',
+    expect: 'Drop a picture on the Image node and press Run. The converter says “Converting…” and then shows the PDF’s name and size. The Display shows it too, and its expand icon opens it in a full-size window.',
+    build: () => make('File conversion', 'Image → File Converter (PDF) → Display.', (b) => {
       b.add('img', 'file-image', 0, 0);
       b.add('cv', 'actor-fileconv', 0, 168, { from: 'image', to: 'pdf', format: 'pdf' });
       b.add('show', 'projector', 0, 408);
@@ -242,8 +242,8 @@ export const TEMPLATES: Template[] = [
   {
     id: 'number-formatting', name: 'Exact decimals and Number Formatter',
     summary: 'A Decimal keeps 35 digits of π untouched; three Number Formatters round it to 10 places, to 5 significant digits, and write it in engineering notation.',
-    expect: 'The Projectors show 3.1415926536, 3.1416 and 3.14159265358979323846264338327950288e+0. The Decimal itself never rounds: only the Number Formatters do.',
-    build: () => make('Exact decimals and Number Formatter', 'Decimal → Number Formatter → Projector. Both the Decimal pin and the Text pin carry every digit.', (b) => {
+    expect: 'The Displays show 3.1415926536, 3.1416 and 3.14159265358979323846264338327950288e+0. The Decimal itself never rounds: only the Number Formatters do.',
+    build: () => make('Exact decimals and Number Formatter', 'Decimal → Number Formatter → Display. Both the Decimal pin and the Text pin carry every digit.', (b) => {
       b.add('pi', 'decimal', 156, 0, { value: '3.14159265358979323846264338327950288' });
       b.add('f1', 'actor-numfmt', 0, 120, { mode: 'places', n: 10 });
       b.add('f2', 'actor-numfmt', 156, 120, { mode: 'digits', n: 5 });

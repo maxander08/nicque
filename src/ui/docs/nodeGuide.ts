@@ -26,7 +26,7 @@ export const GUIDE: Record<string, NodeGuide> = {
   /* ───── Sensors ───── */
   vision: {
     when: 'You need images or brightness: from a built-in test scene, your camera, or a picture file.',
-    steps: ['Add **Vision** and leave **Source** on *Simulated scene* to start.', 'Connect **Image** to an Image or Projector to see it, or to Sense / Knowledge to analyze it.', 'Connect **Luma** (mean brightness, 0–1) to anything that takes a number.', 'To use the camera, set **Source** to *Camera*, press Run and allow access.'],
+    steps: ['Add **Vision** and leave **Source** on *Simulated scene* to start.', 'Connect **Image** to an Image or Display to see it, or to Sense / Knowledge to analyze it.', 'Connect **Luma** (mean brightness, 0–1) to anything that takes a number.', 'To use the camera, set **Source** to *Camera*, press Run and allow access.'],
     tips: ['The simulated scene is a bright disc drifting across a gradient, so brightness changes in a repeatable way.', 'For a file, pick an image in the inspector. It’s downscaled and stored inside the program, so it works offline.'],
     pitfalls: ['**Sample rate** only affects the simulated scene. A file sends out once; the camera delivers about 10 frames per second.', 'Camera access needs https or localhost and your permission.'],
     down: ['sense', 'knowledge', 'image', 'projector', 'threshold'], alias: 'camera webcam picture photo eye sight brightness luma',
@@ -179,9 +179,9 @@ export const GUIDE: Record<string, NodeGuide> = {
   },
   projector: {
     when: 'You want one display that picks the right layout for anything: numbers, text, images, graphs, lists, and whole files.',
-    steps: ['Add **Projector** and connect anything to **Input**.', 'For numbers, choose a **Number format**.', 'Click the expand icon in the node’s corner (or **Open full size** in the inspector) to see all of it in a large window.'],
-    tips: ['If you are unsure what type is coming, use Projector rather than Text or Image.', 'Connect a Files node’s **File** output and the Projector shows the file itself: the words of a text, Word, web or CSV file, a picture, a presentation’s slide text. In the full-size window a PDF is paged, sound and video play, a web page can be read as source or as a safe preview, and a CSV can be read as a table.', 'In the inspector every signal has its own expand button, so you can open any value in the Projector window without wiring anything.', 'The window can go full screen, and its Copy and Download buttons keep what you read.'],
-    pitfalls: ['The node itself shows only a short preview. A long text is cut there and complete in the window.', 'A shared program doesn’t carry its files, so a Projector fed by a file shows the file’s name and a note until you drop the file on its Files node again.'],
+    steps: ['Add **Display** and connect anything to **Input**.', 'For numbers, choose a **Number format**.', 'Click the expand icon in the node’s corner (or **Open full size** in the inspector) to see all of it in a large window.'],
+    tips: ['If you are unsure what type is coming, use Display rather than Text or Image.', 'Connect a Files node’s **File** output and the Display shows the file itself: the words of a text, Word, web or CSV file, a picture, a presentation’s slide text. In the full-size window a PDF is paged, sound and video play, a web page can be read as source or as a safe preview, and a CSV can be read as a table.', 'In the inspector every signal has its own expand button, so you can open any value in the Display window without wiring anything.', 'The window can go full screen, and its Copy and Download buttons keep what you read.'],
+    pitfalls: ['The node itself shows only a short preview. A long text is cut there and complete in the window.', 'A shared program doesn’t carry its files, so a Display fed by a file shows the file’s name and a note until you drop the file on its Files node again.'],
     up: ['sense', 'counter', 'vision', 'decision', 'file-text', 'actor-fileconv', 'actor-unitconv', 'actor-numfmt'], alias: 'display show screen readout big number viewer preview view popup window full size file content text',
     settings: { format: 'Only affects numbers.' },
     options: { format: { auto: 'Shows the number as-is, trimmed sensibly.', int: 'Whole number.', fixed2: 'Always two decimals.', percent: 'A 0–1 value as a percentage.' } },
@@ -234,7 +234,7 @@ export const GUIDE: Record<string, NodeGuide> = {
   },
   color: {
     when: 'You want to produce a colour from HSV, CMYK, a Pantone code or a hex code, or sweep through colours.',
-    steps: ['Add **Color** and choose the **Color model**: HSV, CMYK, Pantone or Hex. Each model shows its own settings, each with a setting pin.', 'HSV: connect 0–1 numbers to **H**, **S**, **V**, or set them as settings. CMYK: set **Cyan**, **Magenta**, **Yellow** and **Black** (0–100 %). Pantone: type a code such as `485 C` or `19-4052 TCX`, or a name such as `Classic Blue`. Hex: type `#rrggbb`.', 'Use **Swatch** (an image) with an Image or Projector, **Hex** (the `#rrggbb` text) and **Pantone** (the Pantone colour, or the closest one) as text, and **Hue**, **Saturation**, **Value**, **Cyan**, **Magenta**, **Yellow** and **Black** as numbers.'],
+    steps: ['Add **Color** and choose the **Color model**: HSV, CMYK, Pantone or Hex. Each model shows its own settings, each with a setting pin.', 'HSV: connect 0–1 numbers to **H**, **S**, **V**, or set them as settings. CMYK: set **Cyan**, **Magenta**, **Yellow** and **Black** (0–100 %). Pantone: type a code such as `485 C` or `19-4052 TCX`, or a name such as `Classic Blue`. Hex: type `#rrggbb`.', 'Use **Swatch** (an image) with an Image or Display, **Hex** (the `#rrggbb` text) and **Pantone** (the Pantone colour, or the closest one) as text, and **Hue**, **Saturation**, **Value**, **Cyan**, **Magenta**, **Yellow** and **Black** as numbers.'],
     tips: ['Drive **H** with a slow [[n:wave]] (offset 0.5, amplitude 0.5) to cycle through the rainbow.', 'Feed **Swatch** to [[n:knowledge]] with *Dominant color* to test it.', 'A Pantone colour on a screen is an approximation of the printed ink.'],
     pitfalls: ['A hex code that isn’t `#rgb` or `#rrggbb`, or a Pantone code the program doesn’t know, gives an error.'],
     up: ['wave', 'sense'], down: ['image', 'projector', 'knowledge'], alias: 'hsv rgb hue swatch palette hex css cmyk pantone ink print',
@@ -1212,7 +1212,7 @@ const FILE_GUIDE: Record<string, Partial<NodeGuide> & { when: string }> = {
       '**Family**, **Style** and **Glyphs** come from the tables inside the file. For .WOFF2 files they need a browser that can unpack Brotli; otherwise the family is taken from the file name.',
       'The font is installed for this page only, under a private name. It’s never uploaded and never added to your computer.',
     ],
-    pitfalls: ['Only .TTF, .OTF and .WOFF2 are taken. An older .WOFF or an .EOT goes to Miscellaneous (where the Projector shows it as bytes).', 'A file with a font extension that isn’t a font, or that the browser refuses, gives a warning and has no Specimen.'],
+    pitfalls: ['Only .TTF, .OTF and .WOFF2 are taken. An older .WOFF or an .EOT goes to Miscellaneous (where the Display shows it as bytes).', 'A file with a font extension that isn’t a font, or that the browser refuses, gives a warning and has no Specimen.'],
   },
   'file-misc': {
     when: 'You have a file that none of the other Files nodes takes.',
@@ -1245,7 +1245,7 @@ for (const [type, g] of Object.entries(FILE_GUIDE)) {
   };
 }
 
-// Map and Globe, and the Projector's Font size.
+// Map and Globe, and the Display's Font size.
 const PLACE_STEPS = ['Add the module and type a place into **Default place**, or connect text to **Place**: a city, a country, a province, a district, an address or a landmark, or coordinates such as 35.68, 139.76.', 'Press Run. Cities and countries the program knows appear at once; other places are looked up on OpenStreetMap.', 'Click the expand icon in the node’s corner to open it full size.'];
 Object.assign(GUIDE, {
   map: {

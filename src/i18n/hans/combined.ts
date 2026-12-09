@@ -16,7 +16,7 @@ export const combined: Record<string, string> = {
   'Text that isn’t <amount><units> (for example “m/s5”) gives an error.': '不是“<数值><单位>”形式的文本（例如“m/s5”）会报错。',
   'Combined Quantity (m/s) → another Combined Quantity (km/h): convert between units.': '组合量（m/s）→ 另一个组合量（km/h）：在单位之间换算。',
   'Combined Quantity SI value → Compare or Math: calculate with it whatever units it was written in.': '组合量的 SI 值 → 比较或数学：无论以何种单位书写，都可以拿它来计算。',
-  'Combined Quantity Quantity → Projector: display it as <amount><units>.': '组合量的“物理量” → 投影器：以 <数值><单位> 显示。',
+  'Combined Quantity Quantity → Display: display it as <amount><units>.': '组合量的“物理量” → 显示器：以 <数值><单位> 显示。',
   'A quantity to take in: text like 9.8m/s² or 5kN·m, or a plain number (an amount in the units chosen here). It’s converted into the units set on this module and replaces Amount while connected.':
     '要接收的量：如 9.8m/s² 或 5kN·m 的文本，或纯数字（以这里所选单位计的数值）。它会被换算成本模块设置的单位，连接时取代“数值”。',
   'The quantity as text, <amount><units>, for example 9.8m/s². It can feed any Combined Quantity module or the Unit Converter.': '以文本表示的量，<数值><单位>，例如 9.8m/s²。可输入任何组合量模块或单位换算器。',

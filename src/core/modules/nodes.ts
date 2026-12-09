@@ -372,7 +372,7 @@ export const nodes: ModuleDef[] = [
   },
   // ---- neural processing
   {
-    ...chipBase, type: 'plastic', name: 'Plastic Nerve', caption: 'Plastic Nerve', glyph: '⇄', chip: (p) => `${face(p.inMin)}…${face(p.inMax)} → ${face(p.outMin)}…${face(p.outMax)}`,
+    ...chipBase, type: 'plastic', name: 'Range Map', caption: 'Range Map', glyph: '⇄', chip: (p) => `${face(p.inMin)}…${face(p.inMax)} → ${face(p.outMin)}…${face(p.outMax)}`,
     inputs: [inp('in', 'Input', 'num', 'Value to remap.')], outputs: [out('out', 'Output', 'num', 'Remapped value.')],
     params: [dnum('inMin', 'Input min', 0, -1e6, 1e6, 0.1, 'The bottom of the input range.'), dnum('inMax', 'Input max', 1, -1e6, 1e6, 0.1, 'The top of the input range.'), dnum('outMin', 'Output min', 0, -1e6, 1e6, 0.1, 'The value you get at input min.'), dnum('outMax', 'Output max', 100, -1e6, 1e6, 0.1, 'The value you get at input max.'), sel('curve', 'Curve', 'linear', [['linear', 'Linear'], ['ease-in', 'Ease in (t²)'], ['ease-out', 'Ease out'], ['smooth', 'Smoothstep']], 'The shape of the mapping.'), bol('clamp', 'Clamp', true, 'Keeps the output inside the output range.')],
     run(c) {
@@ -390,7 +390,7 @@ export const nodes: ModuleDef[] = [
     doc: { summary: 'Remaps values from one range to another, optionally along a curve.', runtime: 't = (x − inMin)/(inMax − inMin), optionally clamped; out = outMin + curve(t) × (outMax − outMin). Ranges may be inverted.', errors: ['Input min equal to input max is an error.'], examples: ['0…1 → 0…100: 0.25 → 25.'] },
   },
   {
-    ...chipBase, type: 'hyponerve', name: 'Hyponerve', caption: 'Hyponerve', glyph: 'Δ', chip: (p) => String(p.rule), 
+    ...chipBase, type: 'hyponerve', name: 'Change Filter', caption: 'Change Filter', glyph: 'Δ', chip: (p) => String(p.rule), 
     inputs: [IN_ANY('Signal to watch.')], outputs: [OUT_ANY],
     params: [sel('rule', 'Emit when', 'change', [['change', 'Value changes'], ['delta', 'Changes by ≥ epsilon'], ['rise', 'Number rises'], ['fall', 'Number falls'], ['cross-up', 'Crosses threshold upward'], ['cross-down', 'Crosses threshold downward']], 'The rule that decides whether a new value gets through.'), dnum('epsilon', 'Epsilon', 0.1, 0, 1e6, 0.01, 'The smallest change that counts for the delta rule, measured from the last value that was sent.'), dnum('threshold', 'Threshold', 0.5, -1e6, 1e6, 0.01, 'The level the crossing rules look for.')],
     run(c) {
@@ -413,7 +413,7 @@ export const nodes: ModuleDef[] = [
     doc: { summary: 'Only sends something when the signal changes according to a rule. A change detector.', runtime: 'Compares each arriving value with the previous one (delta compares with the last sent value). The first value passes for change/delta and is only a reference for the other rules.', examples: ['rule = cross-up, threshold 0.5: sends out once as the signal climbs through 0.5.'] },
   },
   {
-    ...chipBase, type: 'hypernerve', name: 'Hypernerve', caption: 'Hypernerve', glyph: '⇶', chip: (p) => String(p.policy), 
+    ...chipBase, type: 'hypernerve', name: 'Signal Selector', caption: 'Signal Selector', glyph: '⇶', chip: (p) => String(p.policy), 
     inputs: [inp('a', 'A', 'any', 'Candidate A (highest priority).', 'top', true), inp('b', 'B', 'any', 'Candidate B.', 'top', true), inp('c', 'C', 'any', 'Candidate C (lowest priority; wins under override).', 'top', true)], outputs: [OUT_ANY, out('winner', 'Winner', 'text', 'Which input won: a, b or c.', 'right')],
     params: [sel('policy', 'Policy', 'priority', [['priority', 'Priority: a > b > c'], ['strongest', 'Strongest signal'], ['latest', 'Most recent'], ['override', 'C overrides when present']], 'How to settle things when inputs compete.')],
     run(c) {
@@ -432,7 +432,7 @@ export const nodes: ModuleDef[] = [
     doc: { summary: 'Settles which input wins when several compete, using a priority or override rule.', runtime: 'Priority picks the first connected input with a signal. Strongest compares signal strength, then magnitude. Most recent picks the input updated last. Override lets C beat everything while it has a signal.' },
   },
   {
-    ...chipBase, type: 'firing', name: 'Firing Rate Control', caption: 'Rate Control', glyph: 'Hz', chip: (p) => `≤ ${fmtNum(Number(p.rate))} Hz`, delaying: true,
+    ...chipBase, type: 'firing', name: 'Rate Limiter', caption: 'Rate Limiter', glyph: 'Hz', chip: (p) => `≤ ${fmtNum(Number(p.rate))} Hz`, delaying: true,
     inputs: [IN_ANY('Signal to regulate.')], outputs: [OUT_ANY],
     params: [num('rate', 'Max rate', 2, 0.1, 100, 0.1, 'The highest rate it will send at.', 'Hz'), sel('mode', 'Mode', 'throttle', [['throttle', 'Throttle (send latest later)'], ['drop', 'Drop extras']], 'Throttle sends the newest value when the next slot opens. Drop throws away values that arrive too early.')],
     run(c) {
@@ -479,7 +479,7 @@ export const nodes: ModuleDef[] = [
     doc: { summary: 'An attack–decay–sustain–release envelope driven by a gate.', runtime: 'Gate true: rise to peak over attack, fall to peak × sustain over decay, hold. Gate false: fall from the current level to 0 over release. Level is computed from simulation time, so it’s independent of frame rate.' },
   },
   {
-    ...chipBase, type: 'nap', name: 'Nap', caption: 'Nap', glyph: 'Zz', chip: (p) => (p.mode === 'suspend' ? 'SUSPEND' : `${fmtNum(Number(p.duration))} ms`), delaying: true,
+    ...chipBase, type: 'nap', name: 'Cooldown', caption: 'Cooldown', glyph: 'Zz', chip: (p) => (p.mode === 'suspend' ? 'SUSPEND' : `${fmtNum(Number(p.duration))} ms`), delaying: true,
     inputs: [IN_ANY('Signal to pass.'), inp('sleep', 'Sleep', 'bool', 'Suspend mode: holds the signal while true.', 'left', true)], outputs: [OUT_ANY],
     params: [sel('mode', 'Mode', 'refractory', [['refractory', 'Refractory (ignore after firing)'], ['suspend', 'Suspend (hold while asleep)']], 'Refractory: after a value passes, the node goes to sleep for the duration and ignores whatever arrives. Suspend: while Sleep is true, the latest input is held, then let go when the node wakes up.'), num('duration', 'Duration', 500, 0, 600000, 10, 'How long the refractory sleep lasts.', 'ms'), num('maxSleep', 'Max sleep', 5000, 10, 600000, 10, 'Suspend mode: the longest it will hold on before it’s forced awake.', 'ms')],
     run(c) {
@@ -518,7 +518,7 @@ export const nodes: ModuleDef[] = [
   {
     category: 'Node', family: 'node', type: 'equation', name: 'Equation', caption: 'Equation', glyph: 'f(x)', size: 'small', source: true, keywords: 'formula function graph plot curve expression sin cos math store',
     inputs: [inp('x', 'X', 'num', 'Evaluate the first equation at this x for the y(x) output. Optional: the “Evaluate at x” setting is used when it isn’t connected.', 'top', true)],
-    outputs: [out('eq', 'Equation', 'nes', 'The equation as an NES object: fractions, powers, roots, matrices and vectors are kept as structure, with the plot range and time. Route it to a Meter to see its graph, to a Calculus Engine to work on it, or to a Projector to read it.'), out('text', 'Equation text', 'text', 'The equation as text: the expressions as typed, one per line.'), out('y', 'y(x)', 'num', 'Value of the first equation at x.', 'right'), out('yn', 'y(x) (NES)', 'nes', 'The value of the first equation at x as an NES object: the number itself, every digit kept, set as mathematics. It is a value, not the function: use the Equation output for the function. It can feed any pin that takes NES (an Equation, a Quantities module, a Projector).', 'right')],
+    outputs: [out('eq', 'Equation', 'nes', 'The equation as an NES object: fractions, powers, roots, matrices and vectors are kept as structure, with the plot range and time. Route it to a Meter to see its graph, to a Calculus Engine to work on it, or to a Display to read it.'), out('text', 'Equation text', 'text', 'The equation as text: the expressions as typed, one per line.'), out('y', 'y(x)', 'num', 'Value of the first equation at x.', 'right'), out('yn', 'y(x) (NES)', 'nes', 'The value of the first equation at x as an NES object: the number itself, every digit kept, set as mathematics. It is a value, not the function: use the Equation output for the function. It can feed any pin that takes NES (an Equation, a Quantities module, a Display).', 'right')],
     params: [
       { ...(txt('expr', 'Equation', 'sin(x)', `Any expression in x (and t, the simulation time in seconds). Put one equation on each line, or split them with “;”, to graph several curves. A leading “y =” is fine. Functions: ${FUNCTION_NAMES.join(', ')}. Constants: pi, e, tau, phi. Any other name (y, ax, velocity, theta …) is a variable of your own, and a name is read whole: ax is one variable, not a×x. Operators: + − * / ^ %. Always write multiplication: a*x, x*(x+1). Only a number may sit directly in front of a name, function or bracket (2x, 3sin(x)).`, { multiline: true, maxLength: 6000, placeholder: 'y = sin(x)' })), noVars: ['x', 't'], nesKey: 'nes', nesMulti: true, pinType: 'nes' } as ParamDef,
       { ...txt('nes', 'Equation structure', '', 'The structured form (NES) of the equations, kept next to the text so a saved project remembers fractions, powers and roots exactly. Only used while it agrees with the text.', { maxLength: 400000 }), hidden: true },

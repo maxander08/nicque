@@ -22,7 +22,7 @@ function build(spec: { nodes: [string, string, Params?][]; wires: [string, strin
 }
 
 describe('2D Graph and 3D Graph', () => {
-  it('sit in the Behavior section straight after the Projector and the Meter', () => {
+  it('sit in the Behavior section straight after the Display and the Meter', () => {
     const beh = MODULES.filter((m) => m.category === 'Behavior').map((m) => m.type);
     const i = beh.indexOf('meter');
     expect(beh.indexOf('projector')).toBeLessThan(i);

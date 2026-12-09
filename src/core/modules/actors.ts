@@ -54,7 +54,7 @@ const fileConverter: ModuleDef = {
   keywords: 'convert converter file format transform change save as export pdf docx png jpg jpeg webp bmp svg wav zip csv xlsx html txt md rtf image picture document audio spreadsheet',
   inputs: [inp('file', 'File', 'data', 'The file to convert: the File output of a Files node (or of another File Converter). Its category has to match “Convert from”.', 'top')],
   outputs: [
-    out('file', 'File', 'data', 'The converted file as a File record. Connect it to a Projector to look at it, or to another File Converter to convert it again, or use the inspector to download it.', 'bottom'),
+    out('file', 'File', 'data', 'The converted file as a File record. Connect it to a Display to look at it, or to another File Converter to convert it again, or use the inspector to download it.', 'bottom'),
     out('done', 'Done', 'bool', 'True, as an event, each time a new converted file is ready. Cleared while a conversion is running.', 'bottom'),
     out('content', 'Content', 'text', 'The text of the converted file, when it’s a text-like file (text, document, web page, CSV). Empty for pictures, sound, PDF and archives.', 'bottom'),
     out('image', 'Image', 'image', 'The converted picture scaled to at most 256 px, when the result is a picture. Connect it to Image Display.', 'bottom'),
@@ -89,14 +89,14 @@ const fileConverter: ModuleDef = {
   },
   doc: {
     summary: 'Converts a file from one category into another: a picture into a PDF, a document into plain text, a CSV into an Excel workbook, a video into a still frame, or anything into a ZIP.',
-    runtime: 'Pick the category the file comes from (Convert from), the category it becomes (Convert to) and the Format. You only see conversions that can really be done in a browser, and the lists of categories and formats follow your choices. The File pin takes the File output of a Files node. While the conversion runs, the node says “Converting…”. When it’s done, the new file comes out on File (to a Projector, to another converter, or to the Download button in the inspector), its text on Content, its picture on Image, and Done fires. Everything happens inside this browser, and nothing is uploaded. Every setting is also a pin on the left, so signals can pick the format while the program runs.',
+    runtime: 'Pick the category the file comes from (Convert from), the category it becomes (Convert to) and the Format. You only see conversions that can really be done in a browser, and the lists of categories and formats follow your choices. The File pin takes the File output of a Files node. While the conversion runs, the node says “Converting…”. When it’s done, the new file comes out on File (to a Display, to another converter, or to the Download button in the inspector), its text on Content, its picture on Image, and Done fires. Everything happens inside this browser, and nothing is uploaded. Every setting is also a pin on the left, so signals can pick the format while the program runs.',
     errors: [
       'A file whose category is different from “Convert from” is refused, with a message that names both.',
       'A file whose content can’t be read (an old .DOC, a damaged archive, a picture or sound this browser can’t decode) gives an error that says why.',
       'Text with characters a PDF’s built-in font can’t show is drawn as pictures of the pages instead, so nothing is lost. The text won’t be selectable, though.',
     ],
     examples: [
-      'Image file → File Converter (Image → PDF) → Projector: turn a picture into a PDF and view it.',
+      'Image file → File Converter (Image → PDF) → Display: turn a picture into a PDF and view it.',
       'Text file → File Converter (Text → Document, .DOCX) → inspector Download: make a Word document from notes.',
       'Spreadsheet file (.CSV) → File Converter (Spreadsheet → Spreadsheet, .XLSX): make an Excel workbook.',
       'Video file → File Converter (Video → Image, .PNG) → Image Display: grab a still frame.',
@@ -469,8 +469,8 @@ const unitConverter: ModuleDef = {
       'Text that isn’t <amount><unit> (like “ft5”) gives an error.',
     ],
     examples: [
-      'Constant (text “26.2mi”) → Unit Converter (Length, To km) → Projector: show a marathon in kilometres.',
-      'Length module Quantity → Unit Converter → Projector: convert a Quantities module’s value.',
+      'Constant (text “26.2mi”) → Unit Converter (Length, To km) → Display: show a marathon in kilometres.',
+      'Length module Quantity → Unit Converter → Display: convert a Quantities module’s value.',
       'Constant (a number) → Unit Converter Amount pin: convert a live value.',
     ],
   },
@@ -537,15 +537,15 @@ const numberFormatter: ModuleDef = {
       'An input that isn’t a number (for example “1,5” with a comma, or “abc”) gives an error.',
     ],
     examples: [
-      'Decimal (3.14159265358979323846) Text → Number Formatter (10 decimal places) → Projector: 3.1415926536.',
-      'Constant → Number Formatter (Scientific, 3 digits) → Projector: 123456 reads 1.23e+5.',
+      'Decimal (3.14159265358979323846) Text → Number Formatter (10 decimal places) → Display: 3.1415926536.',
+      'Constant → Number Formatter (Scientific, 3 digits) → Display: 123456 reads 1.23e+5.',
       'Decimal Text → Number Formatter (Engineering) → Exponent output: pick the power of three for a unit prefix.',
     ],
   },
 };
 
 /** The Number Formatter also sends the formatted number out as an NES object, set as mathematics. */
-const numberFormatterNes: ModuleDef = { ...numberFormatter, outputs: [...numberFormatter.outputs, out('nes', 'Formatted (NES)', 'nes', 'The formatted number as an NES object: set as mathematics, with scientific and engineering notation written as a real power of ten (1.235 × 10³). It can feed an Equation, a Quantities module, a Projector or another Number Formatter.', 'bottom')] };
+const numberFormatterNes: ModuleDef = { ...numberFormatter, outputs: [...numberFormatter.outputs, out('nes', 'Formatted (NES)', 'nes', 'The formatted number as an NES object: set as mathematics, with scientific and engineering notation written as a real power of ten (1.235 × 10³). It can feed an Equation, a Quantities module, a Display or another Number Formatter.', 'bottom')] };
 
 // ---- Base Converter --------------------------------------------------------------------------------------------------------
 
@@ -605,14 +605,14 @@ const baseConverter: ModuleDef = {
       'A fraction in base 1 isn’t possible on input, and it’s rounded on output (with a warning).',
     ],
     examples: [
-      'Constant 255 → Base Converter (From 10, To 16) → Projector: FF.',
+      'Constant 255 → Base Converter (From 10, To 16) → Display: FF.',
       'Base Converter (From 2, To 10) with Value 101101: 45.',
-      'Base Converter (To 40) → Projector: a long number in a few characters.',
+      'Base Converter (To 40) → Display: a long number in a few characters.',
       'Switch → Base Converter To base pin: flip between binary and hexadecimal while the program runs.',
     ],
   },
 };
 
 /** The Unit Converter also sends the converted quantity out as an NES object (mathematical notation); the Base Converter is left as it was. */
-const unitConverterNes: ModuleDef = { ...unitConverter, outputs: [...unitConverter.outputs, out('nes', 'Quantity (NES)', 'nes', 'The converted quantity as an NES object: the amount and its unit set as mathematics, with the text form kept beside it. It can feed an Equation, a Projector or a Quantities module.', 'right')] };
+const unitConverterNes: ModuleDef = { ...unitConverter, outputs: [...unitConverter.outputs, out('nes', 'Quantity (NES)', 'nes', 'The converted quantity as an NES object: the amount and its unit set as mathematics, with the text form kept beside it. It can feed an Equation, a Display or a Quantities module.', 'right')] };
 export const actors: ModuleDef[] = [fileConverter, unitConverterNes, numberFormatterNes, baseConverter];

@@ -1,8 +1,8 @@
-// The Projector's full-size window. It shows the content of anything: a long text in full (scrolling, selectable), a number at poster
+// The Display's full-size window. It shows the content of anything: a long text in full (scrolling, selectable), a number at poster
 // size, a picture at full size, an equation's graph, a list as JSON, and any file by its content — text read out, a picture drawn, a PDF
 // paged, sound and video played, a web page as source or sandboxed preview, a CSV as a table, a ZIP as a list of names.
 //
-// It opens from the expand button on a Projector node (the argument is the node's runtime id) or from the “view” button next to any
+// It opens from the expand button on a Display node (the argument is the node's runtime id) or from the “view” button next to any
 // signal in the inspector (the argument is { value, title }).
 import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import { FILE_KIND_BY_ID, fmtBytes, fmtDuration, type FileDescriptor, type FileInfo } from '../core/files';
@@ -80,7 +80,7 @@ function TextStage({ text, cut, name, label, fontSize }: { text: string; cut?: b
         <button type="button" className="btn sm" onClick={() => copy(text)}><Icon name="copy" size={13} />{tr('Copy')}</button>
         <button type="button" className="btn sm" onClick={() => saveBlob(new Blob([text], { type: 'text/plain;charset=utf-8' }), `${name || 'projector'}.txt`)}><Icon name="save" size={13} />{tr('Download')}</button>
       </div>
-      {cut && <p className="callout warn"><Icon name="alert" size={14} />{tr('This text is longer than the Projector can hold, so only the first part is shown.')}</p>}
+      {cut && <p className="callout warn"><Icon name="alert" size={14} />{tr('This text is longer than the Display can hold, so only the first part is shown.')}</p>}
       <pre className={`pw-pre ${wrap ? 'wrap' : ''}`} style={fontSize && fontSize > 0 ? { fontSize } : undefined} tabIndex={0} aria-label={tr('Text')}>{text === '' ? tr('(empty)') : text}</pre>
     </div>
   );
@@ -279,7 +279,7 @@ function NumberStage({ text, fontSize }: { text: string; fontSize?: number }) {
 
 function Stage({ v, running }: { v: View | undefined; running: boolean }) {
   if (!v || !v.kind || v.kind === 'empty') {
-    return <div className="pw-empty"><p>{running ? tr('Nothing has arrived at this Projector yet.') : tr('Press Run to see what this Projector receives.')}</p></div>;
+    return <div className="pw-empty"><p>{running ? tr('Nothing has arrived at this Display yet.') : tr('Press Run to see what this Display receives.')}</p></div>;
   }
   switch (v.kind) {
     case 'number': return <NumberStage text={String(v.text)} fontSize={Number(v.fontSize)} />;
@@ -302,14 +302,14 @@ export function ProjectorWindow({ onClose }: { onClose: () => void }) {
   const running = useStore((s) => s.run) !== 'stopped';
   const given = useMemo(() => (arg && typeof arg === 'object' ? projectView(arg.value) : undefined), [arg]);
   const v = typeof arg === 'string' ? (engine.nodes.get(arg)?.viewData as View | undefined) : given;
-  const title = typeof arg === 'object' && arg?.title ? arg.title : tr('Projector');
+  const title = typeof arg === 'object' && arg?.title ? arg.title : tr('Display');
   const fullscreen = () => {
     const el = document.querySelector<HTMLElement>('.modal.full');
     if (document.fullscreenElement) void document.exitFullscreen();
     else void el?.requestFullscreen?.().catch(() => toast(tr('This browser wouldn’t go full screen.'), 'info'));
   };
   return (
-    <Modal title={title} onClose={onClose} full label={tr('Projector, full size')}
+    <Modal title={title} onClose={onClose} full label={tr('Display, full size')}
       actions={<button type="button" className="icon-btn" aria-label={tr('Toggle full screen')} title={tr('Toggle full screen')} onClick={fullscreen}><Icon name="fit" size={16} /></button>}>
       <Stage v={v} running={running} />
     </Modal>

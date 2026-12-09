@@ -225,11 +225,11 @@ describe('nodes: no ranges on exact settings, repeating results on the wires', (
     function e2(en: Engine) { return en.out('t', 'over'); }
     expect(val(t, 't', 'delta')).toBe('1');
   });
-  it('Plastic Nerve keeps 1/3 exact', () => {
+  it('Range Map keeps 1/3 exact', () => {
     const e = build([['a', 'constant', { value: '1' }], ['n', 'plastic', { inMin: 0, inMax: 3, outMin: 0, outMax: 3, clamp: true }]], [['a', 'out', 'n', 'in']]);
     expect(e.out('n', 'out')).toBe(1);
   });
-  it('Hyponerve compares on every digit', () => {
+  it('Change Filter compares on every digit', () => {
     const lo = '10000000000000000000000000001', hi = '10000000000000000000000000002';
     const e = build([['s', 'sequence', { values: `${lo}, ${hi}`, auto: 100, loop: false }], ['h', 'hyponerve', { rule: 'rise' }]], [['s', 'out', 'h', 'in']], 600);
     expect(val(e, 'h', 'out')).toBe(hi);

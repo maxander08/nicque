@@ -1,4 +1,4 @@
-// Views and readers that let the Projector show *any* file: a hex dump for bytes of every kind, a text check for files whose kind says
+// Views and readers that let the Display show *any* file: a hex dump for bytes of every kind, a text check for files whose kind says
 // nothing about their content (a .JSON in Miscellaneous, a .SH in Executable), spreadsheets read straight from the file, and the
 // contents of ZIP, TAR and GZ archives. They read from the stored bytes on demand, so a node does not carry any of it around.
 import { useEffect, useMemo, useState } from 'react';

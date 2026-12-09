@@ -48,6 +48,6 @@ export const worldClock: ModuleDef = {
     summary: 'Shows the current local time in any city in the world, and passes it on.',
     runtime: 'Reads the real clock and converts it with the city’s IANA time zone, so daylight saving is applied automatically. It updates every second while the program runs, or every tick (about 20 times a second by default) when milliseconds are shown. The city comes from the inspector or, while a signal arrives, from the City pin.',
     errors: ['A city name that isn’t in the list gives an error and clears the outputs.', 'A browser without the needed time-zone data gives an error.'],
-    examples: ['Constant (text) → World Clock City pin → Projector shows the time somewhere else.', 'World Clock Hour → Threshold: react when it is 9 a.m. in Sydney.'],
+    examples: ['Constant (text) → World Clock City pin → Display shows the time somewhere else.', 'World Clock Hour → Threshold: react when it is 9 a.m. in Sydney.'],
   },
 };

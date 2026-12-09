@@ -195,7 +195,7 @@ describe('Gosling: planner, replace-reset, and voice regressions', () => {
     expect(Object.values(useStore.getState().project.graph.nodes).find((n) => n.type === 'threshold')!.params.threshold).toBeCloseTo(0.6, 6);
 
     useStore.getState().newBlank();
-    respond('add 2 constants and add 3 projectors');
+    respond('add 2 constants and add 3 displays');
     const nodes = Object.values(useStore.getState().project.graph.nodes);
     expect(nodes.filter((n) => n.type === 'constant')).toHaveLength(2);
     expect(nodes.filter((n) => n.type === 'projector')).toHaveLength(3);

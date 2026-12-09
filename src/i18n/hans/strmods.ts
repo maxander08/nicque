@@ -297,7 +297,7 @@ export const strmods: Record<string, string> = {
   'Fills every {} in the Template with a connected value: {} and {0} take A, {1} takes B, {2} takes C, and {a} {b} {c} work as names for them. A colon adds a format spec ({:.2f}, {:>8}, {:05d}, {:,}, {:x}), and !r shows the value with quotes. Only numbers take number specs, . A field with no connected value gives an error.': '把模板中的每个 {} 替换为已连接的值：{} 和 {0} 取 A，{1} 取 B，{2} 取 C，{a} {b} {c} 是它们的名字。冒号后可加格式说明（{:.2f}、{:>8}、{:05d}、{:,}、{:x}），!r 带引号显示该值。只有数字才能用数字格式。没有连接值的字段会报错。',
   'A {} or {n} field that has no connected value gives an error.': '没有连接值的 {} 或 {n} 字段会报错。',
   'A { or } without its partner gives an error. Write {{ and }} for literal braces.': '单独的 { 或 } 会报错。要写花括号本身，请写 {{ 和 }}。',
-  'Number → String Formatter (“{:.1f} °C”) → Projector: show a reading with one decimal.': '数字 → 字符串格式化（“{:.1f} °C”）→ 投影器：显示保留一位小数的读数。',
+  'Number → String Formatter (“{:.1f} °C”) → Display: show a reading with one decimal.': '数字 → 字符串格式化（“{:.1f} °C”）→ 显示器：显示保留一位小数的读数。',
 
   // String Translator
   'String Translator': '字符串转换',

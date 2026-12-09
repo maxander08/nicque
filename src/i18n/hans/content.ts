@@ -2,7 +2,7 @@
 export const content: Record<string, string> = {
   'Sensory input and response': '感官输入与响应',
   'A simulated voice rises and falls in loudness while stepping through a melody.': '模拟的人声在逐个演奏旋律音符时，音量起伏变化。',
-  'The meter follows loudness, the Knowledge nucleus names the current note, and the indicator fills while loudness is high.': '仪表跟随音量变化，“知识”核团报出当前音符的名称，音量较高时指示器会被填满。',
+  'The meter follows loudness, the Knowledge model names the current note, and the indicator fills while loudness is high.': '仪表跟随音量变化，“知识”模型报出当前音符的名称，音量较高时指示器会被填满。',
   'Reward-based decision loop': '基于奖励的决策环路',
   'Random outcomes drive a Reward center whose expectation feeds back as effort cost.': '随机结果驱动“奖励中心”，其预期值会作为努力成本反馈回去。',
   'Reward and prediction error fluctuate. As the expectation grows, the delayed cost pulls rewards down, so the error settles instead of growing.': '奖励与预测误差会上下波动；随着预期值增长，延迟的成本会拉低奖励，因此误差趋于稳定，而不是持续增大。',
@@ -11,7 +11,7 @@ export const content: Record<string, string> = {
   'Each time the wave rises above 0.7 the indicator lights and the counter increases by one.': '每当波形上升到 0.7 以上，指示器就会亮起，计数器加一。',
   'Equation graphs': '方程图表',
   'Equation nodes store formulas, and Meters draw their graphs on gray axes.': '“方程”节点存储公式；“仪表”在灰色坐标轴上绘制它们的图像。',
-  'The first Meter shows a decaying cosine, the second shows sin(x) and cos(x) together, and the third shows a wave travelling to the right as time passes. The Projector reads y(x) of the animated equation at x = 1.': '第一个仪表显示衰减的余弦曲线，第二个同时显示 sin(x) 和 cos(x)，第三个显示随时间向右传播的波。“投影器”读取动画方程在 x = 1 处的 y(x)。',
+  'The first Meter shows a decaying cosine, the second shows sin(x) and cos(x) together, and the third shows a wave travelling to the right as time passes. The Display reads y(x) of the animated equation at x = 1.': '第一个仪表显示衰减的余弦曲线，第二个同时显示 sin(x) 和 cos(x)，第三个显示随时间向右传播的波。“显示器”读取动画方程在 x = 1 处的 y(x)。',
   'Memory and state tracking': '记忆与状态跟踪',
   'A sequence of numbers feeds a Memory trace while a clock steps a three-state machine.': '一组数字序列输入“记忆”轨迹，同时由时钟推动一个三状态状态机。',
   'The memory trace follows the sequence with a lag. The state machine cycles idle → active → done on every pulse.': '记忆轨迹带着滞后跟随序列变化；状态机每收到一个脉冲就按 空闲 → 活动 → 完成 循环一次。',

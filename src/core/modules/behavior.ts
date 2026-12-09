@@ -15,11 +15,11 @@ import { isMusicItem, isVideoItem } from '../thirdparty';
 import { cmykToRgb, parseHex, rgbToCmyk, rgbToHex, rgbToHsv, type RGB } from '../colorspaces';
 import { nearestPantone, pantoneToRgb } from '../pantone';
 
-/** Longest value the Projector keeps for display. Longer values are cut (the view says so). */
+/** Longest value the Display keeps for display. Longer values are cut (the view says so). */
 export const PROJECT_MAX_CHARS = 2_000_000;
 
 /**
- * What the Projector shows for a value. The node face, the full-size pop-up and the “view” button of the inspector all draw from this,
+ * What the Display shows for a value. The node face, the full-size pop-up and the “view” button of the inspector all draw from this,
  * so every kind of value looks the same everywhere: numbers large, pictures drawn, a file shown by its content (text read out, a picture
  * drawn, a PDF/sound/video played in the pop-up) rather than as the little record that travels on the wire, anything else as readable text.
  */
@@ -95,7 +95,7 @@ export const behaviors: ModuleDef[] = [
     doc: { summary: 'Displays an image signal.', runtime: 'Draws the most recent image, scaled to fit.', errors: ['Non-image signals give a warning.'] },
   },
   {
-    ...base, type: 'projector', name: 'Projector', caption: 'Projector', glyph: 'projector', family: 'projector', size: 'square', keywords: 'display output large show number text image',
+    ...base, type: 'projector', name: 'Display', caption: 'Display', glyph: 'projector', family: 'projector', size: 'square', keywords: 'display output large show number text image',
     inputs: [inp('in', 'Input', 'any', 'Any value: numbers, text and images are drawn appropriately.')], outputs: [],
     params: [
       sel('format', 'Number format', 'auto', [['auto', 'Automatic'], ['int', 'Integer'], ['fixed2', '2 decimals'], ['percent', 'Percent (×100)']], 'How numbers are shown.'),
@@ -106,7 +106,7 @@ export const behaviors: ModuleDef[] = [
       summary: 'The general-purpose display for anything: numbers, text, images, equations, lists and whole files.',
       runtime: 'Picks a layout based on the value type: large number, text, picture, graph, or a file shown by its content (the words of a text, Word, web or CSV file, a picture, the first lines of a presentation). The node itself shows a short preview. The expand button in its corner opens a full-size window that shows everything: all of a long text (scrollable and selectable), a picture at full size, a PDF page by page, audio and video with player controls, a font as a live specimen you can type into, with a grid of its characters, a spreadsheet as a table, an archive as a list of what’s inside, and for every file a hex dump of its bytes and a Download button. The inspector has the same expand button next to every signal, so you can read any value in full.',
       errors: ['A file that’s no longer in this browser (a shared program doesn’t carry its files) shows its name and a note instead of its content.'],
-      examples: ['Text file Content → Projector: read a file on the workspace, and open the window for the whole of it.', 'Files node File → Projector: view the file itself, whatever its kind: a font becomes a specimen, a workbook a table, a program a hex dump.', 'File Converter File → Projector: see what the conversion made.'],
+      examples: ['Text file Content → Display: read a file on the workspace, and open the window for the whole of it.', 'Files node File → Display: view the file itself, whatever its kind: a font becomes a specimen, a workbook a table, a program a hex dump.', 'File Converter File → Display: see what the conversion made.'],
     },
   },
   {
@@ -154,7 +154,7 @@ export const behaviors: ModuleDef[] = [
     doc: { summary: 'Vibrates the device when triggered.', runtime: 'Uses the Vibration API. Supported on most Android browsers; unavailable on iOS Safari and desktops, where the node reports it.', errors: ['Unsupported device: status shows “not supported”.'] },
   },
   {
-    ...base, type: 'vital', name: 'Vital', caption: 'Vital Indicator', glyph: 'vital', size: 'small', keywords: 'indicator light led dot status',
+    ...base, type: 'vital', name: 'Indicator', caption: 'Indicator', glyph: 'vital', size: 'small', keywords: 'indicator light led dot status',
     inputs: [inp('in', 'Input', 'any', 'Boolean or 0–1 level.')], outputs: [],
     params: [sel('color', 'Color', 'white', COLORS, 'The indicator’s color. The state also shows in how full it is, so it isn’t only the color.')],
     run(c) { const v = c.get('in'); c.view({ level: typeof v === 'boolean' ? (v ? 1 : 0) : clamp(toNum(v) || 0, 0, 1), color: c.str('color') }); },
@@ -281,7 +281,7 @@ export const places: ModuleDef[] = [
       summary: 'A street-level map that shows exactly where a place is.',
       runtime: 'Reads a place from the Place pin (or the Default place setting) and shows it on an OpenStreetMap map, with a pin on the spot. It understands cities, countries, provinces, districts, addresses and landmarks anywhere on Earth, in English, Simplified or Traditional Chinese. Coordinates like 35.68, 139.76 work too. Cities and countries the program knows show up right away. Everything else is looked up with OpenStreetMap Nominatim, which also returns the outline of an area, drawn on the map. The node shows the map. The expand button opens a window where you can drag and zoom all the way down to single buildings. The latitude, longitude and name come out on the right. Map tiles and lookups need an internet connection, and they’re the only network use in this module.',
       errors: ['A place that can’t be found gives an error that names it.', 'Without a connection, you can only show the cities, countries and coordinates the program knows. The map itself stays blank.'],
-      examples: ['Text “Eiffel Tower” → Map: see the tower on the street map.', 'Constant “Bavaria” → Map and Globe: the same place on a map and on the planet.', 'Map Latitude and Longitude → Projector: read the coordinates of a place.'],
+      examples: ['Text “Eiffel Tower” → Map: see the tower on the street map.', 'Constant “Bavaria” → Map and Globe: the same place on a map and on the planet.', 'Map Latitude and Longitude → Display: read the coordinates of a place.'],
     },
   },
   {

@@ -131,7 +131,7 @@ function make(spec: QuantitySpec): ModuleDef {
       examples: [
         `${spec.name} Quantity → another ${spec.name} module: convert between units and prefixes.`,
         `${spec.name} SI value → Compare or Math: calculate with it whatever unit it was written in.`,
-        `${spec.name} Quantity → Projector: display it as <amount><unit>.`,
+        `${spec.name} Quantity → Display: display it as <amount><unit>.`,
       ],
     },
   };
@@ -241,7 +241,7 @@ function makeTime(spec: QuantitySpec): ModuleDef {
       ],
       examples: [
         'Time Quantity → Timer Duration pin: a countdown of exactly 2h 40min.',
-        'Time Hours, Minutes and Seconds → three Projectors: a readable clock face.',
+        'Time Hours, Minutes and Seconds → three Displays: a readable clock face.',
         'Timer Time → Time Quantity pin: split a running countdown into hours, minutes and seconds.',
       ],
     },
@@ -328,11 +328,11 @@ const combined: ModuleDef = {
     examples: [
       'Combined Quantity (m/s) → another Combined Quantity (km/h): convert between units.',
       'Combined Quantity SI value → Compare or Math: calculate with it whatever units it was written in.',
-      'Combined Quantity Quantity → Projector: display it as <amount><units>.',
+      'Combined Quantity Quantity → Display: display it as <amount><units>.',
     ],
   },
 };
 
 /** Every Quantities module also sends its quantity out as an NES object (mathematical notation), next to the text, amount and SI value. */
-const withNes = (d: ModuleDef): ModuleDef => ({ ...d, outputs: [...d.outputs, out('nes', 'Quantity (NES)', 'nes', 'The quantity as an NES object: the amount and its units set as mathematics (9.8 m/s², 5 N·m), with the text form kept beside it. It can feed an Equation, a Projector or another Quantities module.', 'right')] });
+const withNes = (d: ModuleDef): ModuleDef => ({ ...d, outputs: [...d.outputs, out('nes', 'Quantity (NES)', 'nes', 'The quantity as an NES object: the amount and its units set as mathematics (9.8 m/s², 5 N·m), with the text form kept beside it. It can feed an Equation, a Display or another Quantities module.', 'right')] });
 export const quantities: ModuleDef[] = [...QUANTITIES.map((q) => (q.id === 'time' ? makeTime(q) : make(q))), combined].map(withNes);

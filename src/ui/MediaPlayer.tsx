@@ -1,4 +1,4 @@
-// The Projector's media player: one control bar for the files that play (audio and video), drawn with the app's own controls
+// The Display's media player: one control bar for the files that play (audio and video), drawn with the app's own controls
 // instead of the browser's. The bytes still play through a real <audio> / <video> element (so every format the browser can decode
 // keeps working); only the chrome is ours: play / pause, elapsed / total time, a seek bar, mute and volume, a full-screen button
 // for video and a “more” menu with the playback speed, looping and picture-in-picture.
@@ -56,7 +56,7 @@ function Kebab() {
   );
 }
 
-/** The area a pop-up may use: the window, narrowed by every scrolling or clipping ancestor (the Projector's music stage scrolls and would cut a menu off). */
+/** The area a pop-up may use: the window, narrowed by every scrolling or clipping ancestor (the Display's music stage scrolls and would cut a menu off). */
 function visibleBounds(from: HTMLElement | null) {
   const vv = window.visualViewport;
   let top = 0, bottom = vv ? vv.height : window.innerHeight;
@@ -156,7 +156,7 @@ export function MediaPlayer({ kind, src, name, duration: known, onError }: Media
       const r = host.getBoundingClientRect(), b = visibleBounds(root.current);
       const need = m.scrollHeight + 2, gap = 10, pad = 8;
       const up = r.top - gap - Math.max(b.top, 0) - pad, down = b.bottom - r.bottom - gap - pad;
-      // In the Projector's music stage the menu drops below the bar (it would otherwise sit on top of the title and details).
+      // In the Display's music stage the menu drops below the bar (it would otherwise sit on top of the title and details).
       const flip = (!video && !!root.current?.closest('.ms-player') && down >= need) || (up < need && down > up);
       const room = Math.floor(flip ? down : up);
       setPlace((p) => (p.down === flip && p.max === (room < need ? Math.max(96, room) : undefined) ? p : { down: flip, max: room < need ? Math.max(96, room) : undefined }));

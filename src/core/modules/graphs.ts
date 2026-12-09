@@ -37,11 +37,11 @@ export const graph3d: ModuleDef = {
     if (c.has('eq')) {
       const v = c.get('eq');
       if (!isEquation(v)) { c.view({}); return c.fail('The Equation input needs an NES object from an Equation node or a Calculus Engine.'); }
-      if (v.nes?.some(isObjectRow)) { c.view({}); return c.fail('A matrix or a vector is not a surface. Show it with a Projector.'); }
+      if (v.nes?.some(isObjectRow)) { c.view({}); return c.fail('A matrix or a vector is not a surface. Show it with a Display.'); }
       sources = v.exprs.map((e, i) => ({ src: stripZ(e), nes: v.nes?.[i] })).filter((s) => s.src);
     } else {
       const rows = decodeRows(c.str('expr'), c.str('nes')).filter((r) => r.length > 0);
-      if (rows.some(isObjectRow)) { c.view({}); return c.fail('A matrix or a vector is not a surface. Show it with a Projector.'); }
+      if (rows.some(isObjectRow)) { c.view({}); return c.fail('A matrix or a vector is not a surface. Show it with a Display.'); }
       const texts = rows.length ? rows.map((r) => stripZ(nesPlain(r))) : splitEquations(c.str('expr')).map(stripZ);
       sources = texts.filter(Boolean).map((src, i) => ({ src, nes: rows.length === texts.length ? rows[i] : undefined }));
     }

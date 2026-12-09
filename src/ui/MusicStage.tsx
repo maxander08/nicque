@@ -1,6 +1,6 @@
-// The Projector's view of a song or album from a third-party node: the cover, the details, and a player.
+// The Display's view of a song or album from a third-party node: the cover, the details, and a player.
 //   · Apple Music, signed in with an active subscription → the whole song or album through MusicKit, with the app's own controls.
-//   · Apple Music otherwise (and typed titles for any service) → the 30-second sample, in the same media player the Projector uses for audio files.
+//   · Apple Music otherwise (and typed titles for any service) → the 30-second sample, in the same media player the Display uses for audio files.
 //   · Spotify, TIDAL, YouTube Music, Deezer and SoundCloud links (and Deezer titles, which Deezer finds itself) → the service's own embedded player,
 //     which handles sign-in and Premium itself.
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';

@@ -25,7 +25,7 @@ export const docsUi: Record<string, string> = {
   'Node reference': '节点参考',
   'All modules': '所有模块',
   'Sensors': '传感器',
-  'Nuclei': '核团',
+  'Nuclei': '模型',
   'Behaviors': '行为',
   'Utility nodes': '实用节点',
   'Base data': '基础数据',

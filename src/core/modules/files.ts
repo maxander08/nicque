@@ -42,7 +42,7 @@ const SPECS: Record<FileKindId, Spec> = {
     summary: 'Holds a word-processor document: .DOCX or .DOC.',
     runtime: 'Drag a document onto the node, or click the node to choose one. For .DOCX, the plain text is pulled out of the file and sent to the Content pin (formatting, pictures and table layout aren’t kept). The old binary .DOC format is stored and described, but its text can’t be read in the browser. The file stays in this browser.',
     errors: ['A .DOCX that is damaged or password-protected gives a warning and no Content.'],
-    examples: ['Document Content → Text Display: read a letter inside the program.', 'Document Name → Projector: show which document is loaded.'],
+    examples: ['Document Content → Text Display: read a letter inside the program.', 'Document Name → Display: show which document is loaded.'],
   },
   text: {
     bottom: [CONTENT('The whole text of the file (the first 1 000 000 characters). RTF is sent as its raw markup.')],
@@ -107,7 +107,7 @@ const SPECS: Record<FileKindId, Spec> = {
     summary: 'Holds a slide presentation: .PPTX.',
     runtime: 'Drag a presentation onto the node, or click it to choose one. The slide count is sent on Slides, and the text found on the slides (not pictures or notes) goes to Content, one block per slide.',
     errors: ['A damaged .PPTX gives a warning and no Content.'],
-    examples: ['Presentation Slides → Projector: show the slide count.'],
+    examples: ['Presentation Slides → Display: show the slide count.'],
   },
   executable: {
     keywords: 'exe msi app bat sh program installer script binary command',
@@ -134,15 +134,15 @@ const SPECS: Record<FileKindId, Spec> = {
   font: {
     bottom: [
       out('family', 'Family', 'text', 'The font family name stored inside the file, like “Inter”. If this browser can’t unpack the names in a .WOFF2 file, the name comes from the file name.', 'bottom'),
-      out('image', 'Specimen', 'image', 'A picture of the font: its name set in the font itself, with a line of letters and digits under it. Connect it to an Image Display or a Projector.', 'bottom'),
+      out('image', 'Specimen', 'image', 'A picture of the font: its name set in the font itself, with a line of letters and digits under it. Connect it to an Image Display or a Display.', 'bottom'),
       out('glyphs', 'Glyphs', 'num', 'Number of glyphs (drawn shapes) in the font, when the file says.', 'bottom'),
     ],
     right: [out('style', 'Style', 'text', 'The style inside the family: Regular, Bold Italic…', 'right')],
     keywords: 'font typeface type ttf otf woff2 truetype opentype glyph letters typography family bold italic',
     summary: 'Holds a font file: .TTF, .OTF or .WOFF2.',
-    runtime: 'Drag a font onto the node, or click the node to choose one. The browser installs the font for this page only (nothing is uploaded or added to your computer), the family, style and glyph count are read from the file, and a specimen picture is drawn using the font itself. Connect File to a Projector for a full preview: a live specimen you can type into, every size from tiny to huge, a grid of all the characters it can draw, and the file’s details.',
+    runtime: 'Drag a font onto the node, or click the node to choose one. The browser installs the font for this page only (nothing is uploaded or added to your computer), the family, style and glyph count are read from the file, and a specimen picture is drawn using the font itself. Connect File to a Display for a full preview: a live specimen you can type into, every size from tiny to huge, a grid of all the characters it can draw, and the file’s details.',
     errors: ['A file with a font extension that isn’t really a font, or that the browser refuses (damaged, wrong format), gives a warning and no Specimen.'],
-    examples: ['Font File → Projector: type your own text and see it in the font.', 'Font Specimen → Image Display: show the specimen picture on the workspace.', 'Font Family → Text Display: read the font’s real name.'],
+    examples: ['Font File → Display: type your own text and see it in the font.', 'Font Specimen → Image Display: show the specimen picture on the workspace.', 'Font Family → Text Display: read the font’s real name.'],
   },
   misc: {
     keywords: 'other any unknown anything else file binary data',

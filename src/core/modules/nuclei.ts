@@ -9,7 +9,7 @@ const lowpass = (dt: number, tau: number) => (tau <= 0 ? 1 : 1 - Math.exp(-dt / 
 function hostRun(host: 'knowledge' | 'imagination') {
   return (c: Parameters<ModuleDef['run']>[0]) => {
     const pkg = packageById(String(c.params.package)) ?? packagesFor(host)[0];
-    if (pkg.host !== host) return c.fail(`Package “${pkg.name}” belongs to a different nucleus.`);
+    if (pkg.host !== host) return c.fail(`Package “${pkg.name}” belongs to a different model.`);
     if (pkg.status === 'unavailable') return c.fail(pkg.requirements);
     pkg.run(c);
   };

@@ -177,8 +177,8 @@ const FAQ: Faq[] = [
   { re: /\bwhat is (an? )?(compiler)\b/, a: 'A **compiler** translates source code into something a machine can run. Java compiles to bytecode; this site is compiled by Vite into a single HTML file.' },
   { re: /\bwhat is (an? )?(ai|artificial intelligence|llm|language model)\b/, a: '**AI** is software that performs tasks that normally need human judgement, like recognising speech or writing text. A **language model (LLM)** is an AI trained on huge amounts of text to predict and produce language. I am a lighter kind of assistant: out of the box I use rules and a live view of your workspace. If you connect a language model in my settings (the gear in this panel), I can use it to answer open questions.' },
   { re: /\bwhat is react\b/, a: '**React** is a JavaScript library for building user interfaces out of components. Nicque’s editor is built with React, Vite, Tailwind CSS and Zustand.' },
-  { re: /\bhello world\b/, a: '`Hello, world!` is the traditional first program. In Nicque: add a **Constant** with Kind = Text and Value = Hello, world!, wire it to a **Projector**, and press Run. Say “build hello world” and I’ll do it.' },
-  { re: /\bmeaning of life\b/, a: '42. (Though in Nicque, a Constant set to 42 wired to a Projector says it louder.)' },
+  { re: /\bhello world\b/, a: '`Hello, world!` is the traditional first program. In Nicque: add a **Constant** with Kind = Text and Value = Hello, world!, wire it to a **Display**, and press Run. Say “build hello world” and I’ll do it.' },
+  { re: /\bmeaning of life\b/, a: '42. (Though in Nicque, a Constant set to 42 wired to a Display says it louder.)' },
 ];
 
 const IDENTITY = /\b(who are you|what are you|your name|introduce yourself|are you (an? )?(ai|bot|robot|human|real)|who (made|built|created) you)\b/;
@@ -187,7 +187,7 @@ const HELP = /^(help|what can you do|what do you do|how can you help|what can i 
 const HELP_TEXT = `I'm **Gosling**, your copilot in Nicque. I can see your workspace live and I can build in it.
 **Ask me about the workspace**
 - “Give me an overview” · “what's running?” · “what timers are running?”
-- “How many Projector nodes are there?” · “any problems?” · “what's selected?”
+- “How many Display nodes are there?” · “any problems?” · “what's selected?”
 - “What is Timer-1 showing?” · “what is connected to projector-1?”
 **Ask me about Nicque**
 - “What does the Threshold module do?” · “settings of Timer” · “pins of Hearing”
@@ -326,7 +326,7 @@ const COMBO_WORDS = /\b(connected|wired|linked|hooked up|joined|together|show(s|
 
 /** “make a 5 minute countdown with a light”, “graph y = x^2”, “a traffic light”: whole programs, built wired, checked and run. */
 function planIntent(raw: string, q: string, mentions: ModuleMention[]): Reply | null {
-  if (mentions.length >= 2 && COMBO_WORDS.test(q)) return null; // “add a timer and a projector, connected” is a plain wiring request
+  if (mentions.length >= 2 && COMBO_WORDS.test(q)) return null; // “add a timer and a display, connected” is a plain wiring request
   const plan = planProgram(raw, q);
   if (!plan) return null;
   const r = createProgram(plan.spec, { replace: plan.replace, run: true });
@@ -386,7 +386,7 @@ function createIntent(raw: string, q: string, mentions: ModuleMention[]): Reply 
       const nodes = hits.filter((h) => h.entry.kind === 'Node').slice(0, 4);
       return { text: `I'm not sure which module you mean by “${body}”. Closest matches: ${nodes.map((h) => `**${h.entry.title}**`).join(', ') || hits.map((h) => h.entry.title).join(', ')}. Tell me which one, e.g. “add a ${(nodes[0]?.entry.title ?? 'timer').toLowerCase()}”.`, chips: nodes.slice(0, 3).map((h) => `Add a ${h.entry.title}`) };
     }
-    return { text: `I'm not sure what to build from that. I can add modules (“add a timer”, “create 2 projectors”), or build whole working programs: “make a 5 minute countdown with a light”, “world clock for Tokyo and London”, “graph y = x^2”, “a traffic light”, “roll a die”, “alarm at 7:30”, “celsius to fahrenheit”. For anything more open-ended, connect a language model in my settings and I can design any program for you.`, chips: ['Add a timer', 'List the sensors', 'What modules are there?'] };
+    return { text: `I'm not sure what to build from that. I can add modules (“add a timer”, “create 2 displays”), or build whole working programs: “make a 5 minute countdown with a light”, “world clock for Tokyo and London”, “graph y = x^2”, “a traffic light”, “roll a die”, “alarm at 7:30”, “celsius to fahrenheit”. For anything more open-ended, connect a language model in my settings and I can design any program for you.`, chips: ['Add a timer', 'List the sensors', 'What modules are there?'] };
   }
 
   const toks = q.split(' ');
@@ -604,7 +604,7 @@ const SHORTCUTS = `**Keyboard shortcuts**
 
 const HOWTO: [RegExp, string, string[]?, Route?][] = [
   [/\b(connect|wire|link)\b.*\b(modules?|nodes?|pins?|ports?)\b|\bhow (do i|to|can i) (connect|wire)/, 'Drag from an **output pin** (bottom or right edge of a module) to a compatible **input pin** (top or left). While you drag, compatible pins light up and incompatible ones dim with a reason. An input accepts one source: wiring a new one replaces the old. Or just tell me: “connect timer-1 to projector-1”.', ['Connect two modules'], { k: 'article', id: 'connections' }],
-  [/\b(add|place|create|insert)\b.*\b(modules?|nodes?)\b|\bhow (do i|to|can i) (add|place|create) (a |an )?(module|node)/, 'Open the library on the left and drag a module onto the workspace, or focus one and press Enter. Or ask me: “add a timer and a projector”. New modules appear near the centre of your view.', undefined, { k: 'article', id: 'first-program' }],
+  [/\b(add|place|create|insert)\b.*\b(modules?|nodes?)\b|\bhow (do i|to|can i) (add|place|create) (a |an )?(module|node)/, 'Open the library on the left and drag a module onto the workspace, or focus one and press Enter. Or ask me: “add a timer and a display”. New modules appear near the centre of your view.', undefined, { k: 'article', id: 'first-program' }],
   [/\b(run|start|play)\b.*\b(program|simulation)\b|\bhow (do i|to|can i) (run|start)\b/, 'Press **Run** in the toolbar or hit **Space**. Space again pauses, **.** steps one tick, **Esc** stops and resets. I can do any of those: say “run”, “pause” or “stop”.', ['Run'], { k: 'article', id: 'execution' }],
   [/\b(save|saving)\b|\bautosave\b|\bexport\b|\bshare\b|\bimport\b/, 'Your program **autosaves** in this browser. Use **File → Export program file** for a .json copy, and **Share** for a compressed code beginning `NS1.` that anyone can paste into Import. Nothing is uploaded anywhere.', undefined, { k: 'article', id: 'saving-sharing' }],
   [/\b(infinity|infinite|unbounded|unlimited|forever|endless)\b.*\b(counter|count\w*|limit|minimum|maximum|range|min|max)\b|\b(no|remove the) (minimum|maximum|upper limit|lower limit)\b|−∞|\+∞|\b(min|max)\w* (is )?(-|\+|minus |plus )?(inf|∞)/, 'Minimum and maximum limits have an **infinity switch** right below them: **Minimum is −∞** removes the lower limit and **Maximum is +∞** removes the upper one. The [[n:counter]] has both, [[n:attention]] and [[n:decision]] have a minimum. While a switch is on, the number above it is ignored. Each switch is a normal setting, so it also has a true/false **setting pin**: send true to remove the limit, false to bring it back. Wrap around needs both limits, so with one at infinity the count just stops at the other.', ['Build a counter that counts forever'], { k: 'article', id: 'setting-pins' }],
@@ -621,7 +621,7 @@ function siteIntent(q: string, snap: Snapshot, mentions: ModuleMention[]): Reply
     return { text: ARTICLE_TEXT('welcome'), docs: [{ label: 'Welcome guide', route: { k: 'article', id: 'welcome' } }], chips: ['How do I build my first program?', 'List the module categories'] };
   }
   if (/\bfirst program\b|\bgetting started\b|\bget started\b|\btutorial\b|\bwhere (do i|should i) start\b|\bhow do i start\b|\bnew here\b|\bbeginner\b/.test(q)) {
-    return { text: `A good first program is a light that reacts to sound: **Hearing → Threshold → Vital**. I can place it for you, say “build the loud light recipe”. Or by hand: drag the three modules in, wire Level → Threshold → Vital, then press Space.`, chips: ['Build the loud light recipe', 'Hello world'], docs: [{ label: 'Build your first program', route: { k: 'article', id: 'first-program' } }] };
+    return { text: `A good first program is a light that reacts to sound: **Hearing → Threshold → Indicator**. I can place it for you, say “build the loud light recipe”. Or by hand: drag the three modules in, wire Level → Threshold → Vital, then press Space.`, chips: ['Build the loud light recipe', 'Hello world'], docs: [{ label: 'Build your first program', route: { k: 'article', id: 'first-program' } }] };
   }
   // recipes list
   if (/\b(recipes?|cookbook|examples?|templates?)\b/.test(q) && /\b(what|which|list|show|available|are there|have)\b/.test(q) && !/\b(build|add|create|load)\b/.test(q)) {
@@ -717,7 +717,7 @@ function clockIntent(q: string): Reply | null {
 function smallTalk(q: string): Reply | null {
   if (/^(hi|hello|hey|yo|howdy|hiya|good (morning|afternoon|evening)|sup|greetings|hey gosling|hi gosling|hello gosling)\b/.test(q) && q.split(' ').length <= 4 && !/hello world/.test(q)) {
     const s = takeSnapshot();
-    return { text: `${pick(['Hello!', 'Hey there!', 'Hi!'])} I'm Gosling. ${s.nodeCount ? `I can see ${countText(s.nodeCount, 'module')} on **${s.program.name}** right now, and the program is ${s.run}.` : 'The workspace is empty. Tell me what to build and I will place it.'} What shall we do?`, chips: s.nodeCount ? ['Overview', 'What timers are running?', 'Any problems?'] : ['Add a timer and a projector, connected', 'What can you do?'] };
+    return { text: `${pick(['Hello!', 'Hey there!', 'Hi!'])} I'm Gosling. ${s.nodeCount ? `I can see ${countText(s.nodeCount, 'module')} on **${s.program.name}** right now, and the program is ${s.run}.` : 'The workspace is empty. Tell me what to build and I will place it.'} What shall we do?`, chips: s.nodeCount ? ['Overview', 'What timers are running?', 'Any problems?'] : ['Add a timer and a display, connected', 'What can you do?'] };
   }
   if (/^(thanks|thank you|thx|ty|cheers|great|awesome|nice|perfect|cool|good job|well done|brilliant)\b/.test(q)) return { text: pick(['Any time!', 'Happy to help. 🙂', 'You got it.', 'Glad that worked.']), chips: ['Overview', 'Run'] };
   if (/^(bye|goodbye|see you|cya|good night|later)\b/.test(q)) return { text: 'See you! I’ll be right here in the corner.' };
@@ -727,7 +727,7 @@ function smallTalk(q: string): Reply | null {
   if (IDENTITY.test(q)) {
     return { text: `I'm **Gosling**, the copilot built into Nicque, named after James Gosling, the creator of Java. I can see your workspace live (what's running, timers, how many of each module, errors, values), explain any module or setting, and **build for you**: add modules, wire them, change settings, start and stop the program.\nOut of the box I run entirely in your browser using rules and the site's own docs. For open-ended questions beyond Nicque, connect a language model in my settings (the gear above).`, chips: ['What can you do?', 'Overview'] };
   }
-  if (HELP.test(q)) return { text: HELP_TEXT, chips: ['Overview', 'Add a timer and a projector, connected', 'Keyboard shortcuts'] };
+  if (HELP.test(q)) return { text: HELP_TEXT, chips: ['Overview', 'Add a timer and a display, connected', 'Keyboard shortcuts'] };
   return null;
 }
 

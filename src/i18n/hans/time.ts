@@ -44,7 +44,7 @@ export const time: Record<string, string> = {
   'A Quantity input that isn’t a time (text like 5km, or text with a stray word) gives an error that names the problem.': '不是时间的“物理量”输入（如 5km，或带有多余文字）会报错并指出问题。',
   'A negative time gives an error, since a span of time is never below zero.': '负的时间会报错：一段时间不会小于零。',
   'Time Quantity → Timer Duration pin: a countdown of exactly 2h 40min.': '时间“物理量” → 定时器“时长”引脚：精确为 2h 40min 的倒计时。',
-  'Time Hours, Minutes and Seconds → three Projectors: a readable clock face.': '时间“小时”、“分钟”和“秒” → 三个投影器：易读的时钟表盘。',
+  'Time Hours, Minutes and Seconds → three Displays: a readable clock face.': '时间“小时”、“分钟”和“秒” → 三个显示器：易读的时钟表盘。',
   'Timer Time → Time Quantity pin: split a running countdown into hours, minutes and seconds.': '定时器“时间” → 时间“物理量”引脚：将运行中的倒计时拆分为小时、分钟和秒。',
   'The Quantity pin needs a time like 2h 40min, or a number.': '“物理量”引脚需要 2h 40min 这样的时间，或一个数字。',
   'That time is too large to hold.': '这个时间太大，无法保存。',

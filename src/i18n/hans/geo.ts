@@ -1,4 +1,4 @@
-// Simplified Chinese for the Map and Globe modules, the full-size windows of the Meter and Image, the Projector's Font size, and the names of units.
+// Simplified Chinese for the Map and Globe modules, the full-size windows of the Meter and Image, the Display's Font size, and the names of units.
 // Traditional Chinese is generated from this dictionary by scripts/i18n/gen-hant.ts.
 const hint = (what: string) => `Also show ${what} on the node. Leave it off to keep the node’s face short, since the same information is always there on the output pins and in the inspector.`;
 const PLACE = 'a city, country, province, district, street address or landmark, or coordinates like 35.68, 139.76.';
@@ -13,7 +13,7 @@ export const geo: Record<string, string> = {
   'Without a connection, you can only show the cities, countries and coordinates the program knows. The map itself stays blank.': '没有网络时，只能显示程序已知的城市、国家和坐标；地图本身保持空白。',
   'Text “Eiffel Tower” → Map: see the tower on the street map.': '文本“埃菲尔铁塔”→ 地图：在街道地图上看到铁塔。',
   'Constant “Bavaria” → Map and Globe: the same place on a map and on the planet.': '常量“巴伐利亚”→ 地图和地球仪：同一个地点在地图和星球上的位置。',
-  'Map Latitude and Longitude → Projector: read the coordinates of a place.': '地图的纬度和经度 → 投影器：读出一个地点的坐标。',
+  'Map Latitude and Longitude → Display: read the coordinates of a place.': '地图的纬度和经度 → 显示器：读出一个地点的坐标。',
   'A wire-frame globe that turns to face a place and marks where it is.': '线框地球仪，会转向一个地点并标出它的位置。',
   'Reads a place from the Place pin (or the Default place setting), turns the globe to face it and marks the spot. An area such as a country or province is outlined. Coastlines and borders are thin white lines on black, like the rest of the Behavior modules. Cities and countries the program knows show up right away. Everything else is looked up with OpenStreetMap Nominatim, which needs an internet connection. The expand button opens a window where you can drag to turn the globe and use the wheel to zoom. The latitude, longitude and name come out on the right.':
     '从“地点”引脚（或“默认地点”设置）读取地点，将地球仪转向它并标出位置；国家或省份等区域会画出轮廓。海岸线和边界以黑底细白线绘制，与其他行为模块风格一致。程序已知的城市和国家会立即显示，其他地点则通过 OpenStreetMap Nominatim 查询，需要联网。点击展开按钮会打开一个窗口，可拖动旋转地球仪并用滚轮缩放。纬度、经度和名称从右侧输出。',
@@ -39,7 +39,7 @@ export const geo: Record<string, string> = {
   'Show borders': '显示边界', 'Draws the borders between countries, dimmer than the coastlines.': '绘制国家之间的边界，比海岸线更暗。',
   'Show grid': '显示网格', 'Draws the lines of latitude and longitude every 30 degrees.': '每 30 度绘制一条纬线和经线。',
   'Auto-rotate': '自动旋转', 'Turns the globe slowly. Off keeps the place facing you.': '让地球仪缓慢转动。关闭时地点始终正对着你。',
-  // Projector font size
+  // Display font size
   'Font size': '字号', 'px': '像素',
   'The size of numbers and text in pixels, on the node and in the full-size window. 0 picks a size for you, based on how long the value is.': '节点和全尺寸窗口中数字与文本的大小，单位为像素。0 表示保持自动大小，会随数值长度变化。',
   // interface

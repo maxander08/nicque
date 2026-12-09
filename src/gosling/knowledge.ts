@@ -9,6 +9,7 @@ import { RECIPES } from '../ui/docs/recipes';
 import { search, tokenize } from '../ui/docs/search';
 import { GUIDE } from '../ui/docs/nodeGuide';
 import { plain } from '../ui/docs/markup';
+import { CATEGORY_LABEL, LEGACY_ALIASES } from '../core/lexicon';
 
 export const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9.\- ]+/g, ' ').replace(/\s+/g, ' ').trim();
 
@@ -27,7 +28,7 @@ const ALIASES: Record<string, string[]> = {
   stopwatch: ['stop watch', 'chronometer'],
   alarm: ['alarm clock'],
   clock: ['world clock', 'time zone clock', 'clock'],
-  projector: ['screen', 'big display', 'display screen', 'readout'],
+  projector: ['screen', 'big display', 'display screen', 'readout', 'projector'],
   meter: ['graph', 'plot', 'plotter', 'scope', 'chart', 'meter display'],
   notify: ['notification', 'notifier', 'alert'],
   light: ['lamp', 'led'],
@@ -69,7 +70,7 @@ function names(): Map<string, NameEntry> {
     put(d.name, d, 5);
     if (!['add', 'sub', 'mul', 'div'].includes(d.type)) put(d.type, d, 4); // “add” is a verb before it is a module
     put(d.caption, d, 3);
-    for (const a of ALIASES[d.type] ?? []) put(a, d, 2);
+    for (const a of [...(ALIASES[d.type] ?? []), ...(LEGACY_ALIASES[d.type] ?? [])]) put(a, d, 2);
   }
   return (nameIndex = m);
 }
@@ -101,7 +102,7 @@ export const moduleByType = (type: string) => MODULES.find((m) => m.type === typ
 // ---- categories ------------------------------------------------------------------------------------------------
 
 const CATEGORY_WORDS: Record<string, string> = {
-  sensor: 'Sensor', nucleus: 'Nucleus', nuclei: 'Nucleus', behavior: 'Behavior', behaviour: 'Behavior', 'base data': 'Base Data', 'data type': 'Base Data', logic: 'Control Flow', 'control flow': 'Control Flow',
+  sensor: 'Sensor', input: 'Sensor', nucleus: 'Nucleus', nuclei: 'Nucleus', model: 'Nucleus', behavior: 'Behavior', behaviour: 'Behavior', output: 'Behavior', 'connected service': 'Third-Party Nucleus', 'base data': 'Base Data', 'data type': 'Base Data', logic: 'Control Flow', 'control flow': 'Control Flow',
   timekeeping: 'Timekeeping', 'time keeping': 'Timekeeping', quantity: 'Quantities', quantities: 'Quantities', file: 'Files', actor: 'Actors', engine: 'Engines',
   'info module': 'Info', 'workspace setting': 'Workspace Settings', 'math node': 'Node', 'string modifier': 'String Modifiers', 'string method': 'String Modifiers', 'string node': 'String Modifiers', 'plumbing node': 'Node',
 };
@@ -197,7 +198,7 @@ export function resolveSettings(def: ModuleDef, raw: Record<string, unknown>, pa
 export function describeModule(def: ModuleDef, opts: { full?: boolean } = {}): string {
   const g = GUIDE[def.type];
   const lines: string[] = [];
-  lines.push(`**${def.name}** (${def.caption}) is a ${def.category} module. ${def.doc.summary}`);
+  lines.push(`**${def.name}** (${def.caption}) is a ${CATEGORY_LABEL[def.category]?.singular ?? def.category} module. ${def.doc.summary}`);
   if (g?.when) lines.push(`Use it when: ${plain(g.when)}`);
   lines.push(`**How it behaves:** ${plain(def.doc.runtime)}`);
   const ins = def.inputs.map((p) => `${p.label}${p.optional ? ' (optional)' : ''}`);

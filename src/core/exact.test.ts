@@ -149,7 +149,7 @@ describe('nodes keep every digit', () => {
     expect(run('1', '==').out('c', 'out')).toBe(true);
     function e0(e: Engine) { return e; }
   });
-  it('Threshold delta and Plastic Nerve are exact', () => {
+  it('Threshold delta and Range Map are exact', () => {
     const e = build([['a', 'constant', { value: '0.30000000000000000001' }], ['t', 'threshold', { threshold: '0.3' }], ['p', 'plastic', { inMin: '0', inMax: '1', outMin: '0', outMax: '100' }]], [['a', 'out', 't', 'in'], ['a', 'out', 'p', 'in']]);
     expect(val(e, 't', 'delta')).toBe('0.00000000000000000001');
     expect(val(e, 'p', 'out')).toBe('30.000000000000000001');
@@ -163,14 +163,14 @@ describe('nodes keep every digit', () => {
     const e = build([['a', 'constant', { value: '1' }], ['o', 'decimal', { value: '0.00000000000000000000000000007' }], ['s', 'add']], [['a', 'out', 's', 'a'], ['o', 'out', 's', 'p:offset']]);
     expect(val(e, 's', 'out')).toBe('1.00000000000000000000000000007');
   });
-  it('the Projector shows every digit, and rounds only when you pick a format', () => {
+  it('the Display shows every digit, and rounds only when you pick a format', () => {
     const v = packDec(D('3.14159265358979323846'));
     expect(projectView(v)).toMatchObject({ kind: 'number', text: '3.14159265358979323846' });
     expect(projectView(v, 'fixed2')).toMatchObject({ text: '3.14' });
     expect(projectView(0.1 + 0.2)).toMatchObject({ text: '0.30000000000000004' });
     expect(projectView(1234.56789)).toMatchObject({ text: '1234.56789' });
   });
-  it('a whole program chain keeps all digits to the Projector', () => {
+  it('a whole program chain keeps all digits to the Display', () => {
     const e = build([['a', 'decimal', { value: '3' }], ['b', 'decimal', { value: '0.14159265358979323846' }], ['s', 'add'], ['p', 'projector']], [['a', 'out', 's', 'a'], ['b', 'out', 's', 'b'], ['s', 'out', 'p', 'in']]);
     expect(e.nodes.get('p')!.viewData).toMatchObject({ text: '3.14159265358979323846' });
   });

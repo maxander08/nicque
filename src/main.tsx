@@ -8,7 +8,7 @@ import App from "./App";
 import "./runtime/convert";
 // Map and Globe: registers the place look-up (OpenStreetMap Nominatim).
 import "./runtime/geocode";
-// Third-Party Nuclei (music: Apple Music, Spotify, TIDAL, YouTube Music, Deezer, SoundCloud; video: YouTube, Vimeo, X, Instagram, TikTok):
+// Connected Services (music: Apple Music, Spotify, TIDAL, YouTube Music, Deezer, SoundCloud; video: YouTube, Vimeo, X, Instagram, TikTok):
 // registers the song, album and video look-up and the Apple Music sign-in.
 import "./runtime/thirdparty";
 // Shell layer: loaded last so it overrides index.css / docs.css for shell selectors only.

@@ -3,7 +3,7 @@
 // A module's run() cannot wait for a browser to decode a picture or a sound. So run() calls requestConversion(): the first call
 // starts the job (through the runner that runtime/convert.ts registers) and answers “pending”; when the job ends the result is
 // kept here, subscribers are told, and the node is run again, now getting “ready”. A result is a new file known to the same store
-// as every Files node's file (core/files.ts), so a Projector, a Files-style consumer or another converter can use it at once.
+// as every Files node's file (core/files.ts), so a Display, a Files-style consumer or another converter can use it at once.
 import { FILE_KINDS, FILE_KIND_BY_ID, descriptorOf, forgetFile, setFileInfo, type FileDescriptor, type FileInfo, type FileKindId } from './files';
 import { hashStr } from './util';
 

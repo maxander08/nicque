@@ -1,4 +1,4 @@
-// The Projector's view of a video from a third-party node (YouTube, Vimeo, X, Instagram, TikTok). It is laid out exactly like the music stage:
+// The Display's view of a video from a third-party node (YouTube, Vimeo, X, Instagram, TikTok). It is laid out exactly like the music stage:
 // the picture and the service's logo in a narrow column on the left; on the right the kind, the title, the creator, the facts and then the
 // service's own player, with the note and the link under it. Sign-in, ads and the account are all inside the service's player.
 import { useEffect, useRef, useState } from 'react';

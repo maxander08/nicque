@@ -1,4 +1,4 @@
-// The Third-Party Nuclei in the interface: the face drawn inside the node (cover, title, artist) and the inspector's Music or Video panel
+// The Connected Services in the interface: the face drawn inside the node (cover, title, artist) and the inspector's Music or Video panel
 // (what was found, the service’s link, and the Apple Music sign-in with its subscription status).
 import { useState, useSyncExternalStore } from 'react';
 import type { NodeInst } from '../core/types';
@@ -156,11 +156,11 @@ export function ThirdPartyPanel({ node }: { node: NodeInst }) {
       )}
       {view.state === 'loading' && <p className="doc">{tr('Looking it up…')}</p>}
       {!it && view.state === 'empty' && <p className="doc">{video ? tr('Paste a video link in “Link” above.') : tr('Paste a song or album link, or type a title, in “Link or title” above.')}</p>}
-      {it?.kind === 'music' && it.catalogue && <p className="callout info"><Icon name="alert" size={14} />{tr('Found by title in a public music catalogue. {name} can’t play a typed title from here, so the Projector plays a 30-second sample. Paste a {name} link to play it in {name}’s own player.', { name: P.name })}</p>}
+      {it?.kind === 'music' && it.catalogue && <p className="callout info"><Icon name="alert" size={14} />{tr('Found by title in a public music catalogue. {name} can’t play a typed title from here, so the Display plays a 30-second sample. Paste a {name} link to play it in {name}’s own player.', { name: P.name })}</p>}
       {P.id === 'applemusic' ? <AppleAccount /> : video ? (
-        <p className="doc">{tr('Sign-in is handled inside {name}’s own player in the Projector, so nothing about your account is shared with this program.', { name: P.name })}</p>
+        <p className="doc">{tr('Sign-in is handled inside {name}’s own player in the Display, so nothing about your account is shared with this program.', { name: P.name })}</p>
       ) : (
-        <p className="doc">{tr('Sign-in and subscription are handled inside {name}’s own player in the Projector, so nothing about your account is shared with this program.', { name: P.name })}</p>
+        <p className="doc">{tr('Sign-in and subscription are handled inside {name}’s own player in the Display, so nothing about your account is shared with this program.', { name: P.name })}</p>
       )}
     </div>
   );

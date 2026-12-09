@@ -95,7 +95,7 @@ describe('Map and Globe modules', () => {
     const e = run([['K', 'constant', { kind: 'text', value: 'Sydney' }], ['M', 'map']], [['K', 'out', 'M', 'p:place']]);
     expect(String(e.nodes.get('M')!.outputs.name?.v)).toContain('Sydney');
   });
-  it('gives the Projector a Font size setting with its own pin', () => {
+  it('gives the Display a Font size setting with its own pin', () => {
     const d = getDef('projector')!;
     expect(d.params.map((p) => p.key)).toContain('fontSize');
     expect(d.paramPins!.map((p) => p.id)).toContain('p:fontSize');

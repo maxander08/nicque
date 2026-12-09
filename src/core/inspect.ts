@@ -1,5 +1,5 @@
 // Ways of looking inside a file whose kind has no better view: a hex dump, a check for “is this really text”, and a list of what is
-// inside a .TAR. Pure bytes-in, facts-out, so every file in the Files section can be previewed in the Projector.
+// inside a .TAR. Pure bytes-in, facts-out, so every file in the Files section can be previewed in the Display.
 
 export interface HexRow { offset: string; hex: string; ascii: string }
 

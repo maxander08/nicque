@@ -1,6 +1,6 @@
 // The GUI's own form controls, drawn with the --k-* tokens of the GUI layer (see controls.css) instead of the browser's: a slider with a
 // filled track, a pop-up button with a listbox menu, a checkbox with a visible tick, a segmented radio group, a two-segment stepper and
-// a file chooser. They sit in the shell (inspector, dialogs, Projector window, Gosling); nodes keep their own faces.
+// a file chooser. They sit in the shell (inspector, dialogs, Display window, Gosling); nodes keep their own faces.
 //
 // Apple HIG, as applied here: a slider fills its track up to the thumb and is paired with a text field and a stepper (sliders.md);
 // a stepper is two segments next to the value it changes, and Shift-click moves ten times as far (steppers.md); a pop-up button shows

@@ -136,7 +136,7 @@ describe('planner helpers', () => {
 describe('program builder', () => {
   it('resolves loose module names', () => {
     expect(resolveType('timer')?.type).toBe('timer');
-    expect(resolveType('Projector')?.type).toBe('projector');
+    expect(resolveType('Display')?.type).toBe('projector');
     expect(resolveType('screen')?.type).toBe('projector');
     expect(resolveType('nope-nope-nope')).toBeUndefined();
   });

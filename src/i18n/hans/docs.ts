@@ -82,7 +82,7 @@ export const docs: Record<string, string> = {
  "Multiplies the level before it gets squeezed into 0–1.": "限制到 0–1 之前应用的倍数。",
  "How fast auto-range lets go of old highs and lows.": "自动量程的时间常数：旧的极值被遗忘的速度。",
  "The level where onset turns true. It goes back to false 0.1 below that.": "起始变为真时的水平（释放时有 0.1 的迟滞）。",
- "Which package this nucleus runs. Every package comes with its own technique and its own limits.": "此核团运行哪个推理包。每个包都会说明其技术与局限。",
+ "Which package this model runs. Every package comes with its own technique and its own limits.": "此模型运行哪个推理包。每个包都会说明其技术与局限。",
  "How much to favor input A.": "偏向输入 A。",
  "How much to favor input B.": "偏向输入 B。",
  "How much to favor input C.": "偏向输入 C。",

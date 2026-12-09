@@ -166,7 +166,7 @@ const ARCHETYPES: Archetype[] = [
         { from: 'er', to: 'lr' }, { from: 'ey', to: 'ly' }, { from: 'eg', to: 'lg' },
         { from: 'seq', fromPin: 'out', to: 'now' },
       ];
-      return { spec: { name: 'Traffic light', description: 'A sequencer steps green → yellow → red; comparators switch the matching lamp on.', nodes, wires }, summary: 'I built a **traffic light**: a **Sequence** steps green → yellow → red every 2.5 s, three **Compare** modules check which colour is current, and three coloured **Vital** lamps light up accordingly. A Projector names the current colour.', chips: ['Set sequence auto to 1000', 'Check my program', 'Pause'] };
+      return { spec: { name: 'Traffic light', description: 'A sequencer steps green → yellow → red; comparators switch the matching lamp on.', nodes, wires }, summary: 'I built a **traffic light**: a **Sequence** steps green → yellow → red every 2.5 s, three **Compare** modules check which colour is current, and three coloured **Vital** lamps light up accordingly. A Display names the current colour.', chips: ['Set sequence auto to 1000', 'Check my program', 'Pause'] };
     },
   },
   // ----------------------------------------------------------------------------------------------------- alarm clock
@@ -199,7 +199,7 @@ const ARCHETYPES: Archetype[] = [
       const nodes: Node[] = [{ ref: 'sw', type: 'stopwatch', settings: { autostart: true, ...(limit ? { limit } : {}) } }, { ref: 'show', type: 'projector' }];
       const wires: Wire[] = [{ from: 'sw', fromPin: 'time', to: 'show' }];
       if (f.plot) { nodes.push({ ref: 'plot', type: 'meter' }); wires.push({ from: 'sw', fromPin: 'elapsed', to: 'plot' }); }
-      return { spec: { name: 'Stopwatch', description: 'Counts up while the program runs.', nodes, wires }, summary: `I built a **stopwatch**: it starts counting when you press Run and shows the elapsed time on a **Projector**${limit ? `, stopping by itself at ${fmtSecs(limit)}` : ''}.`, chips: ['Add a switch', 'Check my program', 'Pause'] };
+      return { spec: { name: 'Stopwatch', description: 'Counts up while the program runs.', nodes, wires }, summary: `I built a **stopwatch**: it starts counting when you press Run and shows the elapsed time on a **Display**${limit ? `, stopping by itself at ${fmtSecs(limit)}` : ''}.`, chips: ['Add a switch', 'Check my program', 'Pause'] };
     },
   },
   // ------------------------------------------------------------------------------------------------------ countdown
@@ -221,7 +221,7 @@ const ARCHETYPES: Archetype[] = [
       if (f.notify) { nodes.push({ ref: 'note', type: 'notify', settings: { title: 'Timer finished', body: `Your ${fmtSecs(secs)} timer is done.` } }); wires.push({ from: 'timer', fromPin: 'done', to: 'note' }); extras.push('a **Notify** that sends a notification'); }
       if (f.plot) { nodes.push({ ref: 'bar', type: 'meter' }); wires.push({ from: 'timer', fromPin: 'progress', to: 'bar' }); extras.push('a **Meter** plotting the progress'); }
       if (dur === null || dur <= 0) extras.push('(no length given, so I used 60 seconds)');
-      return { spec: { name: `${cap(adj(secs))} countdown`, description: `Counts down from ${fmtSecs(secs)}.`, nodes, wires }, summary: `I built a **${adj(secs)} countdown**: a **Timer** starts when you press Run${repeat ? ' and restarts every time it finishes' : ''}, and a **Projector** shows the time left${extras.length ? `, with ${extras.join(', ')}` : ''}.`, chips: ['Set timer duration to 2 minutes', 'Check my program', 'Pause'] };
+      return { spec: { name: `${cap(adj(secs))} countdown`, description: `Counts down from ${fmtSecs(secs)}.`, nodes, wires }, summary: `I built a **${adj(secs)} countdown**: a **Timer** starts when you press Run${repeat ? ' and restarts every time it finishes' : ''}, and a **Display** shows the time left${extras.length ? `, with ${extras.join(', ')}` : ''}.`, chips: ['Set timer duration to 2 minutes', 'Check my program', 'Pause'] };
     },
   },
   // ----------------------------------------------------------------------------------------------------- world clock
@@ -238,7 +238,7 @@ const ARCHETYPES: Archetype[] = [
         nodes.push({ ref: `clock${i}`, type: 'clock', settings: { ...(c ? { city: c } : {}), format: hour12 ? '12h' : '24h', seconds: true } }, { ref: `show${i}`, type: 'projector' });
         wires.push({ from: `clock${i}`, fromPin: 'time', to: `show${i}` });
       });
-      return { spec: { name: cities.length ? `Clock: ${cities.map((c) => c.split(',')[0]).join(', ')}` : 'Clock', description: 'Live clocks.', nodes, wires }, summary: `I built ${list.length > 1 ? `${list.length} **World Clocks**` : 'a **World Clock**'}${cities.length ? ` for ${cities.join('; ')}` : ' for this device’s time zone'}, each with its own **Projector**.`, chips: ['Add a World Clock', 'Check my program', 'Pause'] };
+      return { spec: { name: cities.length ? `Clock: ${cities.map((c) => c.split(',')[0]).join(', ')}` : 'Clock', description: 'Live clocks.', nodes, wires }, summary: `I built ${list.length > 1 ? `${list.length} **World Clocks**` : 'a **World Clock**'}${cities.length ? ` for ${cities.join('; ')}` : ' for this device’s time zone'}, each with its own **Display**.`, chips: ['Add a World Clock', 'Check my program', 'Pause'] };
     },
   },
   // ------------------------------------------------------------------------------------------------- unit conversion
@@ -267,7 +267,7 @@ const ARCHETYPES: Archetype[] = [
       if (/\b(celsius|fahrenheit|graph|plot|timer|count ?down)\b/.test(q)) return false;
       if (/\b(calculator|arithmetic)\b/.test(q)) return true;
       if (!hasOp(q) || (raw.match(new RegExp(NUM, 'g'))?.length ?? 0) < 2) return false;
-      // Don't hijack multi-module creation like “add 2 constants and add 3 projectors”
+      // Don't hijack multi-module creation like “add 2 constants and add 3 displays”
       const mods = findModules(q).filter((m) => !['add', 'sub', 'mul', 'div'].includes(m.def.type));
       return mods.length < 2;
     },
@@ -284,7 +284,7 @@ const ARCHETYPES: Archetype[] = [
         const wires: Wire[] = [];
         for (const o of ['add', 'sub', 'mul', 'div']) wires.push({ from: 'a', to: o, toPin: 'a' }, { from: 'b', to: o, toPin: 'b' });
         wires.push({ from: 'add', to: 'p1' }, { from: 'sub', to: 'p2' }, { from: 'mul', to: 'p3' }, { from: 'div', to: 'p4' });
-        return { spec: { name: 'Calculator', description: `Two numbers (${a} and ${b}) through add, subtract, multiply and divide.`, nodes, wires }, summary: `I built a **calculator** for **${a}** and **${b}**: two **Constants** feed an Adder, Subtractor, Multiplier and Divisor, each with its own **Projector**. Change the constants to calculate something else.`, chips: ['Set constant value to 7', 'Check my program', 'Pause'] };
+        return { spec: { name: 'Calculator', description: `Two numbers (${a} and ${b}) through add, subtract, multiply and divide.`, nodes, wires }, summary: `I built a **calculator** for **${a}** and **${b}**: two **Constants** feed an Adder, Subtractor, Multiplier and Divisor, each with its own **Display**. Change the constants to calculate something else.`, chips: ['Set constant value to 7', 'Check my program', 'Pause'] };
       }
       let [a, b] = ns;
       if (op.type === 'sub' && new RegExp(`\\bsubtract\\w*\\s+${NUM}\\s+from\\s+${NUM}`, 'i').test(raw)) [a, b] = [b, a];
@@ -293,7 +293,7 @@ const ARCHETYPES: Archetype[] = [
         { ref: 'op', type: op.type }, { ref: 'out', type: 'projector' },
       ];
       const wires: Wire[] = [{ from: 'a', to: 'op', toPin: 'a' }, { from: 'b', to: 'op', toPin: 'b' }, { from: 'op', to: 'out' }];
-      return { spec: { name: `${a} ${op.sign} ${b}`, description: `${a} ${op.sign} ${b}`, nodes, wires }, summary: `I built **${a} ${op.sign} ${b}**: two **Constants** into a **${op.name}**, shown on a **Projector**.`, chips: ['Check my program', 'Pause', 'Undo that'] };
+      return { spec: { name: `${a} ${op.sign} ${b}`, description: `${a} ${op.sign} ${b}`, nodes, wires }, summary: `I built **${a} ${op.sign} ${b}**: two **Constants** into a **${op.name}**, shown on a **Display**.`, chips: ['Check my program', 'Pause', 'Undo that'] };
     },
   },
   // ------------------------------------------------------------------------------------------------ random / dice
@@ -317,7 +317,7 @@ const ARCHETYPES: Archetype[] = [
       const wires: Wire[] = [{ from: 'rng', to: 'show' }];
       if (f.plot) { nodes.push({ ref: 'plot', type: 'meter' }); wires.push({ from: 'rng', to: 'plot' }); }
       const what = coin ? 'coin flipper (0 / 1)' : d ? `d${max} die` : dice ? 'six-sided die' : `random ${integer ? 'whole ' : ''}number between ${min} and ${max}`;
-      return { spec: { name: cap(what.replace(/ \(.*\)/, '')), description: `A new value ${rate >= 1 ? `${rate} times` : `every ${Math.round(1 / rate)} s`} per second.`, nodes, wires }, summary: `I built a **${what}**: a **Random** module draws a new value ${rate >= 1 ? `${rate}× per second` : `every ${Math.round(1 / rate)} seconds`} and a **Projector** shows it${f.plot ? ', with a **Meter** plotting the history' : ''}. Change the Seed for a different sequence.`, chips: ['Set random rate to 2', 'Check my program', 'Pause'] };
+      return { spec: { name: cap(what.replace(/ \(.*\)/, '')), description: `A new value ${rate >= 1 ? `${rate} times` : `every ${Math.round(1 / rate)} s`} per second.`, nodes, wires }, summary: `I built a **${what}**: a **Random** module draws a new value ${rate >= 1 ? `${rate}× per second` : `every ${Math.round(1 / rate)} seconds`} and a **Display** shows it${f.plot ? ', with a **Meter** plotting the history' : ''}. Change the Seed for a different sequence.`, chips: ['Set random rate to 2', 'Check my program', 'Pause'] };
     },
   },
   // ---------------------------------------------------------------------------------------------------------- counter
@@ -338,7 +338,7 @@ const ARCHETYPES: Archetype[] = [
         { ref: 'show', type: 'projector', settings: { format: 'int' } },
       ];
       const wires: Wire[] = [{ from: 'clk', fromPin: 'out', to: 'cnt', toPin: 'inc' }, { from: 'cnt', to: 'show' }];
-      return { spec: { name: 'Counter', description: `Counts up every ${period / 1000} s.`, nodes, wires }, summary: `I built a **counter**: a **Pulse** ticks every ${period / 1000} s, a **Counter** adds one each time (${forever ? 'from 0 with **Maximum is +∞** on, so it never stops' : `0 to ${max}${wrap ? ', then back to 0' : ''}`}) and a **Projector** shows the number.`, chips: ['Set pulse period to 500', 'Check my program', 'Pause'] };
+      return { spec: { name: 'Counter', description: `Counts up every ${period / 1000} s.`, nodes, wires }, summary: `I built a **counter**: a **Pulse** ticks every ${period / 1000} s, a **Counter** adds one each time (${forever ? 'from 0 with **Maximum is +∞** on, so it never stops' : `0 to ${max}${wrap ? ', then back to 0' : ''}`}) and a **Display** shows the number.`, chips: ['Set pulse period to 500', 'Check my program', 'Pause'] };
     },
   },
   // -------------------------------------------------------------------------------------------------- blink / pulse
@@ -441,7 +441,7 @@ const ARCHETYPES: Archetype[] = [
       const dur = durationOf(everyClause);
       const ms = Math.max(100, Math.round((dur !== null && dur > 0 ? dur : 1) * 1000));
       const nodes: Node[] = [{ ref: 'seq', type: 'sequence', settings: { values: items.join(', '), loop: true, auto: ms } }, { ref: 'show', type: 'projector' }];
-      return { spec: { name: 'Sequence', description: `Steps through ${items.join(', ')}.`, nodes, wires: [{ from: 'seq', fromPin: 'out', to: 'show' }] }, summary: `I built a **sequence** that steps through **${items.join(' → ')}** every ${ms / 1000} s and loops, shown on a **Projector**.`, chips: ['Set sequence auto to 2000', 'Check my program', 'Pause'] };
+      return { spec: { name: 'Sequence', description: `Steps through ${items.join(', ')}.`, nodes, wires: [{ from: 'seq', fromPin: 'out', to: 'show' }] }, summary: `I built a **sequence** that steps through **${items.join(' → ')}** every ${ms / 1000} s and loops, shown on a **Display**.`, chips: ['Set sequence auto to 2000', 'Check my program', 'Pause'] };
     },
   },
   // ------------------------------------------------------------------------------------------------- show some text
@@ -450,7 +450,7 @@ const ARCHETYPES: Archetype[] = [
     test: (q, raw) => /\b(shows?|displays?|prints?|says?|writes?|greets?)\b/.test(q) && !!quoted(raw),
     build: (_q, raw) => {
       const text = quoted(raw)!;
-      return { spec: { name: text.slice(0, 40), nodes: [{ ref: 'msg', type: 'constant', settings: { kind: 'text', value: text } }, { ref: 'show', type: 'projector' }], wires: [{ from: 'msg', to: 'show' }] }, summary: `I built a display for “${text}”: a text **Constant** into a **Projector**.`, chips: ['Set constant value to "Hi!"', 'Check my program', 'Pause'] };
+      return { spec: { name: text.slice(0, 40), nodes: [{ ref: 'msg', type: 'constant', settings: { kind: 'text', value: text } }, { ref: 'show', type: 'projector' }], wires: [{ from: 'msg', to: 'show' }] }, summary: `I built a display for “${text}”: a text **Constant** into a **Display**.`, chips: ['Set constant value to "Hi!"', 'Check my program', 'Pause'] };
     },
   },
 ];
@@ -494,7 +494,7 @@ export function planProgram(raw: string, q0: string): Plan | null {
   const q = q0.replace(/^(?:(?:also|and then|and|then|now|next|plus|oh and|okay|ok|so|please)\s+)+/, '');
   const wantsBuild = BUILD_VERB.test(q) || NOUNISH.test(q) || /\bfor me\b/.test(q);
   if (!wantsBuild) return null;
-  // “add a timer”, “create 2 projectors”: plain module requests stay with the module intent
+  // “add a timer”, “create 2 displays”: plain module requests stay with the module intent
   if (/^(add|create|place|put|drop|insert|spawn|new)\s+(a |an |one |another |some |\d+ )?[a-z ]{2,24}$/.test(q) && !NOUNISH.test(q) && !/\b(timer|countdown|stopwatch|clock|alarm)\b.*\d/.test(q)) {
     const hasKind = ARCHETYPES.some((a) => a.id !== 'text' && a.test(q, raw));
     if (!hasKind) return null;

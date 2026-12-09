@@ -173,10 +173,10 @@ export function FileInspector({ node, kind }: { node: NodeInst; kind: FileKind }
       {id && (
         <div className="btn-row">
           <button type="button" className="btn sm primary" disabled={!info} onClick={() => openFilePreview(node.id)}><Icon name="expand" size={13} />{tr('Preview')}</button>
-          <button type="button" className="btn sm" onClick={() => connectToProjector(node.id)}>{tr('Connect to a Projector')}</button>
+          <button type="button" className="btn sm" onClick={() => connectToProjector(node.id)}>{tr('Connect to a Display')}</button>
         </div>
       )}
-      {id && <p className="doc">{tr('Preview opens the file in the Projector window, shown by its content whatever its kind. Connect to a Projector adds one to the workspace and wires this node’s File output to it.')}</p>}
+      {id && <p className="doc">{tr('Preview opens the file in the Display window, shown by its content whatever its kind. Connect to a Display adds one to the workspace and wires this node’s File output to it.')}</p>}
       {missing && <p className="status-line warn">{tr('This file isn’t in this browser. Programs that were shared or imported don’t carry their files, so drop it on the node again.')}</p>}
       {id && !info && !missing && <p className="status-line info">{tr('Reading…')}</p>}
       {info?.warn && <p className="status-line warn">{tr(info.warn)}</p>}

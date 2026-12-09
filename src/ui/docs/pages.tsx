@@ -15,6 +15,7 @@ import { slug } from './markup';
 import { paramSummary } from './search';
 import { Blocks, Callout, DocLink, Rich, TypeChip } from './Rich';
 import { tr } from '../../i18n';
+import { catTag } from '../../core/lexicon';
 import { NavCtx, routeKey, type Article, type Route } from './types';
 
 /* ───────────────────────── shared bits ───────────────────────── */
@@ -238,7 +239,7 @@ export function NodePage({ type }: { type: string }) {
 
   return (
     <article>
-      <PageHead eyebrow={`${tr(m.category)} · ${m.caption}`} title={m.name} swatch={col} lead={m.doc.summary} route={{ k: 'node', type }}>
+      <PageHead eyebrow={`${catTag(m.category)} · ${m.caption}`} title={m.name} swatch={col} lead={m.doc.summary} route={{ k: 'node', type }}>
         <div className="dx-actions">
           <button type="button" className="dx-btn primary" onClick={() => addToWorkspace(type, nav.close)}><Icon name="plus" size={14} />Add to workspace</button>
           {mine.length > 0 && <button type="button" className="dx-btn" onClick={showSel}><Icon name="focus" size={14} />Show in my program ({mine.length})</button>}
@@ -466,7 +467,7 @@ export function SettingsIndex() {
 export function PackagesPage() {
   return (
     <article>
-      <PageHead eyebrow="Reference" title="Inference packages" lead="Packages are the analysis techniques that run inside a Knowledge or Imagination nucleus. Each one is upfront about what it is, what it needs and where it breaks." route={{ k: 'packages' }} />
+      <PageHead eyebrow="Reference" title="Inference packages" lead="Packages are the analysis techniques that run inside a Knowledge or Imagination model. Each one is upfront about what it is, what it needs and where it breaks." route={{ k: 'packages' }} />
       <Callout kind="tip" title="How to use one">Add <DocLink route={{ k: 'node', type: 'knowledge' }}>Knowledge</DocLink> or <DocLink route={{ k: 'node', type: 'imagination' }}>Imagination</DocLink>, then choose the package in the inspector. Library → Presets places a node with the package already chosen.</Callout>
       <h2 className="dx-h2" id="dx-knowledge" data-toc="Knowledge packages">Knowledge packages <small className="dx-dim">classify and label</small></h2>
       {PACKAGES.filter((p) => p.host === 'knowledge').map((p) => <PackageCard key={p.id} pkg={p} />)}

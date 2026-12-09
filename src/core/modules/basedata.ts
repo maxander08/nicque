@@ -60,7 +60,7 @@ export const baseData: ModuleDef[] = [
       summary: 'A whole number like 7, −3 or 0, of any size. Anything you give it gets turned into an integer.',
       runtime: 'Sends out the Value (or the converted Input) as a whole number, plus the same number as text in the Base you chose. Every digit is kept, no matter how many, until your device runs out of memory. The Rounding setting decides what happens to fractions.',
       errors: ['An Input that isn’t a number (for example “abc”) gives an error.'],
-      examples: ['Integer → Adder: count in whole steps.', 'Decimal → Integer: drop the fraction of a measurement.', 'Integer Text (Hexadecimal) → Projector: show a number as 0xFF.'],
+      examples: ['Integer → Adder: count in whole steps.', 'Decimal → Integer: drop the fraction of a measurement.', 'Integer Text (Hexadecimal) → Display: show a number as 0xFF.'],
     },
   },
 
@@ -71,7 +71,7 @@ export const baseData: ModuleDef[] = [
     chip: (p) => { const r = parseDec(String(p.value)); return r.ok ? toPlain(r.dec) : String(p.value); },
     inputs: [IN('A number, text like 3.14159265358979323846 or 1.5e3, or true/false. Text keeps every digit.')],
     outputs: [
-      out('out', 'Decimal', 'num', 'The number with every digit it was given, never rounded. Wire it to an Adder, Multiplier, Math, Projector or any other node and they’ll all work on the exact digits (3.14159265358979323846 stays 3.14159265358979323846).'),
+      out('out', 'Decimal', 'num', 'The number with every digit it was given, never rounded. Wire it to an Adder, Multiplier, Math, Display or any other node and they’ll all work on the exact digits (3.14159265358979323846 stays 3.14159265358979323846).'),
       out('text', 'Text', 'text', 'The number written out in full, with every digit it was given, never rounded and never in exponent form. Handy when you want the digits as text, for example to join them into a sentence.'),
     ],
     params: [
@@ -99,7 +99,7 @@ export const baseData: ModuleDef[] = [
       summary: 'A number with a fractional part, like 3.14 or −0.5, with as many digits as you want. Nothing is ever rounded.',
       runtime: 'Keeps exactly the digits you type (or that arrive), as many as there are. On the Decimal pin they come out as an exact number, which the arithmetic nodes (Adder, Subtractor, Multiplier, Divisor, Math, Combine, Counter…) add, multiply and compare digit for digit. On Text they come out as written. Rounding, decimal places and notation only happen in the Number Formatter actor, when you ask for it.',
       errors: ['An Input that isn’t a number gives an error.', 'A number whose exponent is beyond ±99999 is refused.'],
-      examples: ['Decimal Text → Number Formatter: round 3.14159265358979323846 to 10 places without losing any digits beforehand.', 'Decimal 3 → Adder ← Decimal 0.14159265: 3.14159265, every digit kept.', 'Decimal → Multiplier: scale a signal by a factor.', 'Decimal Text (3.50) → Projector: show 3.50 with its zero.'],
+      examples: ['Decimal Text → Number Formatter: round 3.14159265358979323846 to 10 places without losing any digits beforehand.', 'Decimal 3 → Adder ← Decimal 0.14159265: 3.14159265, every digit kept.', 'Decimal → Multiplier: scale a signal by a factor.', 'Decimal Text (3.50) → Display: show 3.50 with its zero.'],
     },
   },
 
@@ -129,7 +129,7 @@ export const baseData: ModuleDef[] = [
     doc: {
       summary: 'A piece of text, like “Hello”. Anything you give it gets turned into a string.',
       runtime: 'Sends out the Value (or the Input written as text) after Trim and Case, together with its Length in characters. Lists arrive as their JSON text and true/false as the words true and false.',
-      examples: ['String → Projector: show a message.', 'Decimal Text → String: turn a number into text and change its case.', 'String Length → Compare: act when a message is too long.'],
+      examples: ['String → Display: show a message.', 'Decimal Text → String: turn a number into text and change its case.', 'String Length → Compare: act when a message is too long.'],
     },
   },
 
@@ -205,7 +205,7 @@ export const baseData: ModuleDef[] = [
     doc: {
       summary: 'A true or false value. Anything you give it gets turned into a boolean.',
       runtime: 'Sends out true or false, its opposite on Not, and the value as text in the chosen Words. From the Input pin, 0, empty text, an empty list and the words false, no, off, n and f read as false; everything else reads as true.',
-      examples: ['Boolean → Relay: open or close a path.', 'Compare → Boolean Not: invert a test.', 'Boolean Text (yes / no) → Projector: show an answer in words.'],
+      examples: ['Boolean → Relay: open or close a path.', 'Compare → Boolean Not: invert a test.', 'Boolean Text (yes / no) → Display: show an answer in words.'],
     },
   },
 
@@ -258,7 +258,7 @@ export const baseData: ModuleDef[] = [
       summary: 'An ordered list of values, like [1, 2, 3] or ["red", "green"]. Splits text into a list and reads one item from it.',
       runtime: 'Sends out the list, its Length and the Item at Index. Items are written separated (1, 2, 3) or as a JSON list. A list, a Vector or Matrix (read as its exact numeric text entries), or text arriving on the Input pin replaces the stored items; any other value becomes a list of one. A list holds at most 10 000 items.',
       errors: ['Items as “Numbers” with an item that isn’t a number gives an error.', 'An Index outside the list gives a warning and leaves the Item output empty.'],
-      examples: ['Array Length → Compare: act when a list is long enough.', 'Array Item → Projector: show one value from the list.', 'String → Array (Separator “,”): split a line of text into items.'],
+      examples: ['Array Length → Compare: act when a list is long enough.', 'Array Item → Display: show one value from the list.', 'String → Array (Separator “,”): split a line of text into items.'],
     },
   },
 
@@ -304,7 +304,7 @@ export const baseData: ModuleDef[] = [
       summary: 'A vector: an ordered list of numbers like [1, 2, 3], of any size. Tells you its size, its magnitude and any one of its numbers.',
       runtime: 'Sends out the vector as a structured NES object, its Dimension (how many numbers), its Magnitude, the Item at Index, and the vector as text. List-based inputs can read the NES output as a flat list in exact numeric text form. A list or text arriving on the Input pin replaces the stored items, and a single number becomes a vector of one. With Normalize on, the vector is scaled to a magnitude of 1. A vector holds at most 10 000 numbers.',
       errors: ['An item that isn’t a number (like “abc”) gives an error.', 'A list inside the list gives an error. Use a Matrix for rows.', 'An Index outside the vector gives a warning and leaves the Item output empty.'],
-      examples: ['Vector Magnitude → Projector: the length of an arrow.', 'Vector (Normalize on) → Projector: the direction of 3, 4 as 0.6, 0.8.', 'Vector Item (Index 0) → Meter: follow the first coordinate.'],
+      examples: ['Vector Magnitude → Display: the length of an arrow.', 'Vector (Normalize on) → Display: the direction of 3, 4 as 0.6, 0.8.', 'Vector Item (Index 0) → Meter: follow the first coordinate.'],
     },
   },
 
@@ -349,7 +349,7 @@ export const baseData: ModuleDef[] = [
       summary: 'A matrix: a grid of numbers in rows and columns, of any size, like [[1, 2], [3, 4]]. Tells you its size and any one of its numbers.',
       runtime: 'Sends out the matrix as a structured NES object, its number of Rows and Columns, the Item at Row and Column, and the matrix as text. List-based inputs can read the NES output as a list of rows in exact numeric text form. A list of lists or text arriving on the Input pin replaces the stored values. A flat list becomes a single row, and a number becomes a 1 × 1 matrix. With Transpose on, rows and columns are swapped. A matrix holds at most 10 000 numbers.',
       errors: ['A row with a different number of columns than the others gives an error.', 'An item that isn’t a number gives an error.', 'A Row or Column outside the matrix gives a warning and leaves the Item output empty.'],
-      examples: ['Matrix Rows and Columns → Projector: the size of a grid.', 'Matrix (Transpose on) → Projector: a 2 × 3 matrix shown as 3 × 2.', 'Matrix Item (Row 1, Column 0) → Meter: follow one cell.'],
+      examples: ['Matrix Rows and Columns → Display: the size of a grid.', 'Matrix (Transpose on) → Display: a 2 × 3 matrix shown as 3 × 2.', 'Matrix Item (Row 1, Column 0) → Meter: follow one cell.'],
     },
   },
 ];

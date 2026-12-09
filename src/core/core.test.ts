@@ -67,7 +67,7 @@ describe('signal propagation and basic modules', () => {
     e.step();
     expect(e.out('p', 'out')).toBe(13);
   });
-  it('remaps with Plastic Nerve', () => {
+  it('remaps with Range Map', () => {
     const { e } = build({ nodes: [['c', 'constant', { value: '0.25' }], ['p', 'plastic', { outMax: 100 }]], wires: [['c', 'out', 'p', 'in']] });
     e.step();
     expect(e.out('p', 'out')).toBe(25);
@@ -166,7 +166,7 @@ describe('state, memory, reward, timing', () => {
     expect(['idle', 'active', 'done']).toContain(e.out('s', 'state'));
     expect(e.out('s', 'state')).not.toBe('idle');
   });
-  it('Firing Rate Control limits emissions', () => {
+  it('Rate Limiter limits emissions', () => {
     const { e } = build({ nodes: [['r', 'random', { rate: 20, seed: 3 }], ['f', 'firing', { rate: 2 }], ['c', 'counter', { max: 9999 }]], wires: [['f', 'out', 'c', 'inc'], ['r', 'out', 'f', 'in']] });
     e.runFor(2000);
     const n = e.out('c', 'out') as number;
@@ -184,7 +184,7 @@ describe('state, memory, reward, timing', () => {
     e.runFor(300);
     expect(e.out('v', 'out')).toBe(0);
   });
-  it('Hyponerve sends out only on rule match; Nap enforces a refractory period', () => {
+  it('Change Filter sends out only on rule match; Cooldown enforces a refractory period', () => {
     const { e } = build({ nodes: [['s', 'sequence', { values: '1, 1, 2', auto: 100 }], ['h', 'hyponerve', { rule: 'change' }], ['c', 'counter', { max: 99 }]], wires: [['s', 'out', 'h', 'in'], ['h', 'out', 'c', 'inc']] });
     e.runFor(1000);
     expect(e.out('c', 'out')).toBeGreaterThan(0);
@@ -194,7 +194,7 @@ describe('state, memory, reward, timing', () => {
     expect(cnt).toBeGreaterThanOrEqual(2);
     expect(cnt).toBeLessThanOrEqual(3);
   });
-  it('Hypernerve resolves by priority and override', () => {
+  it('Signal Selector resolves by priority and override', () => {
     const { e } = build({ nodes: [['a', 'constant', { value: '1' }], ['c', 'constant', { value: '9' }], ['h', 'hypernerve', { policy: 'override' }]], wires: [['a', 'out', 'h', 'a'], ['c', 'out', 'h', 'c']] });
     e.step();
     expect(e.out('h', 'out')).toBe(9);
@@ -298,7 +298,7 @@ describe('templates', () => {
       e.runFor(6000);
       expect(e.diagnostics().filter((d) => d.level === 'error')).toEqual([]);
       // A sink that only shows what reaches it stays idle until a value arrives. That is the point of a template that waits for a
-      // file drop (File conversion: the Image node starts empty, so its Projector has nothing to show), and a genuine bug when the
+      // file drop (File conversion: the Image node starts empty, so its Display has nothing to show), and a genuine bug when the
       // value did arrive. Assert the real invariant: no sink that was fed something failed to run.
       const idle = [...e.nodes.values()].filter((n) => n.def.outputs.length === 0 && n.def.inputs.length > 0 && n.evals === 0);
       const fed = idle.filter((n) => Object.keys(n.inputs).length > 0);

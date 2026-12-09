@@ -237,11 +237,11 @@ export function overviewText(s: Snapshot): string {
   const lines: string[] = [];
   lines.push(`**${s.program.name}**${s.program.author ? ` by ${s.program.author}` : ''}: ${plural(s.nodeCount, 'module')} and ${plural(s.edgeCount, 'connection')}${s.compounds.length ? `, ${plural(s.compounds.length, 'compound')} (holding ${s.innerCount} inner modules)` : ''}.`);
   lines.push(runStateText(s));
-  if (!s.nodeCount) { lines.push('The workspace is empty. Ask me to add something, for example “add a timer and a projector, connected”.'); return lines.join('\n'); }
+  if (!s.nodeCount) { lines.push('The workspace is empty. Ask me to add something, for example “add a timer and a display, connected”.'); return lines.join('\n'); }
   const cats = Object.entries(s.byCategory).sort((a, b) => b[1] - a[1]).map(([c, n]) => `${n} ${c}`).join(', ');
   lines.push(`**By category:** ${cats}.`);
   lines.push(`**Modules:** ${s.byType.map((b) => `${b.ids.length}× ${b.name}`).join(', ')}.`);
-  if (s.projectors.length) lines.push(`**Projectors:** ${s.projectors.length}${s.run !== 'stopped' ? ` (${s.projectors.map((p) => `\`${p.id}\` shows ${p.showing}`).join('; ')})` : ''}.`);
+  if (s.projectors.length) lines.push(`**Displays:** ${s.projectors.length}${s.run !== 'stopped' ? ` (${s.projectors.map((p) => `\`${p.id}\` shows ${p.showing}`).join('; ')})` : ''}.`);
   if (s.timers.length) {
     const active = s.timers.filter((t) => t.active).length;
     lines.push(`**Timekeeping:** ${s.timers.map((t) => `${t.name} \`${t.id}\` ${t.state}`).join(', ')}${s.run === 'running' ? ` (${active} actively running)` : ''}.`);

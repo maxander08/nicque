@@ -143,7 +143,7 @@ const algebra: ModuleDef = {
   keywords: 'algebra cas symbolic exact fraction rational solve equation inequality system linear nonlinear zeros roots factor expand simplify common denominator partial fraction polynomial quotient remainder gcd lcm coefficients degree complex real imaginary conjugate argument magnitude trigonometry identity differential equation ode numerical approximate decimal degree radian prime factorial',
   inputs: [],
   outputs: [
-    out('nes', 'Result', 'nes', 'The result as an NES object: exact fractions, radicals and π as structured mathematics (23/4 is a fraction, not text), one expression per solution. Connect it to a Projector, a Meter, an Equation pin or another Engine.', 'bottom'),
+    out('nes', 'Result', 'nes', 'The result as an NES object: exact fractions, radicals and π as structured mathematics (23/4 is a fraction, not text), one expression per solution. Connect it to a Display, a Meter, an Equation pin or another Engine.', 'bottom'),
     out('text', 'Text', 'text', 'The result written out as text, one line per solution.', 'right'),
     out('value', 'Value', 'num', 'The result as a number, when it is a single real number: exact (every digit, a repeating decimal where the fraction repeats) or, for a decimal result, with the chosen precision. Nothing for symbolic results.', 'right'),
     out('report', 'Report', 'text', 'Notes on the result: assumptions (a ≠ 0), parts without an exact form, dropped candidates, multiplicities, free variables and constants, and the variables that had no value.', 'right'),

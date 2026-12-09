@@ -3,14 +3,14 @@ import { PROVIDER_LIST, coverOf, getSub, requestMusic, requestVideo, type MusicP
 import { getLang, tr } from '../../i18n';
 import { out, sel, txt } from './kit';
 
-// The Third-Party Nucleus section: one node for each app. The music apps (Apple Music, Spotify, TIDAL, YouTube Music, Deezer, SoundCloud)
+// The Connected services section: one node for each app. The music apps (Apple Music, Spotify, TIDAL, YouTube Music, Deezer, SoundCloud)
 // hold one song or one album, given as a link or as a typed title. The video apps (YouTube, Vimeo, X, Instagram, TikTok) hold one video,
-// given as a link, and work the way a Video file does: the Item pin goes to a Projector, which plays it. Each node's face is the app's
-// own logo; the details (cover, title, artist, year…) come out on pins, and the Item pin carries the whole thing to a Projector, which
+// given as a link, and work the way a Video file does: the Item pin goes to a Display, which plays it. Each node's face is the app's
+// own logo; the details (cover, title, artist, year…) come out on pins, and the Item pin carries the whole thing to a Display, which
 // plays it with the app's own player.
 
 const OUTS = {
-  item: out('item', 'Item', 'data', 'The song or album as one value: wire it to a Projector to see it and play it. It holds the details, never the audio.', 'bottom'),
+  item: out('item', 'Item', 'data', 'The song or album as one value: wire it to a Display to see it and play it. It holds the details, never the audio.', 'bottom'),
   cover: out('cover', 'Cover', 'image', 'The cover art as a picture, at most 256 px on its longer side.', 'bottom'),
   title: out('title', 'Title', 'text', 'The name of the song or album.', 'bottom'),
   artist: out('artist', 'Artist', 'text', 'The artist, or the artists as the service lists them.', 'bottom'),
@@ -29,7 +29,7 @@ const GLYPH: Record<string, string> = { applemusic: 'AM', spotify: 'SP', tidal: 
 
 // The video apps' pins: the same idea as a Video file's (Duration, Width, Height), plus what the service says about the video.
 const V_OUTS = {
-  item: out('item', 'Item', 'data', 'The video as one value: wire it to a Projector to see it and play it. It holds the details, never the video itself.', 'bottom'),
+  item: out('item', 'Item', 'data', 'The video as one value: wire it to a Display to see it and play it. It holds the details, never the video itself.', 'bottom'),
   cover: out('cover', 'Cover', 'image', 'The video’s picture as an image, at most 256 px on its longer side. Empty when the service shares none.', 'bottom'),
   title: out('title', 'Title', 'text', 'The title of the video, or the words of the post.', 'bottom'),
   author: out('author', 'Author', 'text', 'The channel, account or creator.', 'bottom'),
@@ -93,61 +93,61 @@ function runFor(P: Provider) {
 const DOCS: Record<string, { summary: string; runtime: string; examples: string[] }> = {
   applemusic: {
     summary: 'Holds one Apple Music song or album, and tells you about it.',
-    runtime: 'Paste a song or album link from Apple Music into the Link or title setting, or type a title and the node finds it. The cover, title, artist, album, year, genre, number of tracks and length come out on the pins, and the Item pin carries the whole thing to a Projector, which shows it with a player. Without signing in, the Projector plays the 30-second sample Apple offers openly. To play full songs, open the node in the inspector, paste your MusicKit developer token and sign in with your Apple ID: the node then checks that your Apple Music subscription is active (the Subscribed pin) and the Projector plays the whole song or album. The token and your sign-in stay in this browser and are never saved in the program.',
-    examples: ['Apple Music Item → Projector: see the album and play it.', 'Apple Music Cover → Image Display: show the cover art.', 'Apple Music Tracks → Meter: plot how many songs an album has.'],
+    runtime: 'Paste a song or album link from Apple Music into the Link or title setting, or type a title and the node finds it. The cover, title, artist, album, year, genre, number of tracks and length come out on the pins, and the Item pin carries the whole thing to a Display, which shows it with a player. Without signing in, the Display plays the 30-second sample Apple offers openly. To play full songs, open the node in the inspector, paste your MusicKit developer token and sign in with your Apple ID: the node then checks that your Apple Music subscription is active (the Subscribed pin) and the Display plays the whole song or album. The token and your sign-in stay in this browser and are never saved in the program.',
+    examples: ['Apple Music Item → Display: see the album and play it.', 'Apple Music Cover → Image Display: show the cover art.', 'Apple Music Tracks → Meter: plot how many songs an album has.'],
   },
   spotify: {
     summary: 'Holds one Spotify song or album, and tells you about it.',
-    runtime: 'Paste a song or album link from Spotify into the Link or title setting. The cover and title come from Spotify, and the Item pin carries it to a Projector, which plays it in Spotify’s own player: sign in inside that player and a Premium account plays the whole song, otherwise Spotify plays a preview. If you type a title instead, the node finds the cover, artist, year and a 30-second sample in a public music catalogue, and the Projector links you to Spotify to play it in full. Spotify doesn’t share more details for a link without an account, so for links only the cover and title come out on the pins.',
-    examples: ['Spotify Item → Projector: see the track and play it.', 'Spotify Cover → Image Display: show the cover art.'],
+    runtime: 'Paste a song or album link from Spotify into the Link or title setting. The cover and title come from Spotify, and the Item pin carries it to a Display, which plays it in Spotify’s own player: sign in inside that player and a Premium account plays the whole song, otherwise Spotify plays a preview. If you type a title instead, the node finds the cover, artist, year and a 30-second sample in a public music catalogue, and the Display links you to Spotify to play it in full. Spotify doesn’t share more details for a link without an account, so for links only the cover and title come out on the pins.',
+    examples: ['Spotify Item → Display: see the track and play it.', 'Spotify Cover → Image Display: show the cover art.'],
   },
   youtubemusic: {
     summary: 'Holds one YouTube Music song or album, and tells you about it.',
-    runtime: 'Paste a song link (music.youtube.com/watch…) or an album link (the Share link, music.youtube.com/playlist?list=OLAK5uy…) from YouTube Music into the Link or title setting. The cover, title and artist come from YouTube, and the Item pin carries it to a Projector, which plays it in YouTube’s own player: sign in inside that player and a YouTube Music Premium account plays it without ads. If you type a title instead, the node finds the cover, artist, year and a 30-second sample in a public music catalogue, and the Projector links you to YouTube Music to play it in full. YouTube doesn’t share more details for a link, so for links only the cover, title and artist come out on the pins.',
-    examples: ['YouTube Music Item → Projector: see the track and play it.', 'YouTube Music Cover → Image Display: show the cover art.'],
+    runtime: 'Paste a song link (music.youtube.com/watch…) or an album link (the Share link, music.youtube.com/playlist?list=OLAK5uy…) from YouTube Music into the Link or title setting. The cover, title and artist come from YouTube, and the Item pin carries it to a Display, which plays it in YouTube’s own player: sign in inside that player and a YouTube Music Premium account plays it without ads. If you type a title instead, the node finds the cover, artist, year and a 30-second sample in a public music catalogue, and the Display links you to YouTube Music to play it in full. YouTube doesn’t share more details for a link, so for links only the cover, title and artist come out on the pins.',
+    examples: ['YouTube Music Item → Display: see the track and play it.', 'YouTube Music Cover → Image Display: show the cover art.'],
   },
   deezer: {
     summary: 'Holds one Deezer song or album, and tells you about it.',
-    runtime: 'Paste a song or album link from Deezer into the Link or title setting, or type a title and the node finds it on Deezer. The cover, title, artist, album, year, genre, number of tracks and length come out on the pins, and the Item pin carries the whole thing to a Projector, which plays it in Deezer’s own player: sign in inside that player and a Deezer account plays the whole song, otherwise Deezer plays a 30-second preview. Short share links (link.deezer.com) can’t be followed from here: paste the full address instead.',
-    examples: ['Deezer Item → Projector: see the album and play it.', 'Deezer Cover → Image Display: show the cover art.', 'Deezer Tracks → Meter: plot how many songs an album has.'],
+    runtime: 'Paste a song or album link from Deezer into the Link or title setting, or type a title and the node finds it on Deezer. The cover, title, artist, album, year, genre, number of tracks and length come out on the pins, and the Item pin carries the whole thing to a Display, which plays it in Deezer’s own player: sign in inside that player and a Deezer account plays the whole song, otherwise Deezer plays a 30-second preview. Short share links (link.deezer.com) can’t be followed from here: paste the full address instead.',
+    examples: ['Deezer Item → Display: see the album and play it.', 'Deezer Cover → Image Display: show the cover art.', 'Deezer Tracks → Meter: plot how many songs an album has.'],
   },
   soundcloud: {
     summary: 'Holds one SoundCloud song or album, and tells you about it.',
-    runtime: 'Paste a track link (soundcloud.com/artist/track) or a set link (soundcloud.com/artist/sets/name) from SoundCloud into the Link or title setting. The cover, title and artist come from SoundCloud, and the Item pin carries it to a Projector, which plays it in SoundCloud’s own player. If you type a title instead, the node finds the cover, artist, year and a 30-second sample in a public music catalogue, and the Projector links you to SoundCloud to play it in full. SoundCloud doesn’t share more details for a link, so for links only the cover, title and artist come out on the pins.',
-    examples: ['SoundCloud Item → Projector: see the track and play it.', 'SoundCloud Title → Text Display: show what was found.'],
+    runtime: 'Paste a track link (soundcloud.com/artist/track) or a set link (soundcloud.com/artist/sets/name) from SoundCloud into the Link or title setting. The cover, title and artist come from SoundCloud, and the Item pin carries it to a Display, which plays it in SoundCloud’s own player. If you type a title instead, the node finds the cover, artist, year and a 30-second sample in a public music catalogue, and the Display links you to SoundCloud to play it in full. SoundCloud doesn’t share more details for a link, so for links only the cover, title and artist come out on the pins.',
+    examples: ['SoundCloud Item → Display: see the track and play it.', 'SoundCloud Title → Text Display: show what was found.'],
   },
   tidal: {
     summary: 'Holds one TIDAL song or album, and tells you about it.',
-    runtime: 'Paste a song or album link from TIDAL into the Link or title setting. The Item pin carries it to a Projector, which plays it in TIDAL’s own player: sign in inside that player to hear the whole song, otherwise TIDAL plays a preview. TIDAL doesn’t share details for a link without an account, so for links the player shows the title and cover itself. If you type a title instead, the node finds the cover, artist, year and a 30-second sample in a public music catalogue, and the Projector links you to TIDAL to play it in full.',
-    examples: ['TIDAL Item → Projector: see the track and play it.', 'TIDAL Title → Text Display: show what was found.'],
+    runtime: 'Paste a song or album link from TIDAL into the Link or title setting. The Item pin carries it to a Display, which plays it in TIDAL’s own player: sign in inside that player to hear the whole song, otherwise TIDAL plays a preview. TIDAL doesn’t share details for a link without an account, so for links the player shows the title and cover itself. If you type a title instead, the node finds the cover, artist, year and a 30-second sample in a public music catalogue, and the Display links you to TIDAL to play it in full.',
+    examples: ['TIDAL Item → Display: see the track and play it.', 'TIDAL Title → Text Display: show what was found.'],
   },
 };
 
 const VIDEO_DOCS: Record<string, { summary: string; runtime: string; examples: string[] }> = {
   youtube: {
     summary: 'Holds one YouTube video, and tells you about it.',
-    runtime: 'Paste a video link from YouTube (a watch, youtu.be, Shorts or live link) into the Link setting. The title, channel and a picture come out on the pins, and the Item pin carries the video to a Projector, which plays it in YouTube’s own player, the way a Video file plays. A link with a time (…&t=90) starts there. Sign in inside the player to use your account. A video can’t be found by its title from here, so only links are taken.',
-    examples: ['YouTube Item → Projector: watch the video.', 'YouTube Cover → Image Display: show the video’s picture.', 'YouTube Title → Text Display: show what the video is called.'],
+    runtime: 'Paste a video link from YouTube (a watch, youtu.be, Shorts or live link) into the Link setting. The title, channel and a picture come out on the pins, and the Item pin carries the video to a Display, which plays it in YouTube’s own player, the way a Video file plays. A link with a time (…&t=90) starts there. Sign in inside the player to use your account. A video can’t be found by its title from here, so only links are taken.',
+    examples: ['YouTube Item → Display: watch the video.', 'YouTube Cover → Image Display: show the video’s picture.', 'YouTube Title → Text Display: show what the video is called.'],
   },
   vimeo: {
     summary: 'Holds one Vimeo video, and tells you about it.',
-    runtime: 'Paste a video link from Vimeo into the Link setting. The title, creator, year, length, picture size and a picture come out on the pins, and the Item pin carries the video to a Projector, which plays it in Vimeo’s own player, the way a Video file plays. Private videos that share a link with a code (vimeo.com/123/abc…) work with that code in the link.',
-    examples: ['Vimeo Item → Projector: watch the video.', 'Vimeo Duration → Meter: plot clip lengths.'],
+    runtime: 'Paste a video link from Vimeo into the Link setting. The title, creator, year, length, picture size and a picture come out on the pins, and the Item pin carries the video to a Display, which plays it in Vimeo’s own player, the way a Video file plays. Private videos that share a link with a code (vimeo.com/123/abc…) work with that code in the link.',
+    examples: ['Vimeo Item → Display: watch the video.', 'Vimeo Duration → Meter: plot clip lengths.'],
   },
   x: {
     summary: 'Holds one post on X, and tells you about it.',
-    runtime: 'Paste the link to a post on X (x.com or twitter.com, …/status/…) into the Link setting. The words of the post and the account come out on the pins, and the Item pin carries the post to a Projector, which shows it in X’s own player, with its video, the way a Video file plays. X doesn’t share a picture or the length of a video for a link.',
-    examples: ['X Item → Projector: see the post and play its video.', 'X Title → Text Display: read the words of the post.'],
+    runtime: 'Paste the link to a post on X (x.com or twitter.com, …/status/…) into the Link setting. The words of the post and the account come out on the pins, and the Item pin carries the post to a Display, which shows it in X’s own player, with its video, the way a Video file plays. X doesn’t share a picture or the length of a video for a link.',
+    examples: ['X Item → Display: see the post and play its video.', 'X Title → Text Display: read the words of the post.'],
   },
   instagram: {
     summary: 'Holds one Instagram reel or post, and tells you about it.',
-    runtime: 'Paste the link to a reel or post from Instagram (…/reel/… or …/p/…) into the Link setting. The Item pin carries it to a Projector, which plays it in Instagram’s own player, the way a Video file plays. Instagram shares nothing about a link without an account, so the player shows the title and creator itself. Private accounts can’t be shown.',
-    examples: ['Instagram Item → Projector: watch the reel.'],
+    runtime: 'Paste the link to a reel or post from Instagram (…/reel/… or …/p/…) into the Link setting. The Item pin carries it to a Display, which plays it in Instagram’s own player, the way a Video file plays. Instagram shares nothing about a link without an account, so the player shows the title and creator itself. Private accounts can’t be shown.',
+    examples: ['Instagram Item → Display: watch the reel.'],
   },
   tiktok: {
     summary: 'Holds one TikTok video, and tells you about it.',
-    runtime: 'Paste a video link from TikTok (tiktok.com/@name/video/…) into the Link setting. The caption, creator, picture size and a picture come out on the pins, and the Item pin carries the video to a Projector, which plays it in TikTok’s own player, the way a Video file plays. Short share links (vm.tiktok.com) can’t be followed from here: open them and paste the full address instead.',
-    examples: ['TikTok Item → Projector: watch the video.', 'TikTok Cover → Image Display: show the video’s picture.'],
+    runtime: 'Paste a video link from TikTok (tiktok.com/@name/video/…) into the Link setting. The caption, creator, picture size and a picture come out on the pins, and the Item pin carries the video to a Display, which plays it in TikTok’s own player, the way a Video file plays. Short share links (vm.tiktok.com) can’t be followed from here: open them and paste the full address instead.',
+    examples: ['TikTok Item → Display: watch the video.', 'TikTok Cover → Image Display: show the video’s picture.'],
   },
 };
 

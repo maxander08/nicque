@@ -108,7 +108,7 @@ function graphParams(p: Params, all = false): ParamDef[] {
     when(recursive && p.order === '2', exactText('s1', 'Second term', '1', 'The second initial term, at the first index + 1.')),
     when(m === 'sequence', num('nMin', 'n min', 1, -100000, 100000, 1, 'The first index. A whole number.')),
     when(m === 'sequence', num('nMax', 'n max', 20, -100000, 100000, 1, `The last index, a whole number. At most ${LIMITS.terms} terms are drawn.`)),
-    when(m === 'sequence', sel('sstyle', 'Display', 'points', [['points', 'Points'], ['stems', 'Stems'], ['connected', 'Connected points']], 'Points are discrete values and do not imply anything between them; stems drop a line to the axis; connected points join them in order.')),
+    when(m === 'sequence', sel('sstyle', 'Display style', 'points', [['points', 'Points'], ['stems', 'Stems'], ['connected', 'Connected points']], 'Points are discrete values and do not imply anything between them; stems drop a line to the axis; connected points join them in order.')),
     ...exprParam('oexpr', 'oexprNes', 'Equation', "y' = y", "The differential equation, solved for its highest derivative: y′ = ƒ(x, y) or y″ = ƒ(x, y, y′). Write y′ or dy/dx on the left, or only the right-hand side. A linear equation not yet solved for y′ is rearranged. Other names are parameters.", "y' = x - y", false).map((d) => when(m === 'ode', d)),
     when(m === 'ode', { ...txt('dep', 'Function', 'y', 'The unknown function (y in y′ = y).', { maxLength: 20 }), noVars: true, noSuggest: true } as ParamDef),
     when(m === 'ode', { ...txt('ivar', 'Variable', 'x', 'The independent variable (x in y′ = y).', { maxLength: 20 }), noVars: true, noSuggest: true } as ParamDef),
@@ -236,7 +236,7 @@ function runGraph(c: Ctx): void {
   const angle: Angle = c.str('angle') === 'deg' ? 'deg' : 'rad';
   const eqIn = c.has('eq') ? c.get('eq') : undefined;
   if (c.has('eq') && !isEquation(eqIn)) { c.view({}); return c.fail('The Equation input needs an NES object from an Equation node or a Calculus Engine.'); }
-  if (isEquation(eqIn) && eqIn.nes?.some((r) => r.some((n) => n.t === 'matrix'))) { c.view({}); return c.fail('A matrix or a vector is not a curve. Show it with a Projector.'); }
+  if (isEquation(eqIn) && eqIn.nes?.some((r) => r.some((n) => n.t === 'matrix'))) { c.view({}); return c.fail('A matrix or a vector is not a curve. Show it with a Display.'); }
   const ownWin = DEFAULT_WINDOW(c);
   const equal = c.bool('equal');
   const yAuto = c.bool('yAuto');
@@ -431,7 +431,7 @@ export const graph2d: ModuleDef = {
   keywords: 'graph plot curve function equation axes y x draw 2d relation implicit conic circle ellipse hyperbola parabola line parametric polar sequence differential ode',
   title: (p) => { const m = graphMode(p); return m.id === 'function' ? '2D Graph' : m.label; },
   inputs: [inp('eq', 'Equation', 'nes', 'The Equation to draw: the NES output of an Equation node, or of a Calculus Engine. Its curves are drawn as y against x on gray axes. For the other graph types it replaces the expression written in the node (Parametric reads its first two expressions as x(t) and y(t)).', 'top', true)],
-  outputs: [out('nes', 'Relation', 'nes', 'The mathematics being drawn, as an NES object, with the parameters substituted: the relation a template made, or the expressions of the other graph types. Connect it to a Projector or an Engine to inspect it. Nothing for a Function graph.', 'right')],
+  outputs: [out('nes', 'Relation', 'nes', 'The mathematics being drawn, as an NES object, with the parameters substituted: the relation a template made, or the expressions of the other graph types. Connect it to a Display or an Engine to inspect it. Nothing for a Function graph.', 'right')],
   params: graphParams({}, true),
   dynamicParams: (p) => graphParams(p),
   run: runGraph,

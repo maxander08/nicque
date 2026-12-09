@@ -42,3 +42,7 @@ for (const [k, v] of Object.entries(algebraHans)) if (!(k in zhHans)) zhHans[k] 
 // File viewers. Only keys that are not there yet, so no existing wording changes.
 import { viewers as viewersHans } from './hans/viewers';
 for (const [k, v] of Object.entries(viewersHans)) if (!(k in zhHans)) zhHans[k] = v;
+
+// Visible product vocabulary (src/core/lexicon.ts). Only keys that are not there yet, so no existing wording changes.
+import { lexiconHans } from './hans/lexicon';
+for (const [k, v] of Object.entries(lexiconHans)) if (!(k in zhHans)) zhHans[k] = v;

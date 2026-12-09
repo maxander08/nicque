@@ -1,4 +1,4 @@
-// The Projector's view of a font file: type your own text in it, see it at every size, and browse the characters it can draw.
+// The Display's view of a font file: type your own text in it, see it at every size, and browse the characters it can draw.
 // The font is installed into this page under a private name (runtime/fonts.ts) — nothing is uploaded or installed on the computer.
 import { Select, Slider } from './controls';
 import { useEffect, useMemo, useRef, useState } from 'react';

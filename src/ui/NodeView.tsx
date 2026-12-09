@@ -157,7 +157,7 @@ function ConverterFace({ route, name, state, size, more }: { route: string; name
   );
 }
 
-/** What the Projector shows on its node: a short look at the value. The expand button opens everything. */
+/** What the Display shows on its node: a short look at the value. The expand button opens everything. */
 function ProjectorFace({ view }: { view: Record<string, any> }) {
   const k = view.kind;
   const fs = Number(view.fontSize) > 0 ? { fontSize: Number(view.fontSize) } : undefined; // the Font size setting; 0 keeps the automatic size
@@ -166,7 +166,7 @@ function ProjectorFace({ view }: { view: Record<string, any> }) {
   if (k === 'plot') return <EquationPlot plot={view.plot} />;
   if (k === 'nes') return <div className="proj-nes" data-i18n-exempt="math">{(view.rows as Row[]).slice(0, 3).map((r, i) => <NesView key={i} row={r} size={Number(view.fontSize) > 0 ? Number(view.fontSize) : 14} />)}</div>;
   if (k === 'text' || k === 'data') return <div className="proj-text pre clamp4" style={fs}>{String(view.text ?? '').slice(0, 360)}</div>;
-  // Every item the Projector shows by name (a song, an album, any file) is drawn on the same three rows: the picture frame, the name,
+  // Every item the Display shows by name (a song, an album, any file) is drawn on the same three rows: the picture frame, the name,
   // and one detail line. The rows sit on the same lines whatever the content, so a song, a video and a program line up exactly.
   if (k === 'music') {
     const m = view.item as MusicItem;
@@ -396,7 +396,7 @@ function NodeViewImpl({ node, def, selected, conn, prefix, ro }: Props) {
       body = (
         <div className="proj-wrap">
           <ProjectorFace view={view} />
-          {!ro && <button className="expand" data-interactive aria-label={tr("Open the Projector full size")} title={tr("Open the Projector full size")} onClick={() => useStore.getState().openDialog('projector', rid)}><Icon name="expand" /></button>}
+          {!ro && <button className="expand" data-interactive aria-label={tr("Open the Display full size")} title={tr("Open the Display full size")} onClick={() => useStore.getState().openDialog('projector', rid)}><Icon name="expand" /></button>}
         </div>
       );
       break;

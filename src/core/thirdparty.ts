@@ -1,4 +1,4 @@
-// Third-Party Nuclei: nodes that stand for another company's app: music (Apple Music, Spotify, TIDAL, YouTube Music, Deezer, SoundCloud) and
+// Connected Services: nodes that stand for another company's app: music (Apple Music, Spotify, TIDAL, YouTube Music, Deezer, SoundCloud) and
 // video (YouTube, Vimeo, X, Instagram, TikTok). Pure data and helpers, no DOM, no network.
 // The browser side (asking the services, MusicKit sign-in, covers) lives in runtime/thirdparty.ts and registers itself as the runner here.
 //
@@ -13,7 +13,7 @@ export type MusicKind = 'song' | 'album';
 
 export interface Provider {
   id: ProviderId;
-  /** Songs and albums (played in a Projector's music stage) or videos (played in its video stage). */
+  /** Songs and albums (played in a Display's music stage) or videos (played in its video stage). */
   medium: 'music' | 'video';
   /** Module type in the registry. */
   type: string;

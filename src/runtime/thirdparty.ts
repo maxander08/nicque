@@ -1,4 +1,4 @@
-// Browser side of the Third-Party Nuclei. Registers itself when imported (see main.tsx).
+// Browser side of the Connected Services. Registers itself when imported (see main.tsx).
 //
 // Music
 
@@ -13,7 +13,7 @@
 //                the same: a link is read with the service’s public oEmbed endpoint and plays in its own embedded player.
 //   Deezer       Deezer’s public API (no account, no key) gives the details of a link and finds a typed title; the song plays in
 //                Deezer’s own embedded player.
-// Video (the same idea, and the Projector plays it the way it plays a video file)
+// Video (the same idea, and the Display plays it the way it plays a video file)
 //   YouTube, Vimeo, TikTok, X   a link is read with the service’s public oEmbed endpoint (title, creator, picture); it plays in the
 //                service’s own embedded player.
 //   Instagram    a link plays in Instagram’s own embedded player (Instagram shares no details without an account).

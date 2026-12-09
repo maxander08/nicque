@@ -1,4 +1,4 @@
-// Projector views made for one kind of file each, so a file is shown the way people use it rather than as raw text:
+// Display views made for one kind of file each, so a file is shown the way people use it rather than as raw text:
 //   SheetStage    a spreadsheet as a grid: column letters, row numbers, sort, filter, a header row you can switch off, and the figures of a column
 //   SlidesStage   a presentation as slides: a rail of thumbnails, the slide on a 16:9 stage, previous / next
 //   ReaderStage   a document, markdown or text file as a page you read, with a size control and a reading time

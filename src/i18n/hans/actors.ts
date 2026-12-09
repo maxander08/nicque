@@ -1,4 +1,4 @@
-// Simplified Chinese for the Actors section (File Converter, Unit Converter) and for the Projector's full-size window.
+// Simplified Chinese for the Actors section (File Converter, Unit Converter) and for the Display's full-size window.
 export const actors: Record<string, string> = {
   /* category and modules */
   'Actors': '执行器',
@@ -20,19 +20,19 @@ export const actors: Record<string, string> = {
   /* File Converter: documentation */
   'Converts a file from one category into another: a picture into a PDF, a document into plain text, a CSV into an Excel workbook, a video into a still frame, or anything into a ZIP.':
     '把一种类别的文件转换成另一种类别：图片转 PDF、文档转纯文本、CSV 转 Excel 工作簿、视频转静态画面、任何文件转 ZIP。',
-  'Pick the category the file comes from (Convert from), the category it becomes (Convert to) and the Format. You only see conversions that can really be done in a browser, and the lists of categories and formats follow your choices. The File pin takes the File output of a Files node. While the conversion runs, the node says “Converting…”. When it’s done, the new file comes out on File (to a Projector, to another converter, or to the Download button in the inspector), its text on Content, its picture on Image, and Done fires. Everything happens inside this browser, and nothing is uploaded. Every setting is also a pin on the left, so signals can pick the format while the program runs.':
-    '选择文件原来的类别（转换自）、要变成的类别（转换为）和格式。只提供浏览器里真正能完成的转换，类别和格式的选项会随你的选择而变化。文件引脚接收文件节点的“文件”输出。转换进行时节点显示“正在转换…”；完成后新文件从“文件”输出（可接投影器、另一个转换器，或使用检查器中的下载按钮），其文字从“内容”输出，其图片从“图像”输出，并触发“完成”。一切都在此浏览器内进行，不会上传任何内容。每个设置在左侧也有对应引脚，因此运行中可以用信号选择格式。',
+  'Pick the category the file comes from (Convert from), the category it becomes (Convert to) and the Format. You only see conversions that can really be done in a browser, and the lists of categories and formats follow your choices. The File pin takes the File output of a Files node. While the conversion runs, the node says “Converting…”. When it’s done, the new file comes out on File (to a Display, to another converter, or to the Download button in the inspector), its text on Content, its picture on Image, and Done fires. Everything happens inside this browser, and nothing is uploaded. Every setting is also a pin on the left, so signals can pick the format while the program runs.':
+    '选择文件原来的类别（转换自）、要变成的类别（转换为）和格式。只提供浏览器里真正能完成的转换，类别和格式的选项会随你的选择而变化。文件引脚接收文件节点的“文件”输出。转换进行时节点显示“正在转换…”；完成后新文件从“文件”输出（可接显示器、另一个转换器，或使用检查器中的下载按钮），其文字从“内容”输出，其图片从“图像”输出，并触发“完成”。一切都在此浏览器内进行，不会上传任何内容。每个设置在左侧也有对应引脚，因此运行中可以用信号选择格式。',
   'A file whose category is different from “Convert from” is refused, with a message that names both.': '类别与“转换自”不同的文件会被拒绝，并给出同时点明两者的提示。',
   'A file whose content can’t be read (an old .DOC, a damaged archive, a picture or sound this browser can’t decode) gives an error that says why.': '内容无法读取的文件（旧的 .DOC、损坏的压缩包、此浏览器无法解码的图片或声音）会报错并说明原因。',
   'Text with characters a PDF’s built-in font can’t show is drawn as pictures of the pages instead, so nothing is lost. The text won’t be selectable, though.': '含有 PDF 内置字体无法显示的字符的文本，会改为把页面绘制成图片，因此不会丢失内容；此时 PDF 中的文字无法选取。',
-  'Image file → File Converter (Image → PDF) → Projector: turn a picture into a PDF and view it.': '图像文件 → 文件转换器（图像 → PDF）→ 投影器：把图片变成 PDF 并查看。',
+  'Image file → File Converter (Image → PDF) → Display: turn a picture into a PDF and view it.': '图像文件 → 文件转换器（图像 → PDF）→ 显示器：把图片变成 PDF 并查看。',
   'Text file → File Converter (Text → Document, .DOCX) → inspector Download: make a Word document from notes.': '文本文件 → 文件转换器（文本 → 文档，.DOCX）→ 检查器“下载”：把笔记做成 Word 文档。',
   'Spreadsheet file (.CSV) → File Converter (Spreadsheet → Spreadsheet, .XLSX): make an Excel workbook.': '电子表格文件（.CSV）→ 文件转换器（电子表格 → 电子表格，.XLSX）：生成 Excel 工作簿。',
   'Video file → File Converter (Video → Image, .PNG) → Image Display: grab a still frame.': '视频文件 → 文件转换器（视频 → 图像，.PNG）→ 图像显示：截取一帧静态画面。',
 
   /* File Converter: pins and settings */
   'The file to convert: the File output of a Files node (or of another File Converter). Its category has to match “Convert from”.': '要转换的文件：文件节点（或另一个文件转换器）的“文件”输出。其类别必须与“转换自”一致。',
-  'The converted file as a File record. Connect it to a Projector to look at it, or to another File Converter to convert it again, or use the inspector to download it.': '转换后的文件，以文件记录输出。可接投影器查看，接另一个文件转换器再次转换，或在检查器中下载。',
+  'The converted file as a File record. Connect it to a Display to look at it, or to another File Converter to convert it again, or use the inspector to download it.': '转换后的文件，以文件记录输出。可接显示器查看，接另一个文件转换器再次转换，或在检查器中下载。',
   'Done': '完成',
   'True, as an event, each time a new converted file is ready. Cleared while a conversion is running.': '每当新的转换结果就绪时，以事件形式输出真。转换进行期间撤销。',
   'The text of the converted file, when it’s a text-like file (text, document, web page, CSV). Empty for pictures, sound, PDF and archives.': '转换后文件的文字，仅当它是文本类文件时有值（文本、文档、网页、CSV）。图片、声音、PDF 和压缩包为空。',
@@ -80,8 +80,8 @@ export const actors: Record<string, string> = {
     '选择量的种类（长度、质量、温度、组合单位……）、数值、它所用的单位（源单位，可加 SI 前缀）以及要换算成的单位（目标单位，可加前缀或选“auto”）。只提供所选种类的单位，因此长度永远不会被换成质量。结果以文本（<数值><单位>）、数值、单位和 SI 值输出。“量”引脚接收如 5280ft、26.2mi 的文本（其中写明的单位会取代源单位）或纯数字（以源单位计的数值），连接时取代“数值”。凡是由多个单位构成的量（如 km/h、m/s² 或 N·m）请选“组合单位”：此时源单位和目标单位都可以包含任意多个单位，每个单位都有前缀、单位和幂次，“量”引脚可接收如 120km/h 的文本。每个设置在左侧也有对应引脚，因此运行中可用信号切换单位。它认识“量”部分的所有单位，还有常见的日常单位：英寸、英尺、码、英里、磅、盎司、°F、加仑、mph、psi、英亩、字节等。',
   'A Quantity input in a unit of another kind (5kg sent to a length converter) gives an error that names both kinds.': '“量”输入的单位属于另一种类（把 5kg 送入长度换算器）会报错，并点明两种类。',
   'Text that isn’t <amount><unit> (like “ft5”) gives an error.': '不是“<数值><单位>”形式的文本（例如“ft5”）会报错。',
-  'Constant (text “26.2mi”) → Unit Converter (Length, To km) → Projector: show a marathon in kilometres.': '常量（文本“26.2mi”）→ 单位换算器（长度，目标 km）→ 投影器：用千米显示马拉松的距离。',
-  'Length module Quantity → Unit Converter → Projector: convert a Quantities module’s value.': '长度模块的“量”→ 单位换算器 → 投影器：换算“量”模块的值。',
+  'Constant (text “26.2mi”) → Unit Converter (Length, To km) → Display: show a marathon in kilometres.': '常量（文本“26.2mi”）→ 单位换算器（长度，目标 km）→ 显示器：用千米显示马拉松的距离。',
+  'Length module Quantity → Unit Converter → Display: convert a Quantities module’s value.': '长度模块的“量”→ 单位换算器 → 显示器：换算“量”模块的值。',
   'Constant (a number) → Unit Converter Amount pin: convert a live value.': '常量（数字）→ 单位换算器的“数值”引脚：换算实时数值。',
   'A quantity to convert: text with a unit, like 5280ft, or a plain number (an amount in the “From” unit). It replaces Amount while it’s connected, and a unit written in the text replaces the “From” unit and prefix.': '要换算的量：带单位的文本如 5280ft，或纯数字（以“源单位”计的数值）。连接时取代“数值”，文本中写明的单位会取代“源单位”和前缀。',
   'The converted quantity as text, <amount><unit>, for example 1.609km. It can feed any Quantities module.': '换算后的量，以文本“<数值><单位>”输出，例如 1.609km。可接入任何“量”模块。',
@@ -115,11 +115,11 @@ export const actors: Record<string, string> = {
   'Converting…': '正在转换…',
   'Waiting for a file': '等待文件',
   '(empty)': '（空）',
-  'Open the Projector full size': '全尺寸打开投影器',
+  'Open the Display full size': '全尺寸打开显示器',
   'Conversion': '转换',
   'Result': '结果',
   'Download result': '下载结果',
-  'View in Projector': '在投影器中查看',
+  'View in Display': '在显示器中查看',
   'Swap units': '交换单位',
   'Open full size': '全尺寸打开',
   'Press Run to see the result.': '按“运行”查看结果。',
@@ -130,12 +130,12 @@ export const actors: Record<string, string> = {
   'The converted file is gone. Run the program again to make it.': '转换后的文件已不存在。请重新运行程序来生成它。',
   'A {from} file can become:': '{from}文件可以转换为：',
   'Conversion happens in this browser. Nothing is uploaded, and the result isn’t saved with the program. It’s made again whenever the program runs.': '转换在此浏览器内进行，不会上传任何内容，结果也不会随程序保存：程序运行时会重新生成。',
-  'Opens a large window that shows everything this Projector receives: a long text in full, a picture at full size, a PDF, sound or video, or any file by its content.': '打开一个大窗口，显示这台投影器收到的全部内容：完整的长文本、全尺寸图片、PDF、声音或视频，或按内容显示任何文件。',
-  'View “{label}” in the Projector': '在投影器中查看“{label}”',
-  'View in the Projector': '在投影器中查看',
+  'Opens a large window that shows everything this Display receives: a long text in full, a picture at full size, a PDF, sound or video, or any file by its content.': '打开一个大窗口，显示这台显示器收到的全部内容：完整的长文本、全尺寸图片、PDF、声音或视频，或按内容显示任何文件。',
+  'View “{label}” in the Display': '在显示器中查看“{label}”',
+  'View in the Display': '在显示器中查看',
 
-  /* the Projector window */
-  'Projector, full size': '投影器（全尺寸）',
+  /* the Display window */
+  'Display, full size': '显示器（全尺寸）',
   'Toggle full screen': '切换全屏',
   'This browser wouldn’t go full screen.': '此浏览器无法进入全屏。',
   'Copied.': '已复制。',
@@ -145,7 +145,7 @@ export const actors: Record<string, string> = {
   'Copy': '复制',
   'Download': '下载',
   'Text': '文本',
-  'This text is longer than the Projector can hold, so only the first part is shown.': '这段文字超过投影器能容纳的长度，因此只显示前面一部分。',
+  'This text is longer than the Display can hold, so only the first part is shown.': '这段文字超过显示器能容纳的长度，因此只显示前面一部分。',
   '{r} rows · {c} columns': '{r} 行 · {c} 列',
   'Only the first 1 000 rows are shown. The Text tab has all of them.': '只显示前 1 000 行。“文本”页签里有全部内容。',
   'Category': '类别',
@@ -159,26 +159,26 @@ export const actors: Record<string, string> = {
   '{n} files inside': '内含 {n} 个文件',
   'The file’s bytes aren’t available, so it can’t be played here.': '无法获得文件的数据，因此不能在此播放。',
   'This file isn’t in this browser any more. Programs that were shared or imported don’t carry their files, so drop it on its Files node again.': '此文件已不在这个浏览器里。分享或导入的程序不会带上文件：请重新把它拖到对应的文件节点上。',
-  'Nothing has arrived at this Projector yet.': '这台投影器还没有收到任何内容。',
-  'Press Run to see what this Projector receives.': '按“运行”查看这台投影器收到的内容。',
+  'Nothing has arrived at this Display yet.': '这台显示器还没有收到任何内容。',
+  'Press Run to see what this Display receives.': '按“运行”查看这台显示器收到的内容。',
 
-  /* the Projector's documentation */
+  /* the Display's documentation */
   'The general-purpose display for anything: numbers, text, images, equations, lists and whole files.': '通用显示器，可显示任何内容：数字、文本、图像、方程、列表和整个文件。',
   'Picks a layout based on the value type: large number, text, picture, graph, or a file shown by its content (the words of a text, Word, web or CSV file, a picture, the first lines of a presentation). The node itself shows a short preview. The expand button in its corner opens a full-size window that shows everything: all of a long text (scrollable and selectable), a picture at full size, a PDF page by page, audio and video with player controls, a font as a live specimen you can type into, with a grid of its characters, a spreadsheet as a table, an archive as a list of what’s inside, and for every file a hex dump of its bytes and a Download button. The inspector has the same expand button next to every signal, so you can read any value in full.':
     '根据值的类型选择版面：大号数字、文本、图片、图表，或按内容显示的文件（文本、Word、网页或 CSV 文件的文字、图片、演示文稿的前几行）。节点本身只显示简短预览；角上的展开按钮会打开全尺寸窗口，显示全部内容：完整的长文本（可滚动、可选取）、全尺寸图片、逐页的 PDF、带播放控件的音频和视频、可输入文字并附带字符网格的字体实时样张、表格形式的电子表格、列出内部条目的压缩包，以及每个文件的十六进制字节转储和下载按钮。检查器里每个信号旁都有同样的展开按钮，因此任何值都可以完整阅读。',
   'A file that’s no longer in this browser (a shared program doesn’t carry its files) shows its name and a note instead of its content.': '已不在此浏览器里的文件（分享的程序不会带上文件）会显示名称和说明，而不是内容。',
-  'Text file Content → Projector: read a file on the workspace, and open the window for the whole of it.': '文本文件的“内容” → 投影器：在工作区里阅读文件，并打开窗口查看全文。',
-  'Files node File → Projector: view the file itself, whatever its kind: a font becomes a specimen, a workbook a table, a program a hex dump.': '文件节点的“文件” → 投影器：查看文件本身，无论它是什么类别：字体显示为样张，工作簿显示为表格，程序显示为十六进制转储。',
-  'File Converter File → Projector: see what the conversion made.': '文件转换器的“文件” → 投影器：查看转换的成果。',
+  'Text file Content → Display: read a file on the workspace, and open the window for the whole of it.': '文本文件的“内容” → 显示器：在工作区里阅读文件，并打开窗口查看全文。',
+  'Files node File → Display: view the file itself, whatever its kind: a font becomes a specimen, a workbook a table, a program a hex dump.': '文件节点的“文件” → 显示器：查看文件本身，无论它是什么类别：字体显示为样张，工作簿显示为表格，程序显示为十六进制转储。',
+  'File Converter File → Display: see what the conversion made.': '文件转换器的“文件” → 显示器：查看转换的成果。',
 
   /* examples */
   'Unit conversion': '单位换算',
   'Two Unit Converters: a marathon written in miles becomes kilometres, and 100 °C becomes °F.': '两个单位换算器：以英里写成的马拉松距离换成千米，100 °C 换成 °F。',
-  'The first Projector shows 42.1648128km and the second 212°F. Change a unit in the inspector, or send text such as 5280ft into the Quantity pin.': '第一台投影器显示 42.1648128km，第二台显示 212°F。可在检查器里更改单位，或向“量”引脚送入如 5280ft 的文本。',
+  'The first Display shows 42.1648128km and the second 212°F. Change a unit in the inspector, or send text such as 5280ft into the Quantity pin.': '第一台显示器显示 42.1648128km，第二台显示 212°F。可在检查器里更改单位，或向“量”引脚送入如 5280ft 的文本。',
   'Unit Converters turn a quantity into another unit of the same kind.': '单位换算器把一个量换成同类的另一种单位。',
-  'File conversion and Projector': '文件转换与投影器',
+  'File conversion and Display': '文件转换与显示器',
   'File conversion': '文件转换',
-  'A picture goes through a File Converter to become a PDF, and the Projector shows the result.': '一张图片经过文件转换器变成 PDF，投影器显示结果。',
-  'Drop a picture on the Image node and press Run. The converter says “Converting…” and then shows the PDF’s name and size. The Projector shows it too, and its expand icon opens it in a full-size window.': '把图片拖到“图像”节点上并按“运行”。转换器先显示“正在转换…”，然后显示 PDF 的名称和大小；投影器会显示它，点击其展开图标可在全尺寸窗口中打开。',
-  'Image → File Converter (PDF) → Projector.': '图像 → 文件转换器（PDF）→ 投影器。',
+  'A picture goes through a File Converter to become a PDF, and the Display shows the result.': '一张图片经过文件转换器变成 PDF，显示器显示结果。',
+  'Drop a picture on the Image node and press Run. The converter says “Converting…” and then shows the PDF’s name and size. The Display shows it too, and its expand icon opens it in a full-size window.': '把图片拖到“图像”节点上并按“运行”。转换器先显示“正在转换…”，然后显示 PDF 的名称和大小；显示器会显示它，点击其展开图标可在全尺寸窗口中打开。',
+  'Image → File Converter (PDF) → Display.': '图像 → 文件转换器（PDF）→ 显示器。',
 };

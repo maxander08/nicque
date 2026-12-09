@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { CompoundDef, ModuleDef } from '../core/types';
 import { CATEGORIES, compoundModuleDef, localizedModules } from '../core/registry';
+import { catLabel, catTag } from '../core/lexicon';
 import { PACKAGES } from '../core/packages';
 import { TEMPLATES, builtinCompounds } from '../core/library';
 import { bridge, useStore } from '../state/store';
@@ -97,7 +98,7 @@ export function Library() {
   const thirdParty = useStore((s) => s.settings.thirdParty !== false);
   const filtered = useMemo(() => {
     const t = q.trim().toLowerCase();
-    return mods.filter((m) => (thirdParty || m.category !== 'Third-Party Nucleus') && (!t || `${m.name} ${m.caption} ${m.category} ${m.keywords ?? ''} ${m.doc.summary}`.toLowerCase().includes(t)));
+    return mods.filter((m) => (thirdParty || m.category !== 'Third-Party Nucleus') && (!t || `${m.name} ${m.caption} ${m.category} ${catLabel(m.category)} ${m.keywords ?? ''} ${m.doc.summary}`.toLowerCase().includes(t)));
   }, [q, mods, thirdParty]);
 
   const compounds = useMemo(() => {
@@ -132,7 +133,7 @@ export function Library() {
               if (!list.length) return null;
               return (
                 <section key={cat}>
-                  <h3 className="sec">{tr(cat)}</h3>
+                  <h3 className="sec">{catLabel(cat)}</h3>
                   <div className="lib-grid">{list.map((m, i) => <Item key={m.type} def={m} payload={{ kind: 'module', def: m }} onPeek={setPeek} d={d} fillH={rowHeight(list, i)} />)}</div>
                 </section>
               );
@@ -143,7 +144,7 @@ export function Library() {
         {tab === 'presets' && (
           <>
             <h3 className="sec">{tr("Inference packages")}</h3>
-            <p className="muted pad12 tight">{tr("Packages run inside a Knowledge or Imagination nucleus. Each one describes its technique and limits.")}</p>
+            <p className="muted pad12 tight">{tr("Packages run inside a Knowledge or Imagination model. Each one describes its technique and limits.")}</p>
             <ul className="preset-list">
               {PACKAGES.map((p) => {
                 const host = mods.find((m) => m.type === p.host)!;
@@ -189,7 +190,7 @@ export function Library() {
       </div>
       {tab === 'modules' && (
         <div className="peek" aria-live="polite">
-          {peek ? (<><b>{peek.name}</b><span className="tag">{tr(peek.category)}</span><p>{peek.doc.summary}</p></>) : <p className="muted">{tr("Hover a module to read what it does. Drag it onto the workspace, or press Enter on it to add it.")}</p>}
+          {peek ? (<><b>{peek.name}</b><span className="tag">{catTag(peek.category)}</span><p>{peek.doc.summary}</p></>) : <p className="muted">{tr("Hover a module to read what it does. Drag it onto the workspace, or press Enter on it to add it.")}</p>}
         </div>
       )}
       {d.ghostEl}

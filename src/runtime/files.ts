@@ -87,7 +87,7 @@ async function idbGet(id: string): Promise<Rec | undefined> {
 // ---- the bytes in memory -----------------------------------------------------------------------------------------
 
 // Every file the program holds (a Files node's, or one an Actor made) is reachable by id: the converters read their input here, and
-// the Projector window plays or downloads from it. Files from a Files node also live in IndexedDB so they survive a reload; what an
+// the Display window plays or downloads from it. Files from a Files node also live in IndexedDB so they survive a reload; what an
 // Actor makes is not kept, it is simply made again when the program runs.
 const blobs = new Map<string, Blob>();
 export const setBlob = (id: string, blob: Blob) => void blobs.set(id, blob);
@@ -369,16 +369,16 @@ export async function dropOnWorkspace(files: File[], at: { x: number; y: number 
   }
 }
 
-// ---- previewing: every Files node can be shown in a Projector ------------------------------------------------------------------------
+// ---- previewing: every Files node can be shown in a Display ------------------------------------------------------------------------
 
-/** The Projector (if any) already wired to this node's File output. */
+/** The Display (if any) already wired to this node's File output. */
 function wiredProjector(nodeId: string): string | null {
   const g = useStore.getState().project.graph;
   for (const e of Object.values(g.edges)) if (e.from === nodeId && e.fromPort === 'file' && g.nodes[e.to]?.type === 'projector') return e.to;
   return null;
 }
 
-/** Open the Projector's full-size window on the file in a node, without needing a Projector on the workspace. */
+/** Open the Display's full-size window on the file in a node, without needing a Display on the workspace. */
 export function openFilePreview(nodeId: string): boolean {
   const st = useStore.getState();
   const node = st.project.graph.nodes[nodeId];
@@ -391,9 +391,9 @@ export function openFilePreview(nodeId: string): boolean {
 }
 
 /**
- * Wire the node's File output to a Projector, so the file is previewed on the workspace and in the full-size window whatever its
- * kind: the Projector chooses how to show it (a picture, a player, the text, a table, a font specimen, a hex dump…). An existing
- * Projector already connected to the node is reused; otherwise one is placed on the first free spot below the node.
+ * Wire the node's File output to a Display, so the file is previewed on the workspace and in the full-size window whatever its
+ * kind: the Display chooses how to show it (a picture, a player, the text, a table, a font specimen, a hex dump…). An existing
+ * Display already connected to the node is reused; otherwise one is placed on the first free spot below the node.
  */
 export function connectToProjector(nodeId: string): string | null {
   const st = useStore.getState();
@@ -401,7 +401,7 @@ export function connectToProjector(nodeId: string): string | null {
   const node = g.nodes[nodeId];
   if (!node || !FILE_KIND_BY_TYPE.has(node.type)) return null;
   const have = wiredProjector(nodeId);
-  if (have) { st.select([have]); st.toast(tr('This file is already connected to a Projector.'), 'info'); return have; }
+  if (have) { st.select([have]); st.toast(tr('This file is already connected to a Display.'), 'info'); return have; }
   const taken = Object.values(g.nodes);
   const free = (x: number, y: number) => !taken.some((n) => Math.abs(n.x - x) < 150 && Math.abs(n.y - y) < 150);
   let x = node.x, y = node.y + 168;

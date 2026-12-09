@@ -374,7 +374,7 @@ export function samplePlot(eq: EquationData): { ok: true; plot: Plot } | { ok: f
     let c: Compiled;
     if (row && row.length) {
       const info = analyseRow(row);
-      if (info.kind === 'object') return { ok: false, error: 'A matrix, vector or bar is data to read, not a curve to draw. Send it to a Projector.' };
+      if (info.kind === 'object') return { ok: false, error: 'A matrix, vector or bar is data to read, not a curve to draw. Send it to a Display.' };
       if (info.kind === 'display') return { ok: false, error: info.note };
       c = info.kind === 'curve' ? info.compiled : { ok: false, error: info.kind === 'error' ? info.error : 'The equation is empty.' };
     } else c = compileExpr(expr);
