@@ -4,7 +4,7 @@
 //
 // It opens from the expand button on a Projector node (the argument is the node's runtime id) or from the “view” button next to any
 // signal in the inspector (the argument is { value, title }).
-import { useEffect, useMemo, useState } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import { FILE_KIND_BY_ID, fmtBytes, fmtDuration, type FileDescriptor, type FileInfo } from '../core/files';
 import { MIME_BY_EXT, parseDelimited } from '../core/formats';
 import { projectView } from '../core/modules/behavior';
@@ -28,6 +28,15 @@ import { ReaderStage, SheetStage, SlidesStage, StringsStage } from './FileStages
 import type { MusicItem, VideoItem } from '../core/thirdparty';
 import { EntriesStage, HexStage, LISTABLE_ARCHIVES, useArchiveListing, useSheetRows, useSniffedText } from './FileViews';
 import { saveBlob } from './saveBlob';
+import { contentMismatch, langOfExt } from '../core/viewer';
+import ImageViewer from './viewer/ImageViewer';
+import CodeViewer from './viewer/CodeViewer';
+import { NoticeBtn, ViewerNotice } from './viewer/parts';
+import { useAudioTags } from './viewer/useAudioTags';
+import { useSniff } from './viewer/useSniff';
+
+// The PDF engine is the one heavy dependency of the viewers: it is only requested when a PDF is actually opened.
+const PdfViewer = lazy(() => import('./viewer/PdfViewer'));
 
 type View = Record<string, any>;
 
@@ -114,8 +123,10 @@ function FileCard({ file, info, note }: { file: FileDescriptor; info?: FileInfo;
 
 type Mode = 'view' | 'slides' | 'reader' | 'text' | 'source' | 'preview' | 'table' | 'entries' | 'strings' | 'hex' | 'details';
 const MODE_LABEL: Record<Mode, string> = { view: 'View', slides: 'Slideshow', reader: 'Reader', text: 'Text', source: 'Source code', preview: 'Preview', table: 'Table', entries: 'Contents', strings: 'Strings', hex: 'Hex', details: 'Details' };
+/** A Markdown file has two views of the same bytes: the page it renders to, and the source it is written in. Say so. */
+const modeLabel = (m: Mode, file: FileDescriptor) => (file.ext === 'md' ? (m === 'reader' ? 'Rendered' : m === 'text' ? 'Markdown source' : MODE_LABEL[m]) : MODE_LABEL[m]);
 
-/** Kinds the browser shows or plays by itself from the stored bytes. */
+/** Kinds with a dedicated Nicque viewer that works from the stored bytes (the browser only decodes: it never supplies the interface). */
 const NATIVE_VIEW = new Set(['image', 'pdf', 'audio', 'video']);
 
 function FileStage({ v }: { v: View }) {
@@ -137,7 +148,11 @@ function FileStage({ v }: { v: View }) {
   const listable = (file.type === 'compressed' || file.type === 'misc') && LISTABLE_ARCHIVES.has(file.ext);
   const listing = useArchiveListing(bytes, file.ext, file.name, listable);
   const [playFailed, setPlayFailed] = useState<string | null>(null);
-  useEffect(() => setPlayFailed(null), [file.id]);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => { setPlayFailed(null); setAttempt(0); }, [file.id]);
+  const sniff = useSniff(present && NATIVE_VIEW.has(file.type) ? bytes : undefined);
+  const mismatch = contentMismatch(file.type, sniff);
+  const audio = useAudioTags(bytes, present && file.type === 'audio' && file.ext === 'mp3');
 
   const modes: Mode[] = [];
   if (present) {
@@ -157,7 +172,24 @@ function FileStage({ v }: { v: View }) {
   const mode = picked && modes.includes(picked) ? picked : modes[0];
   const meta = [file.ext ? file.ext.toUpperCase() : '', fmtBytes(file.size), info?.width && info.height ? `${info.width} × ${info.height}` : '', info?.duration !== undefined ? fmtDuration(info.duration) : ''].filter(Boolean).join(' · ');
 
-  const cantPlay = <FileCard file={file} info={info} note={playFailed ?? 'The file’s bytes aren’t available, so it can’t be shown here.'} />;
+  // What every viewer offers when it cannot continue: only actions that exist for this file.
+  const actions = (
+    <>
+      {blob.blob && <NoticeBtn label={tr('Download')} icon="save" onClick={() => saveBlob(blob.blob!, file.name)} />}
+      {modes.includes('hex') && <NoticeBtn label={tr('Show hex')} onClick={() => setMode('hex')} />}
+    </>
+  );
+  const cantPlay = playFailed ? (
+    <div className="pw-col">
+      <div className="vw">
+        <ViewerNotice
+          tone="error" title={file.type === 'audio' ? tr('This audio can’t be played') : file.type === 'video' ? tr('This video can’t be played') : tr('This file can’t be shown')}
+          actions={<><NoticeBtn label={tr('Try again')} icon="redo" onClick={() => { setPlayFailed(null); setAttempt((a) => a + 1); }} />{actions}</>}
+        >{playFailed}</ViewerNotice>
+      </div>
+      <FileCard file={file} info={info} />
+    </div>
+  ) : <FileCard file={file} info={info} note="The file’s bytes aren’t available, so it can’t be shown here." />;
   // While the bytes are still being looked at, the best tab is not known yet; wait rather than flash a different one.
   const pending = present && (!blob.done || (sniffOn && !!bytes && sniffed === undefined) || (isXlsx && !!bytes && sheet === undefined) || (listable && !!bytes && listing === undefined));
   let body;
@@ -168,12 +200,32 @@ function FileStage({ v }: { v: View }) {
       else if (!blob.url || !blob.blob) body = file.type === 'image' && v.image ? <div className="pw-img"><ImageCanvas img={v.image as ImageSig} /></div> : cantPlay;
       else if (playFailed) body = cantPlay;
       else if (file.type === 'font') body = <FontStage file={file} info={info} blob={blob.blob} />;
-      else if (file.type === 'image') body = <div className="pw-img"><img src={blob.url} alt={file.name} onError={() => v.image ? undefined : setPlayFailed('This browser couldn’t draw this picture. The Hex and Details tabs still show what’s in it.')} /></div>;
-      else if (file.type === 'pdf') body = <iframe className="pw-frame" src={blob.url} title={file.name} />;
-      else if (file.type === 'audio') body = <div className="pw-media"><span className="pw-badge">{'.' + file.ext.toUpperCase()}</span><MediaPlayer kind="audio" src={blob.url} name={file.name} duration={info?.duration} onError={() => setPlayFailed('This browser can’t play this audio format. Download the file to play it elsewhere, or use the Hex tab to look inside.')} /></div>;
-      else body = <MediaPlayer kind="video" src={blob.url} name={file.name} duration={info?.duration} onError={() => setPlayFailed('This browser can’t play this video format. Download the file to play it elsewhere, or use the Hex tab to look inside.')} />;
+      else if (file.type === 'image') body = <ImageViewer key={attempt} src={blob.url} name={file.name} width={info?.width} height={info?.height} actions={actions} />;
+      else if (file.type === 'pdf') body = <Suspense fallback={<div className="vw"><ViewerNotice tone="loading" title={tr('Opening PDF…')}>{file.name}</ViewerNotice></div>}><PdfViewer blob={blob.blob} name={file.name} actions={actions} /></Suspense>;
+      else if (file.type === 'audio') {
+        const t = audio.tags;
+        body = (
+          <div className="pw-media">
+            {audio.coverUrl ? <img className="vw-cover" src={audio.coverUrl} alt={tr('Cover art')} /> : <span className="pw-badge">{'.' + file.ext.toUpperCase()}</span>}
+            {t && (t.title || t.artist || t.album) && (
+              <div className="vw-tags">
+                {t.title && <strong>{t.title}</strong>}
+                {t.artist && <span>{t.artist}</span>}
+                {(t.album || t.year) && <span>{[t.album, t.year].filter(Boolean).join(' · ')}</span>}
+              </div>
+            )}
+            <MediaPlayer key={attempt} kind="audio" src={blob.url} name={file.name} duration={info?.duration} onError={setPlayFailed} />
+          </div>
+        );
+      }
+      else body = <MediaPlayer key={attempt} kind="video" src={blob.url} name={file.name} duration={info?.duration} onError={setPlayFailed} />;
       break;
-    case 'text': case 'source': body = <TextStage text={text ?? ''} cut={textCut} name={file.name} label={mode === 'source' ? tr('Source code') : undefined} />; break;
+    case 'text': case 'source':
+      // Languages the viewer can colour (and every “Source code” tab) get line numbers; other text keeps the plain, wrapping view.
+      body = mode === 'source' || (langOfExt(file.ext) && file.ext !== 'svg')
+        ? <CodeViewer text={text ?? ''} name={file.name} ext={file.ext} cut={textCut} onCopy={copy} />
+        : <TextStage text={text ?? ''} cut={textCut} name={file.name} />;
+      break;
     case 'preview': body = <iframe className="pw-frame light" sandbox="" srcDoc={text} title={file.name} />; break;
     case 'slides': body = <SlidesStage text={text ?? ''} />; break;
     case 'reader': body = <ReaderStage text={text ?? ''} format={file.type === 'document' ? 'paper' : file.ext === 'md' ? 'markdown' : 'plain'} />; break;
@@ -192,11 +244,14 @@ function FileStage({ v }: { v: View }) {
         <span className="pw-spacer" />
         {modes.length > 1 && (
           <div className="tabs pw-tabs" role="tablist" aria-label={tr('How to show the file')}>
-            {modes.map((m) => <button key={m} type="button" role="tab" aria-selected={m === mode} className={m === mode ? 'on' : ''} onClick={() => setMode(m)}>{tr(MODE_LABEL[m])}</button>)}
+            {modes.map((m) => <button key={m} type="button" role="tab" aria-selected={m === mode} className={m === mode ? 'on' : ''} onClick={() => setMode(m)}>{tr(modeLabel(m, file))}</button>)}
           </div>
         )}
         {blob.blob && <button type="button" className="btn sm" onClick={() => saveBlob(blob.blob!, file.name)}><Icon name="save" size={13} />{tr('Download')}</button>}
       </div>
+      {mismatch && mode === 'view' && file.type !== 'pdf' && (
+        <p className="callout warn"><Icon name="alert" size={14} />{tr('The extension says {a}, but the content is {b}.', { a: '.' + file.ext.toUpperCase(), b: mismatch })}</p>
+      )}
       <div className="pw-stage">{body}</div>
     </div>
   );

@@ -7,7 +7,9 @@
 // F full screen (video) · 0–9 jump to 0–90 % · Home / End.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { tr } from '../i18n';
+import { mediaProblem } from '../core/viewer';
 import { Icon } from './icons';
+import './viewer/viewer.css'; // shared keyframes and the loading ring
 import './mediaplayer.css';
 
 export interface MediaPlayerProps {
@@ -16,7 +18,8 @@ export interface MediaPlayerProps {
   name: string;
   /** Length in seconds from the file's details; used when the browser can't tell (some streams report an unknown length). */
   duration?: number;
-  onError: () => void;
+  /** Called once with a sentence that says why the file can't be played (the browser's own reason, in plain words). */
+  onError: (message: string) => void;
 }
 
 const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2];
@@ -71,6 +74,7 @@ export function MediaPlayer({ kind, src, name, duration: known, onError }: Media
   const root = useRef<HTMLDivElement>(null);
   const media = useRef<HTMLMediaElement>(null);
   const [playing, setPlaying] = useState(false);
+  const [waiting, setWaiting] = useState(false);
   const [time, setTime] = useState(0);
   const [dur, setDur] = useState(0);
   const [vol, setVol] = useState(prefs.volume);
@@ -116,11 +120,16 @@ export function MediaPlayer({ kind, src, name, duration: known, onError }: Media
     return () => ro.disconnect();
   }, [video]);
 
-  // Start from the remembered volume and speed.
+  // Attach the file, start from the remembered volume and speed, and give everything back when the file changes or the player goes
+  // away: pausing and dropping `src` is what lets the browser free the decoder and the buffered data of a file we are done with.
+  // (`src` is set here rather than as a prop so a React StrictMode remount, which runs this cleanup, attaches it again.)
   useEffect(() => {
     const m = media.current;
     if (!m) return;
+    setPlaying(false); setWaiting(false); setTime(0); setDur(0); setPic(null);
     m.volume = prefs.volume; m.muted = prefs.muted; m.defaultPlaybackRate = m.playbackRate = prefs.rate;
+    m.src = src;
+    return () => { m.pause(); m.removeAttribute('src'); m.load(); };
   }, [src]);
 
   // Full screen follows the browser (Esc leaves it without going through our button).
@@ -240,13 +249,15 @@ export function MediaPlayer({ kind, src, name, duration: known, onError }: Media
 
   const shown = muted ? 0 : vol;
   const common = {
-    src,
     preload: 'metadata' as const,
     loop,
     'aria-label': name,
     onPlay: () => setPlaying(true),
-    onPause: () => setPlaying(false),
+    onPause: () => { setPlaying(false); setWaiting(false); },
     onEnded: () => setPlaying(false),
+    onWaiting: () => setWaiting(true),
+    onPlaying: () => setWaiting(false),
+    onCanPlay: () => setWaiting(false),
     onTimeUpdate: sync,
     onLoadedMetadata: sync,
     onLoadedData: sync,
@@ -259,10 +270,19 @@ export function MediaPlayer({ kind, src, name, duration: known, onError }: Media
       setVol(m.volume); setMuted(m.muted);
       prefs.volume = m.volume; prefs.muted = m.muted;
     },
-    onError,
+    onError: () => {
+      const code = media.current?.error?.code;
+      const why = mediaProblem(code);
+      onError(
+        why === 'decode' ? tr('The file is damaged, or it uses a codec this browser can’t decode.')
+          : why === 'unsupported' ? (video ? tr('This browser has no decoder for this video’s format or codec. MP4 and MOV play only when their picture and sound use codecs the browser supports, usually H.264 with AAC.') : tr('This browser has no decoder for this audio format.'))
+          : why === 'read' ? tr('The file couldn’t be read.')
+          : tr('The file couldn’t be played.'),
+      );
+    },
   };
 
-  const cls = ['mp', video ? 'video' : 'audio', video && pic && pic.h > pic.w ? 'tall' : '', playing ? 'playing' : '', idle ? 'idle' : '', menu ? 'open' : '', fs ? 'fs' : ''].filter(Boolean).join(' ');
+  const cls = ['mp', video ? 'video' : 'audio', video && pic && pic.h > pic.w ? 'tall' : '', playing ? 'playing' : '', waiting ? 'buffering' : '', idle ? 'idle' : '', menu ? 'open' : '', fs ? 'fs' : ''].filter(Boolean).join(' ');
   const noPicture = video && !!pic && (!pic.w || !pic.h);
   let frame: React.CSSProperties | undefined;
   if (video && !fs && pic && pic.w > 0 && pic.h > 0 && room && room.w > 0 && room.h > 0) {
@@ -277,7 +297,8 @@ export function MediaPlayer({ kind, src, name, duration: known, onError }: Media
         <div className="mp-screen" onClick={toggle} onDoubleClick={fullscreen}>
           <video ref={media as RefObject<HTMLVideoElement>} className="mp-video" playsInline disableRemotePlayback {...common} />
           {noPicture && <p className="mp-note" role="status">{tr('This browser can’t show this video’s picture, because its video format isn’t supported here. The sound may still play. Download the file to watch it elsewhere.')}</p>}
-          {!playing && !noPicture && <span className="mp-big" aria-hidden="true"><Icon name="play" size={26} /></span>}
+          {waiting && <span className="mp-wait" role="status" aria-label={tr('Buffering…')} />}
+          {!playing && !noPicture && !waiting && <span className="mp-big" aria-hidden="true"><Icon name="play" size={26} /></span>}
         </div>
       ) : (
         <audio ref={media as RefObject<HTMLAudioElement>} {...common} />
@@ -286,6 +307,7 @@ export function MediaPlayer({ kind, src, name, duration: known, onError }: Media
         <button type="button" className="mp-play" aria-label={playing ? tr('Pause') : tr('Play')} title={playing ? tr('Pause') : tr('Play')} onClick={toggle}>
           <Icon name={playing ? 'pause' : 'play'} size={16} />
         </button>
+        {waiting && !video && <span className="mp-wait inline" role="status" aria-label={tr('Buffering…')} />}
         <span className="mp-time mono" aria-hidden="true">{clock(time)} / {clock(total)}</span>
         <input
           type="range" className="mp-range mp-seek" aria-label={tr('Seek')}

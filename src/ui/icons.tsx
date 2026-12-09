@@ -31,6 +31,12 @@ const P: Record<string, string> = {
   menu: 'M4 7h16M4 12h16M4 17h16',
   link: 'M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3A4 4 0 0 0 11 18.7l1-1',
   power: 'M12 3v8M7 6.5a7 7 0 1 0 10 0',
+  // File viewers: fit the width, fit the whole page, a transparency grid, a text-wrap marker.
+  fitWidth: 'M4 5v14M20 5v14M8 12h8M8 12l2.5-2.5M8 12l2.5 2.5M16 12l-2.5-2.5M16 12l-2.5 2.5',
+  fitPage: 'M7 3h10v18H7zM10 8h4M10 12h4M10 16h2',
+  grid: 'M4 4h16v16H4zM12 4v16M4 12h16',
+  prev: 'M15 6l-6 6 6 6',
+  next: 'M9 6l6 6-6 6',
   // The View button of the Calculus Engine: everything, the graph, the expressions, the results.
   viewAll: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
   viewGraph: 'M4 4v16h16M7 16c2.5-8 5-9 7-4.5s3 2.5 4-4',

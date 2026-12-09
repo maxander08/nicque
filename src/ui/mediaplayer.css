@@ -78,3 +78,9 @@
   .mp-time { display: none; }
   .mp-play { margin-right: auto; }
 }
+
+/* Buffering: a ring over the picture of a video, or beside the time of a sound (the same ring as the file viewers' loading state). */
+.mp-wait { position: absolute; z-index: 1; width: calc(var(--s) * 8); height: calc(var(--s) * 8); border: 2px solid var(--k-rule-2); border-top-color: var(--k-accent); border-radius: 50%; animation: vw-spin 0.8s linear infinite; pointer-events: none; }
+.mp-wait.inline { position: static; flex: none; width: calc(var(--s) * 4); height: calc(var(--s) * 4); }
+html.rm .mp-wait { animation: vw-pulse 1.6s ease-in-out infinite alternate; border-top-color: var(--k-rule-2); }
+@media (prefers-reduced-motion: reduce) { .mp-wait { animation: vw-pulse 1.6s ease-in-out infinite alternate; } }

@@ -266,7 +266,7 @@ describe('Linear Algebra · floating point decompositions (checked by their inva
   });
 });
 
-describe('Markdown (Text Display only)', () => {
+describe('Markdown (Text Display for signals; the Projector only labels .md files)', () => {
   it('parses headings, emphasis, lists, quotes, code, rules, links and tables', () => {
     const b = parseMarkdown('# Title\n\nSome **bold**, *italic* and `code`.\n\n- a\n- b\n\n1. one\n2. two\n\n> quote\n\n---\n\n```js\nlet x = 1;\n```\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\n[site](https://example.com)');
     expect(b.map((x) => x.k)).toEqual(['h', 'p', 'list', 'list', 'quote', 'hr', 'code', 'table', 'p']);
@@ -286,6 +286,8 @@ describe('Markdown (Text Display only)', () => {
     const sources = ['src/ui/NodeView.tsx', 'src/ui/Inspector.tsx', 'src/ui/ProjectorWindow.tsx'].map((f) => fs.readFileSync(f, 'utf8'));
     expect(sources[0].match(/<Markdown /g)!.length).toBe(1);
     expect(sources[0]).toMatch(/case 'text': body = typeof view\.text === 'string' && looksLikeMarkdown/);
-    expect(sources[1]).not.toMatch(/Markdown/); expect(sources[2]).not.toMatch(/Markdown/);
+    expect(sources[1]).not.toMatch(/Markdown/);
+    // The Projector names .md files ("Rendered" / "Markdown source") but never renders signal text as Markdown: no Markdown component.
+    expect(sources[2]).not.toMatch(/<Markdown /);
   });
 });

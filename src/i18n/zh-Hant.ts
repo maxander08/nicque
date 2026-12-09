@@ -5325,3 +5325,7 @@ Object.assign(zhHant, rangesHant);
 // Added by hand: the Algebra Engine. Only keys that are not there yet, so no existing wording changes.
 import { algebraHant } from './hans/algebra';
 for (const [k, v] of Object.entries(algebraHant)) if (!(k in zhHant)) zhHant[k] = v;
+
+// Added by hand: the file viewers. Only keys that are not there yet, so no existing wording changes.
+import { viewersHant } from './hans/viewers.hant';
+for (const [k, v] of Object.entries(viewersHant)) if (!(k in zhHant)) zhHant[k] = v;

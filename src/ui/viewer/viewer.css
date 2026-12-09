@@ -1,0 +1,108 @@
+/* File viewers (PDF, image, source). Namespaced .vw-* so nothing outside them is touched.
+   Skin and geometry come from the shared tokens (tokens.css, gui.css): the control height --ctl (--ctl-lg on touch), the spacing scale
+   --s-*, the stage frame --stage-*, the one 2px radius, the one accent, and the motion durations, which html.rm collapses for Reduce Motion.
+   No font-family is set here: text inherits the dialog's face, and numerals / code use the shared .mono class (typography.css).
+   Narrow frames are handled by a container query on .vw (the width of the viewer, not of the window), so the same rules serve a phone,
+   a half-width window and a full-screen dialog. */
+
+.vw { position: relative; flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; gap: var(--s-2); container-type: inline-size; color: var(--k-ink); outline: none; }
+.vw.fs { background: var(--k-1); padding: var(--s-3); }
+.vw .mono { font-family: var(--code); }
+
+/* ---- toolbar -------------------------------------------------------------------------------------------------------------------- */
+.vw-bar { flex: none; display: flex; align-items: center; gap: var(--s-1); min-height: var(--ctl); overflow-x: auto; scrollbar-width: none; }
+.vw-bar::-webkit-scrollbar { display: none; }
+.vw-sep { flex: none; align-self: stretch; width: 1px; margin: var(--s-2) var(--s-1); background: var(--k-rule-2); }
+.vw-spacer { flex: 1 1 auto; min-width: 0; }
+.vw-meta, .vw-readout, .vw-total { flex: none; font-size: var(--fs-xs); line-height: var(--lh-ui); color: var(--k-ink-2); white-space: nowrap; }
+.vw-readout { min-width: 4ch; padding: 0 var(--s-1); text-align: center; font-variant-numeric: tabular-nums; }
+
+.vw-btn { flex: none; display: inline-grid; place-items: center; width: var(--ctl); height: var(--ctl); padding: 0; border: 0; border-radius: var(--k-r); background: none; color: var(--k-ink-2); transition: background var(--dur-micro), color var(--dur-micro); }
+.vw-btn:hover:not(:disabled) { background: var(--k-3); color: var(--k-ink); }
+.vw-btn:active:not(:disabled) { transition-duration: var(--dur-instant); background: var(--k-rule-2); }
+.vw-btn[aria-pressed='true'] { background: var(--k-3); color: var(--k-ink); }
+.vw-btn:disabled { opacity: 0.35; cursor: default; }
+.vw-btn.txt { font-size: var(--fs-xs); font-weight: 500; letter-spacing: 0; }
+.vw-btn.flip svg { transform: rotate(90deg); } /* the page arrows turned up / down for “previous / next match” */
+.vw-btn:focus-visible, .vw-field:focus-visible, .vw-scroll:focus-visible, .vw-frame:focus-visible, .vw.vw-pdf:focus-visible { outline: var(--focus-w, 2px) solid var(--k-accent); outline-offset: -2px; }
+
+.vw-field { height: var(--field-h); min-width: 0; padding: 0 var(--s-2); background: var(--k-2); border: 1px solid var(--k-rule-2); border-radius: var(--k-r); color: var(--k-ink); font-size: var(--fs-sm); transition: border-color var(--dur-micro); }
+.vw-field:hover { border-color: var(--k-ink-3); }
+.vw-page-in { width: calc(var(--s) * 11); text-align: center; padding: 0; }
+.vw-find { flex: none; }
+.vw-find-in { flex: 1 1 auto; }
+.vw-goto { display: inline-flex; align-items: center; gap: var(--s-2); font-size: var(--fs-xs); color: var(--k-ink-2); }
+.vw-goto .vw-field { width: calc(var(--s) * 18); }
+.vw-note { margin: 0; flex: none; }
+
+/* ---- scrolling stages ------------------------------------------------------------------------------------------------------------ */
+.vw-scroll { position: relative; flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; background: var(--stage-bg); border: 1px solid var(--stage-rule); border-radius: var(--stage-r); touch-action: pan-x pan-y; }
+
+/* PDF pages: a white sheet on the black stage; the canvas fills it, the text layer sits on it. */
+.vw-col { position: relative; }
+.vw-page { position: absolute; background: #fff; box-shadow: 0 0 0 1px rgb(0 0 0 / 0.5); overflow: hidden; color-scheme: light; }
+.vw-page canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.vw-page.loading::after { content: ''; position: absolute; left: 50%; top: min(50%, 160px); width: 20px; height: 20px; margin: -10px 0 0 -10px; border: 2px solid #ccc; border-top-color: #555; border-radius: 50%; animation: vw-spin 0.8s linear infinite; }
+.vw-page-err { position: absolute; inset: 0; display: grid; place-items: center; padding: var(--s-4); text-align: center; color: #8a2a1a; font-size: var(--fs-sm); }
+
+.textLayer { position: absolute; inset: 0; overflow: clip; line-height: 1; text-size-adjust: none; forced-color-adjust: none; transform-origin: 0 0; z-index: 1; }
+.textLayer :is(span, br) { position: absolute; color: transparent; white-space: pre; cursor: text; transform-origin: 0% 0%; }
+.textLayer ::selection { background: rgb(255 106 61 / 0.35); }
+.textLayer br::selection { background: transparent; }
+.textLayer .vw-hit { background: rgb(255 214 0 / 0.5); border-radius: 2px; }
+.textLayer .endOfContent { display: block; position: absolute; inset: 100% 0 0; z-index: -1; cursor: default; user-select: none; }
+
+/* ---- image stage ------------------------------------------------------------------------------------------------------------------ */
+.vw-frame { position: relative; flex: 1 1 auto; min-height: calc(var(--s) * 40); overflow: hidden; background: var(--stage-bg); border: 1px solid var(--stage-rule); border-radius: var(--stage-r); cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+.vw-frame.dragging { cursor: grabbing; }
+.vw-img { position: absolute; left: 50%; top: 50%; max-width: none; max-height: none; transform-origin: center; opacity: 0; transition: opacity var(--dur-micro); -webkit-user-drag: none; will-change: transform; }
+.vw-img.ready { opacity: 1; }
+.vw-img.px { image-rendering: pixelated; }
+.vw-frame.grid .vw-img { background: conic-gradient(var(--k-3) 25%, var(--k-2) 0 50%, var(--k-3) 0 75%, var(--k-2) 0) 0 0 / 16px 16px; }
+.vw-over { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
+.vw-frame > .vw-notice { position: absolute; inset: 0; margin: auto; height: fit-content; }
+
+/* ---- source stage ----------------------------------------------------------------------------------------------------------------- */
+.vw-code { background: var(--k-0); font-size: var(--fs-md); line-height: 20px; tab-size: 4; touch-action: pan-x pan-y; cursor: text; }
+.vw-lines { position: relative; padding: var(--s-2) 0; box-sizing: content-box; }
+.vw-line { display: flex; height: 20px; white-space: pre; }
+.vw-ln { flex: none; position: sticky; left: 0; z-index: 1; box-sizing: content-box; padding: 0 1ch; text-align: right; color: var(--k-ink-3); background: var(--k-0); user-select: none; -webkit-user-select: none; font-variant-numeric: tabular-nums; }
+.vw-src { padding: 0 var(--s-3) 0 var(--s-2); }
+.tk-comment { color: var(--k-ink-3); font-style: italic; }
+.tk-string { color: var(--k-ok); }
+.tk-number { color: var(--k-warn); }
+.tk-keyword { color: var(--k-accent-hi); }
+.tk-tag { color: var(--k-accent-hi); }
+.vw-empty { flex: 1 1 auto; display: grid; place-items: center; color: var(--k-ink-3); font-size: var(--fs-sm); background: var(--k-0); border: 1px solid var(--stage-rule); border-radius: var(--stage-r); }
+
+/* ---- states ----------------------------------------------------------------------------------------------------------------------- */
+.vw-notice { display: flex; flex-direction: column; align-items: center; gap: var(--s-2); max-width: min(460px, 92%); margin: auto; padding: var(--s-6) var(--s-4); text-align: center; color: var(--k-ink-2); }
+.vw-notice strong { font-weight: 500; font-size: var(--fs-md); color: var(--k-ink); overflow-wrap: anywhere; }
+.vw-notice p { margin: 0; font-size: var(--fs-sm); line-height: var(--lh-ui); overflow-wrap: anywhere; }
+.vw-notice.error > svg { color: var(--k-err); }
+.vw-notice.info > svg { color: var(--k-ink-3); }
+.vw > .vw-notice { flex: 1 1 auto; justify-content: center; width: 100%; max-width: none; margin: 0; background: var(--k-0); border: 1px solid var(--stage-rule); border-radius: var(--stage-r); }
+.vw-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s-2); margin-top: var(--s-2); }
+.vw-spin { width: 20px; height: 20px; border: 2px solid var(--k-rule-2); border-top-color: var(--k-accent); border-radius: 50%; animation: vw-spin 0.8s linear infinite; }
+@keyframes vw-spin { to { transform: rotate(360deg); } }
+@keyframes vw-pulse { from { opacity: 0.25; } to { opacity: 1; } }
+
+/* Reduce Motion (the app's own switch and the system's): the spinner becomes a slow fade, pictures appear without a transition. */
+html.rm .vw-spin, html.rm .vw-page.loading::after { animation: vw-pulse 1.6s ease-in-out infinite alternate; border-top-color: var(--k-rule-2); }
+@media (prefers-reduced-motion: reduce) { .vw-spin, .vw-page.loading::after { animation: vw-pulse 1.6s ease-in-out infinite alternate; } .vw-img, .vw-btn, .vw-field { transition: none; } }
+
+/* ---- touch and narrow frames ------------------------------------------------------------------------------------------------------ */
+@media (pointer: coarse) { .vw-btn { width: var(--ctl-lg); height: var(--ctl-lg); } }
+@container (max-width: 520px) {
+  .vw-opt { display: none; }
+  .vw-sep { margin-inline: 0; }
+  .vw-bar { gap: 0; }
+  .vw-page-in { width: calc(var(--s) * 10); }
+  .vw-goto .vw-field { width: calc(var(--s) * 14); }
+}
+
+/* ---- audio details (cover, title, artist) ------------------------------------------------------------------------------------------ */
+.vw-cover { width: min(calc(var(--s) * 40), 60%); aspect-ratio: 1; object-fit: cover; background: var(--k-2); border: 1px solid var(--stage-rule); border-radius: var(--stage-r); }
+.vw-tags { display: flex; flex-direction: column; align-items: center; gap: var(--s-1); max-width: 100%; text-align: center; }
+.vw-tags strong { font-weight: 500; font-size: var(--fs-md); color: var(--k-ink); overflow-wrap: anywhere; }
+.vw-tags span { font-size: var(--fs-sm); color: var(--k-ink-2); overflow-wrap: anywhere; }

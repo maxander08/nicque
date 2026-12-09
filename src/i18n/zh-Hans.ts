@@ -38,3 +38,7 @@ export const zhHans: Record<string, string> = { ...base, ...Object.fromEntries([
 // Added by hand: the Algebra Engine. Only keys that are not there yet, so no existing wording changes.
 import { algebraHans } from './hans/algebra';
 for (const [k, v] of Object.entries(algebraHans)) if (!(k in zhHans)) zhHans[k] = v;
+
+// File viewers. Only keys that are not there yet, so no existing wording changes.
+import { viewers as viewersHans } from './hans/viewers';
+for (const [k, v] of Object.entries(viewersHans)) if (!(k in zhHans)) zhHans[k] = v;
