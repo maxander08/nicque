@@ -32,7 +32,7 @@ Rule: a later layer restates a selector at the **same specificity**, so nothing 
 | Content edge (title and body, left and right) | `--n-pad-x` | 12 |
 | Title row | `--n-title-top/h/gap` | 9 / 16 / 7 |
 | Body top / bottom | `--n-body-top` / `--n-pad-b` | 32 / 12 |
-| Ring faces (File, found song/video) | `--n-ring-inset/w/mix/pad/gap` | 10 / 1.5 / 35% / 8 / 8 |
+| Ring faces (File, found song/video) | `--n-ring-inset/w/mix/pad/gap` | 12 (= `--n-pad-x`) / 1.5 / 35% / 8 / 8 |
 | Stack inside a face | `--n-stack-tight` / `--n-stack` / `--n-stack-media` | 1 / 2 / 4 |
 | Type roles | `fine 9 · meta 9.5 · caps 10 · caption 10.5 · row 11 · title 11.5 · body 12` | |
 
@@ -63,6 +63,7 @@ Hero values (`.big`, `.qty-val`, `.tk-time`, `.clock-time`, `.lg-big`, `.ac-rout
 | A17 | Equation editor: two unrelated error reds (`#e5484d`, `#ff8a8a`); 11/12px literals in the Linear Algebra panel | `--k-err`, `--fs-xs`/`--fs-sm` | views.css |
 | A18 | Gosling voice-settings fields 32px tall with 9px inset while every other field is `--field-h` with `--pad-field-x` | One field anatomy | views.css |
 | A19 | Docs viewer diagram, pin map and pin chips still used shell.css's 6/4px corners inside a 2px-corner window | `--k-r` | views.css |
+| A21 | Ring faces sat 10px from the node outline (File drop area, found song/video) while Switch, colour swatch, pad and map sat 12px; Connected-service bodies started at 34px instead of 32px | One inset for every surface inside a node: `--n-ring-inset` = `--n-pad-x`; brand bodies use `--n-body-top` | tokens.css, nodes.css (CHANGE 8) |
 | A20 | Calculus Engine “+N” overflow (10px) and Logic “+N more” (10px) were separate literals; projected math stack 4px | Caps role; `--n-stack-media` | nodes.css |
 
 ## 4. Coverage checklist

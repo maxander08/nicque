@@ -463,8 +463,8 @@ fieldset.driven { margin: 0; padding: 0; border: 0; min-width: 0; opacity: 0.5; 
 .ff-name { max-width: 100%; font-size: 10.5px; line-height: 1.2; color: #e8f2ff; }
 .file-face .ff-name { margin-top: calc(var(--file-gap) - 4px); unicode-bidi: plaintext; }
 .ff-meta { max-width: 100%; font-size: 9.5px; line-height: 1.2; opacity: 0.65; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.node.f-file .node-body { padding: 0; top: 32px; bottom: 10px; left: 10px; right: 10px; }
-.node.f-file .node-title { left: 14px; right: 12px; }
+.node.f-file .node-body { padding: 0; top: var(--n-body-top, 32px); bottom: var(--n-ring-inset, 12px); left: var(--n-ring-inset, 12px); right: var(--n-ring-inset, 12px); }
+.node.f-file .node-title { left: var(--n-pad-x, 12px); right: var(--n-pad-x, 12px); }
 
 /* inspector */
 .file-insp { display: flex; flex-direction: column; gap: 8px; }

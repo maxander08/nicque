@@ -144,8 +144,9 @@
   --n-pad-b: 12px;         /* body ↔ bottom outline */
   --n-text-top: 4px;       /* a text block that starts at the top of the body (Text, Projector text) */
 
-  /* ring faces (File nodes, a found song / video): the ring is the visual edge, so it sits closer to the outline */
-  --n-ring-inset: 10px;    /* ring ↔ node outline */
+  /* ring faces (File nodes, a found song / video): the ring is the visual edge, and it sits on the SAME content edge as a Switch, a
+     colour swatch or a drop area (= --n-pad-x), on all four sides. One inset for every surface inside a node. */
+  --n-ring-inset: var(--n-pad-x); /* ring ↔ node outline (12) */
   --n-ring-w: 1.5px;
   --n-ring-mix: 35%;       /* ring strength (share of the family colour) */
   --n-ring-pad: 8px;       /* ring ↔ what it holds, all four sides */

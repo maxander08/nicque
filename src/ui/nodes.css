@@ -16,6 +16,9 @@
      CHANGE 5  extension list 8.5 → 9px (the only text below the fine-print size).
      CHANGE 6  third-party empty / loading / error hint 10 → 10.5px, Workspace language sub line 10 → 10.5px (same role as the File hint).
      CHANGE 7  Text node top offset 6 → 4px (same as the Projector's text).
+     CHANGE 8  ring faces 10 → 12px from the outline (--n-ring-inset now = --n-pad-x): a File node's drop area, a found song / video and the
+               Display's picture frame sit on the SAME edge as a Switch, a colour swatch, a pad or a map, on all four sides. Connected-service
+               bodies 34 → 32px from the top (--n-body-top). Measured: every node's first surface is now 12 / 12 / 12 (left / right / bottom).
    ========================================================================== */
 
 /* Legacy names used by index.css / thirdparty.css follow the node tokens, so the ring is defined once. */
@@ -91,3 +94,6 @@
 .eng-step { height: var(--n-chrome-h); border-radius: var(--n-r-pill); background: var(--n-chrome-bg); border-color: var(--n-chrome-rule); }
 /* The map caption stops where the expand button starts. */
 .place-cap { right: var(--n-chrome-w); border-radius: 0 var(--n-r-fine) 0 0; }
+/* Connected-service faces (brand logo in the title row) start on the same body top as every other node. */
+.node.f-applemusic .node-body, .node.f-spotify .node-body, .node.f-tidal .node-body, .node.f-youtubemusic .node-body, .node.f-deezer .node-body, .node.f-soundcloud .node-body,
+.node.f-youtube .node-body, .node.f-vimeo .node-body, .node.f-x .node-body, .node.f-instagram .node-body, .node.f-tiktok .node-body { top: var(--n-body-top); }
