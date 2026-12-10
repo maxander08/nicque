@@ -72,7 +72,9 @@ export const isSettingPort = (id: string) => id.startsWith(SETTING_PREFIX);
 /** Minimum distance between neighbouring pins on one edge, in world pixels (a pin is 12 px long, hit radius is 10). */
 export const PIN_SPACING = 24;
 /** A node edge holding n pins needs (n + 1) × PIN_SPACING of length; a lone pin sits in the middle of any edge. */
-const edgeNeed = (n: number) => (n <= 1 ? 0 : Math.ceil(((n + 1) * PIN_SPACING) / GRID) * GRID);
+const edgeNeed = (n: number, spacing = PIN_SPACING) => (n <= 1 ? 0 : Math.ceil(((n + 1) * spacing) / GRID) * GRID);
+/** The spacing of the output pins of a module that sets `tightOutputs`: a pin is 12 px long and its hit radius is 10, so 22 px apart never overlap. */
+export const TIGHT_OUTPUT_SPACING = 22;
 
 const PIN_TYPE: Record<'number' | 'select' | 'text' | 'bool', PortType> = { number: 'num', select: 'text', text: 'text', bool: 'bool' };
 const pinType = (p: ParamDef): PortType => p.pinType ?? (p.kind === 'number' && p.time ? 'any' : PIN_TYPE[p.kind as 'number']);
@@ -114,7 +116,7 @@ function placeSettingPins(def: ModuleDef, params: ParamDef[]): ModuleDef {
     cin[side]++;
     return { ...pin, side };
   });
-  const need = (s: Side) => Math.max(edgeNeed(cin[s]), edgeNeed(cout[s]));
+  const need = (s: Side) => Math.max(edgeNeed(cin[s]), edgeNeed(cout[s], def.tightOutputs ? TIGHT_OUTPUT_SPACING : PIN_SPACING));
   return {
     ...def,
     inputs: [...def.inputs, ...placed],

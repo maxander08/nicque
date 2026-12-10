@@ -500,12 +500,7 @@ function NodeViewImpl({ node, def, selected, conn, prefix, ro }: Props) {
     case 'light': body = <div style={{ color: vitalColor(view.color), height: '100%' }}><Art kind="light" level={view.level ?? 0} /></div>; break;
     case 'notify': body = <Art kind="notify" level={view.n ? 1 : 0.2} />; break;
     case 'color':
-      body = (
-        <div className="hsv">
-          <div>{(({ cmyk: ['C', 'M', 'Y', 'K'], pantone: [tr('Pantone')], hex: [tr('Hex')] } as Record<string, string[]>)[String(params.model ?? view.model)] ?? ['H', 'S', 'V']).map((t) => <span key={t}>{t}</span>)}</div>
-          <i style={{ background: view.hex ?? '#2060ff' }} />
-        </div>
-      );
+      body = <i className="color-face" style={{ background: view.hex ?? '#2060ff' }} />;
       break;
     case 'clock': body = (
       <div className={`clock ${view.day === false ? 'night' : ''}`}>
@@ -670,7 +665,7 @@ export function PreviewNode({ def, scale = 0.78, fillH }: { def: ModuleDef; scal
   else if (def.type === 'setlanguage') body = <div className="lang-face"><b lang={getLang() === 'zh-Hant' ? 'zh-Hant' : 'zh-Hans'}>文A</b><span>EN · <span lang="zh-Hans">简</span> · <span lang="zh-Hant">繁</span></span></div>;
   else if (def.type === 'equation') body = <div className="text-body eq nes-face"><NesView row={EQ_PLACEHOLDER} size={13} /></div>;
   else if (def.type === 'text') body = <div className="text-body">{"Hello World"}</div>;
-  else if (def.type === 'color') body = <div className="hsv"><div><span>H</span><span>S</span><span>V</span></div><i style={{ background: '#0a7aff' }} /></div>;
+  else if (def.type === 'color') body = <i className="color-face" style={{ background: '#0a7aff' }} />;
   else if (def.type === 'projector') body = <i className="grad" />;
   else if (def.type === 'actor-fileconv') body = <ConverterFace route="IMG → PDF" name="photo.png" state="done" size={48210} />;
   else if (def.type === 'actor-unitconv') body = <QuantityFace math text="3.28084ft" sub="" hideSub />;

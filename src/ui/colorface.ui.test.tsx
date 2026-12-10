@@ -2,29 +2,35 @@
 import { describe, expect, it } from 'vitest';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
-import { getDef } from '../core/registry';
+import { getDef, nodeSize } from '../core/registry';
 import type { NodeInst } from '../core/types';
 import { NodeView } from './NodeView';
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 
-/** The labels in the row above the swatch of a Color node that has not run (or whose run failed), so it has no view data to read the model from. */
-async function face(model: string, params: Record<string, unknown> = {}) {
+async function face(model: string) {
   const host = document.createElement('div');
   document.body.appendChild(host);
   const root = createRoot(host);
-  const node = { id: `never-run-${model}`, type: 'color', x: 0, y: 0, params: { model, ...params } } as unknown as NodeInst;
+  const node = { id: `never-run-${model}`, type: 'color', x: 0, y: 0, params: { model } } as unknown as NodeInst;
   await act(async () => { root.render(<NodeView node={node} def={getDef('color', undefined, node.params)!} selected={false} conn="" prefix="" ro />); });
-  const labels = [...host.querySelectorAll('.hsv > div > span')].map((s) => s.textContent);
+  const out = { labels: host.querySelectorAll('.color-face ~ *, .color-face span').length, swatches: host.querySelectorAll('.color-face').length, text: host.querySelector('.color-face')?.parentElement?.textContent };
   await act(async () => { root.unmount(); host.remove(); });
-  return labels;
+  return out;
 }
 
-describe('Color face label', () => {
-  it('names the chosen color model instead of always showing H S V', async () => {
-    expect(await face('hsv')).toEqual(['H', 'S', 'V']);
-    expect(await face('cmyk')).toEqual(['C', 'M', 'Y', 'K']);
-    expect(await face('pantone')).toEqual(['Pantone']);
-    expect(await face('hex')).toEqual(['Hex']);
+describe('Color face', () => {
+  it('is only the swatch, whatever the color model: no letters above it', async () => {
+    for (const model of ['hsv', 'cmyk', 'pantone', 'hex']) {
+      const f = await face(model);
+      expect(f.swatches, model).toBe(1);
+      expect(f.labels, model).toBe(0);
+      expect(f.text, model).toBe('');
+    }
+  });
+
+  it('is the same size as the Display, in every color model', () => {
+    const display = nodeSize(getDef('projector')!);
+    for (const model of ['hsv', 'cmyk', 'pantone', 'hex']) expect(nodeSize(getDef('color', undefined, { model })!), model).toEqual(display);
   });
 });

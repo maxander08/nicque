@@ -260,6 +260,8 @@ export interface ModuleDef {
   family: Family;
   glyph: string;
   size: NodeSize;
+  /** Output pins sit TIGHT_OUTPUT_SPACING apart instead of PIN_SPACING, so a module with many outputs (Color) can keep the Display's size. */
+  tightOutputs?: boolean;
   /** The module can be toggled between its default shape and a square one (a button on the node). */
   squarable?: boolean;
   /** The exact size of the square shape, when it is not derived from the module's own size (the graph nodes take the Calculus Engine's square). */

@@ -327,8 +327,7 @@ fieldset.driven { margin: 0; padding: 0; border: 0; min-width: 0; opacity: 0.5; 
 .graph-legend li { display: flex; align-items: center; gap: 7px; min-width: 0; } .graph-legend i { width: 14px; height: 3px; border-radius: 2px; flex: none; }
 .graph-legend code { overflow-wrap: anywhere; }
 .state-name { position: absolute; left: 0; right: 0; bottom: 0; text-align: center; font-size: 11px; color: #cfeee5; }
-.hsv { width: 100%; height: 100%; display: flex; flex-direction: column; gap: 4px; } .hsv > div { display: flex; gap: 5px; } .hsv span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: center; border: 1px solid #555; border-radius: 6px; padding: 1px 0; font-size: 11px; line-height: 1.25; color: #fff; }
-.hsv i { flex: 1; border-radius: 6px; min-height: 12px; }
+.color-face { display: block; width: 100%; height: 100%; min-height: 12px; border-radius: 6px; }
 .grad { display: block; width: 100%; height: 100%; border-radius: 6px; background: linear-gradient(120deg, #8d6cff 0%, #5ac8ff 35%, #9dffa8 62%, #ffa7d0 100%); opacity: 0.9; } .grad.dark { background: radial-gradient(circle at 35% 30%, #4a4a58, #050507 70%); }
 .port { position: absolute; background: #fff; opacity: 0; pointer-events: none; transition: opacity var(--dur-micro), transform var(--dur-instant), background var(--dur-instant); z-index: 2; }
 .port.top, .port.bottom { width: 12px; height: 5px; margin-left: -6px; } .port.top { top: -3.5px; } .port.bottom { bottom: -3.5px; }

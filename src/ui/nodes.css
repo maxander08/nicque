@@ -39,7 +39,7 @@
 .chip-row { padding: 0 var(--n-pad-x); font-size: var(--n-fs-body); }
 
 /* ── Radii: outline 10 → inner surface 6 → frame inside it 4 ─────────────── */
-.pad, .sw, .imgcv, .grad, .hsv span, .hsv i, .place-wrap { border-radius: var(--n-r-in); }
+.pad, .sw, .imgcv, .grad, .color-face, .place-wrap { border-radius: var(--n-r-in); }
 .file-face, .tp-face.ready { border-radius: var(--n-r-in); }
 .ff-badge, .ff-thumb, .ff-thumb .imgcv, .pf-frame, .tp-cover { border-radius: var(--n-r-fine); }
 .sw { border-width: var(--n-border-w); }
@@ -81,7 +81,7 @@
 .tp-face.empty .tp-name, .tp-face.error .tp-name, .tp-face.loading .tp-name { font-size: var(--n-fs-caption); }
 .lang-face span { font-size: var(--n-fs-caption); }
 /* rows and labels */
-.lg-row, .state-name, .hsv span, .place-note, .tp-name { font-size: var(--n-fs-row); }
+.lg-row, .state-name, .place-note, .tp-name { font-size: var(--n-fs-row); }
 /* title-weight text */
 .dim-text { font-size: var(--n-fs-title); }
 /* primary text */

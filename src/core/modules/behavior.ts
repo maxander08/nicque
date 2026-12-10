@@ -181,7 +181,7 @@ export const behaviors: ModuleDef[] = [
     doc: { summary: 'Shows a system notification when triggered.', runtime: 'Requires notification permission, requested from the inspector button. Without permission nothing is shown and the node says so.', errors: ['Permission denied, default (not yet granted) or API unavailable: no notification is sent.'] },
   },
   {
-    ...base, type: 'color', name: 'Color', caption: 'Color', glyph: 'color', size: 'small', keywords: 'hue saturation value hsv cmyk pantone hex rgb swatch palette',
+    ...base, type: 'color', name: 'Color', caption: 'Color', glyph: 'color', size: 'square', tightOutputs: true, keywords: 'hue saturation value hsv cmyk pantone hex rgb swatch palette',
     inputs: [],
     outputs: [
       out('image', 'Swatch', 'image', 'A solid 8×8 image of the color.'),
