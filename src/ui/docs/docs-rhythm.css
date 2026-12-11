@@ -1,0 +1,44 @@
+/* ==========================================================================
+   Docs rhythm — the layout constraints of the Docs window. Loaded after docs.css and geometry.css (see main.tsx).
+
+   GUIDELINES (enforced by ui/docs/docs-rhythm.test.ts: no raw px spacing below, every token is a multiple of the 4px base unit)
+     1. One measure     prose, lists, notes and callouts share ONE line length (--dx-measure); nothing is wider or narrower by accident.
+     2. One spacing scale  block gaps come from --dx-gap-* (S2 / S3 / S4 / S6 / S8 of tokens.css); no 10, 11, 13, 14 or 22 px.
+     3. Heading → text is tighter than text → next heading: h2 32 / 12, h3 24 / 8, paragraph 8 / 12.
+     4. Concentric corners  a card (r-m) holds chips and badges at r-s; a note's accent bar is flush, its outer corner is r-m.
+     5. Hit targets     inline link rows are at least --ctl tall (44px on touch) without changing how they look.
+     6. Small screens   the window is edge-to-edge (no radius, no border), padded by the safe-area insets, and cards go one per row.
+   ========================================================================== */
+
+:root {
+  --dx-measure: 72ch;
+  --dx-gap-xs: var(--s-2);   /* 8  heading → text, paragraph top */
+  --dx-gap-sm: var(--s-3);   /* 12 between blocks, card grid gap */
+  --dx-gap-md: var(--s-4);   /* 16 card padding, callout padding */
+  --dx-gap-lg: var(--s-6);   /* 24 before a h3 */
+  --dx-gap-xl: var(--s-8);   /* 32 before a h2 */
+}
+
+.dx-p, .dx-ul, .dx-ol, .dx-when, .dx-callout { max-width: var(--dx-measure); }
+.dx-p { margin: var(--dx-gap-xs) 0 var(--dx-gap-sm); }
+.dx-ul, .dx-ol { margin: var(--dx-gap-xs) 0 var(--dx-gap-sm); }
+.dx-h2 { margin: var(--dx-gap-xl) 0 var(--dx-gap-sm); }
+.dx-h3 { margin: var(--dx-gap-lg) 0 var(--dx-gap-xs); }
+.dx-sgroup .dx-h2 { margin-top: var(--dx-gap-lg); }
+.dx-lead { margin: var(--dx-gap-xs) 0 0; }
+.dx-content { padding: var(--s-6) var(--s-8) calc(var(--s) * 18); }
+
+.dx-cards { gap: var(--dx-gap-sm); margin: var(--dx-gap-xs) 0 var(--dx-gap-sm); }
+.dx-card { padding: var(--dx-gap-sm) var(--dx-gap-md); gap: var(--s-1); border-radius: var(--r-m); }
+.dx-prevnext button { padding: var(--dx-gap-sm) var(--dx-gap-md); border-radius: var(--r-m); }
+.dx-callout { margin: var(--dx-gap-sm) 0; padding: var(--dx-gap-sm) var(--dx-gap-md); gap: var(--dx-gap-sm); border-radius: var(--r-m); }
+.dx-when { margin: var(--dx-gap-xs) 0 var(--dx-gap-sm); padding: var(--dx-gap-sm) var(--dx-gap-md); border-radius: 0 var(--r-m) var(--r-m) 0; }
+.dx-card-kind, .dx-chip, .dx-badge, .dx-kind, .dx-type { border-radius: var(--r-s); }
+
+.dx-linkrow { align-items: center; min-height: var(--ctl); margin-top: 0; }
+
+@media (max-width: 900px) {
+  .dx-shell { border-radius: 0; border: 0; }
+  .dx-content { padding: var(--s-4) max(var(--s-4), env(safe-area-inset-right)) calc(var(--s) * 18) max(var(--s-4), env(safe-area-inset-left)); }
+  .dx-cards, .dx-cards.sm { grid-template-columns: 1fr; }
+}

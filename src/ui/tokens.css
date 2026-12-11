@@ -130,10 +130,19 @@
 :root {
   /* frame */
   --n-border-w: 1.5px;     /* node outline */
-  --n-r: 10px;             /* node outline corner */
-  --n-r-in: 6px;           /* a surface inside the body: switch, pad, ring, picture, map, swatch */
-  --n-r-fine: 4px;         /* a frame inside an inner surface: thumbnail, cover, badge, picture frame */
-  --n-r-pill: 9px;         /* an 18px in-face button: expand, Calculus / Logic steppers */
+  /* CONCENTRIC RADII — inner radius = outer radius − distance, where distance = the parent's padding + its border width.
+     The node outline is the only free radius; every surface inside is derived from it, so the curves stay parallel.
+       node outline        --n-r        18   (free)
+       body surface        --n-r-in     18 − (12 pad + 1.5 border)            = 4.5   switch, pad, ring, picture, map, swatch
+       frame inside it     --n-r-fine   4.5 − (8 ring pad + 1.5 ring border)  → floor 2   thumbnail, cover, badge, picture frame
+     --r-min is the floor: when the distance is larger than the outer radius the inner corner would be square, so it keeps a 2px softening.
+     The selection outline (outline-offset) follows the node radius + its offset, i.e. it is concentric by construction. */
+  --r-min: 2px;
+  --n-r: 18px;
+  --n-inset: calc(var(--n-pad-x) + var(--n-border-w));            /* distance: node padding + node border */
+  --n-r-in: max(var(--r-min), calc(var(--n-r) - var(--n-inset)));
+  --n-r-fine: max(var(--r-min), calc(var(--n-r-in) - var(--n-ring-pad) - var(--n-ring-w)));
+  --n-r-pill: calc(var(--n-chrome-h) / 2);  /* an 18px in-face button is a capsule: radius = half its height */
 
   /* title row and body: one left / right content edge for every node */
   --n-pad-x: 12px;         /* title ↔ outline and body ↔ outline, left and right */

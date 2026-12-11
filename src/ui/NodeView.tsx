@@ -1,4 +1,4 @@
-import { memo, useEffect, useLayoutEffect, useMemo, useRef, type ReactElement } from 'react';
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { NesView } from '../nes/NesUI';
 import { Surface3D } from './Surface3D';
 import { fromPlain } from '../nes/convert';
@@ -60,9 +60,43 @@ export const FAMILY_VAR: Record<string, string> = {
 
 const TK_STATE: Record<string, string> = { idle: 'Ready', running: 'Running', paused: 'Paused', done: 'Done', stopped: 'Stopped', limit: 'Limit reached', armed: 'Armed', ringing: 'Ringing', snoozed: 'Snoozed' };
 
-export function Art({ kind, level = 0.4, extra }: { kind: string; level?: number; extra?: number }) {
-  const o = 0.32 + 0.68 * clamp(level, 0, 1);
-  const common = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.3, strokeLinejoin: 'round' as const, opacity: o };
+/** Glyph geometry. The art is drawn in a viewBox and scaled to its node, so a fixed viewBox stroke renders heavier in a big node than
+ *  in a small one (a Sense glyph at 1.2× vs a Haptic glyph at 0.57×). Every glyph stroke is therefore specified in RENDERED pixels
+ *  (GLYPH_STROKE = what a Sense node draws: 1.3 viewBox units at its 1.2× scale) and converted to viewBox units with the measured
+ *  scale, so Sense, Audio, Haptic, Indicator, Light, Notify, Map and Globe all share one line weight at every node size and zoom. */
+export const GLYPH_STROKE = 1.56;
+const GLYPH_REF_SCALE = 1.2;
+/** Resting brightness: every glyph idles at the same strength, activity raises it. */
+const REST_LEVEL = 0.15;
+
+/** Measured user-units-per-pixel of an svg with this viewBox (layout size, so canvas zoom does not change it). */
+function useGlyphUnit(vbW: number, vbH: number) {
+  const ref = useRef<SVGSVGElement>(null);
+  const [u, setU] = useState(1 / GLYPH_REF_SCALE);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const read = () => {
+      const w = el.clientWidth, h = el.clientHeight;
+      if (!w || !h) return;
+      const next = 1 / Math.min(w / vbW, h / vbH);
+      setU((prev) => (Math.abs(prev - next) / prev > 0.005 ? next : prev));
+    };
+    read();
+    const ro = new ResizeObserver(read);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [vbW, vbH]);
+  return [ref, u] as const;
+}
+
+export function Art({ kind, level = REST_LEVEL, extra }: { kind: string; level?: number; extra?: number }) {
+  const [ref, u] = useGlyphUnit(100, 70);
+  const lv = clamp(Math.max(level, REST_LEVEL), 0, 1);
+  const o = 0.32 + 0.68 * lv;
+  const sw = GLYPH_STROKE * u;      // the Sense line weight, in viewBox units
+  const k = GLYPH_REF_SCALE * u;    // 1 at the Sense scale: radii of dot glyphs
+  const common = { fill: 'none', stroke: 'currentColor', strokeWidth: sw, strokeLinejoin: 'round' as const, opacity: o };
   let g: ReactElement | null = null;
   switch (kind) {
     case 'radial':
@@ -73,7 +107,7 @@ export function Art({ kind, level = 0.4, extra }: { kind: string; level?: number
     case 'frame': g = <rect {...common} x="14" y="8" width="72" height="54" rx="8" />; break;
     case 'cross': g = <g {...common}><line x1="22" y1="6" x2="78" y2="64" /><line x1="78" y1="6" x2="22" y2="64" /></g>; break;
     case 'dots':
-      g = <g fill="currentColor" opacity={0.25 + 0.75 * clamp(level, 0, 1)}>{Array.from({ length: 8 * 11 }, (_, i) => { const x = i % 11, y = Math.floor(i / 11); const lit = (extra ?? 0) > x + y * 11; return <circle key={i} cx={10 + x * 8} cy={6 + y * 8.4} r={lit ? 1.7 : 1} opacity={lit ? 1 : 0.5} />; })}</g>;
+      g = <g fill="currentColor" opacity={0.25 + 0.75 * clamp(level, 0, 1)}>{Array.from({ length: 8 * 11 }, (_, i) => { const x = i % 11, y = Math.floor(i / 11); const lit = (extra ?? 0) > x + y * 11; return <circle key={i} cx={10 + x * 8} cy={6 + y * 8.4} r={(lit ? 1.7 : 1) * k} opacity={lit ? 1 : 0.5} />; })}</g>;
       break;
     case 'grid':
       g = <g {...common}><rect x="10" y="8" width="80" height="54" />{[1, 2, 3, 4, 5, 6, 7].map((i) => <line key={i} x1={10 + i * 10} y1="8" x2={10 + i * 10} y2="62" />)}{[1, 2, 3, 4].map((i) => <line key={i} y1={8 + i * 10.8} x1="10" y2={8 + i * 10.8} x2="90" />)}</g>;
@@ -85,14 +119,20 @@ export function Art({ kind, level = 0.4, extra }: { kind: string; level?: number
       g = <g {...common}><circle cx="50" cy="35" r="26" strokeDasharray="3 4" />{[0, 1, 2].map((i) => { const a = -Math.PI / 2 + (i / 3) * Math.PI * 2; return <circle key={i} cx={50 + Math.cos(a) * 26} cy={35 + Math.sin(a) * 26} r="5" fill={i === (extra ?? 0) % 3 ? 'currentColor' : '#000'} />; })}</g>;
       break;
     case 'audio':
-      g = <g fill="currentColor" opacity={0.25 + 0.6 * clamp(level, 0, 1)}>{Array.from({ length: 49 }, (_, i) => <circle key={i} cx={30 + (i % 7) * 6.7} cy={12 + Math.floor(i / 7) * 6.7} r="0.9" />)}</g>;
+      g = <g fill="currentColor" opacity={o}>{Array.from({ length: 49 }, (_, i) => <circle key={i} cx={30 + (i % 7) * 6.7} cy={12 + Math.floor(i / 7) * 6.7} r={0.9 * k} />)}</g>;
       break;
     case 'haptic': g = <g {...common}><circle cx="50" cy="35" r="26" /><circle cx="50" cy="35" r="17" /><circle cx="50" cy="35" r="8" /></g>; break;
-    case 'light': g = <path {...common} d="M10 35 L92 6 M10 35 L92 64" opacity={0.2 + 0.8 * clamp(level, 0, 1)} />; break;
+    case 'light': g = <path {...common} d="M10 35 L92 6 M10 35 L92 64" />; break;
     case 'notify': g = <g {...common}><path d="M30 52 H70 L64 42 V28 A14 14 0 0 0 36 28 V42 Z" /><path d="M44 58 H56" /></g>; break;
     default: return null;
   }
-  return <svg className="art" viewBox="0 0 100 70" preserveAspectRatio="xMidYMid meet" aria-hidden="true">{g}</svg>;
+  return <svg ref={ref} className="art" viewBox="0 0 100 70" preserveAspectRatio="xMidYMid meet" aria-hidden="true">{g}</svg>;
+}
+
+/** The Indicator's dot: a ring that grows into a disc, drawn at the shared glyph line weight. */
+function VitalGlyph({ l, color }: { l: number; color: string }) {
+  const [ref, u] = useGlyphUnit(100, 40);
+  return <svg ref={ref} className="art" viewBox="0 0 100 40" aria-hidden="true"><circle cx="50" cy="20" r={4 + l * 9} fill={l > 0.02 ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth={GLYPH_STROKE * u} style={{ color }} /></svg>;
 }
 
 /** Type size of the line under a quantity, in px (the face's own 10.5px text, as NES). */
@@ -494,11 +534,11 @@ function NodeViewImpl({ node, def, selected, conn, prefix, ro }: Props) {
     case 'haptic': body = <Art kind="haptic" />; break;
     case 'vital': {
       const l = view.level ?? 0;
-      body = <svg className="art" viewBox="0 0 100 40" aria-hidden="true"><circle cx="50" cy="20" r={4 + l * 9} fill={l > 0.02 ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.4" style={{ color: vitalColor(view.color) }} /></svg>;
+      body = <VitalGlyph l={l} color={vitalColor(view.color)} />;
       break;
     }
     case 'light': body = <div style={{ color: vitalColor(view.color), height: '100%' }}><Art kind="light" level={view.level ?? 0} /></div>; break;
-    case 'notify': body = <Art kind="notify" level={view.n ? 1 : 0.2} />; break;
+    case 'notify': body = <Art kind="notify" level={view.n ? 1 : 0} />; break;
     case 'color':
       body = <i className="color-face" style={{ background: view.hex ?? '#2060ff' }} />;
       break;

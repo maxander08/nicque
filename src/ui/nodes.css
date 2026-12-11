@@ -19,6 +19,8 @@
      CHANGE 8  ring faces 10 → 12px from the outline (--n-ring-inset now = --n-pad-x): a File node's drop area, a found song / video and the
                Display's picture frame sit on the SAME edge as a Switch, a colour swatch, a pad or a map, on all four sides. Connected-service
                bodies 34 → 32px from the top (--n-body-top). Measured: every node's first surface is now 12 / 12 / 12 (left / right / bottom).
+     CHANGE 9  concentric radii: outline 10 → 18px and every inner radius derived (inner = outer − padding − border, see tokens.css): body surfaces
+               4.5px, frames inside a ring 2px (floor), the Display's picture frame 4.5px, the in-face capsule = half its height.
    ========================================================================== */
 
 /* Legacy names used by index.css / thirdparty.css follow the node tokens, so the ring is defined once. */
@@ -41,7 +43,9 @@
 /* ── Radii: outline 10 → inner surface 6 → frame inside it 4 ─────────────── */
 .pad, .sw, .imgcv, .grad, .color-face, .place-wrap { border-radius: var(--n-r-in); }
 .file-face, .tp-face.ready { border-radius: var(--n-r-in); }
-.ff-badge, .ff-thumb, .ff-thumb .imgcv, .pf-frame, .tp-cover { border-radius: var(--n-r-fine); }
+.ff-badge, .ff-thumb, .ff-thumb .imgcv, .tp-cover { border-radius: var(--n-r-fine); }
+/* The Display's picture / video / text frame sits directly on the body edge (no ring around it): distance = node padding + border, so it takes the body-surface radius. */
+.pf-frame { border-radius: var(--n-r-in); }
 .sw { border-width: var(--n-border-w); }
 
 /* ── Rings (File nodes, a found song or video) ───────────────────────────── */

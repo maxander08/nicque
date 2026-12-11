@@ -1,0 +1,77 @@
+/* ==========================================================================
+   Geometry layer — concentric radii for every shell surface, plus the selective glass material.
+
+   Loaded after views.css and before typography.css (see main.tsx). Geometry and material only: no colours, no fonts, no layout, and never
+   a node face (those are derived in ui/tokens.css: --n-r → --n-r-in → --n-r-fine), pins, wires or the canvas.
+
+   THE RULE        inner radius = outer radius − distance,  distance = parent padding + parent border width
+                   (equivalently: outer radius = inner radius + distance). Where the distance is larger than the outer radius the inner
+                   corner would be square, so it never drops below --r-min (2px) — a curve that is merely softened, never sharp.
+
+   THE LADDER      free radii (chosen)                       derived radii (computed from their parent)
+                   --r-surface 16  menu, popover, dialog,    --r-menu-item  = surface − (4 pad + 1 border)            = 11
+                                   Docs window, Gosling      --r-m          = 8 (a standalone control / field / card in a panel)
+                   --r-m       8   control, field, card      --r-s          = r-m − (4 inset + 1 border)              = 3
+                                                             --r-stage-in   = r-m − (stage pad 8 + 1 border) → floor  = 2
+                   Controls that live in a docked panel or bar have no curved parent, so they take the free radius --r-m.
+   ========================================================================== */
+
+:root {
+  --r-min: 2px;
+  --r-surface: 16px;
+  --r-m: 8px;
+  --r-l: var(--r-surface);
+  --r-menu-item: max(var(--r-min), calc(var(--r-surface) - var(--s-1) - 1px));
+  --r-s: max(var(--r-min), calc(var(--r-m) - var(--s-1) - 1px));
+  --r-stage-in: max(var(--r-min), calc(var(--r-m) - var(--stage-pad) - 1px));
+  --k-r: var(--r-m);
+  --stage-r: var(--r-m);
+
+  /* material (glass): used only by floating overlays, never by nodes, the canvas or any surface that holds content being edited */
+  --glass-bg: rgb(22 22 25 / 0.78);
+  --glass-edge: rgb(255 255 255 / 0.1);
+  --glass-blur: blur(20px) saturate(1.4);
+}
+
+/* ── Floating surfaces ───────────────────────────────────────────────────── */
+.menu-pop, .diag-pop, .modal, .dx-shell, .g-panel { border-radius: var(--r-surface); }
+.menu-pop button { border-radius: var(--r-menu-item); }
+.port-tip { border-radius: var(--r-m); }
+.toast, .minimap { border-radius: var(--r-m); }
+.ghosts .ghost { border-radius: var(--n-r); }   /* the drag ghost is a node outline */
+
+/* ── Controls ────────────────────────────────────────────────────────────── */
+.tb-btn, .prog-name, .zoom-pct, .icon-btn, .btn, .search, .field input[type="text"], .field select, .field textarea,
+.field input[type="file"], .num-box, .port-row select, .code, .qr, .fs-ctl select, .fs-ctl input.hex-jump,
+.dx-shell .dx-search, .dx-shell .dx-btn, .dx-shell .dx-icon, .dx-shell .dx-brand, .dx-shell .dx-group-head { border-radius: var(--r-m); }
+/* a part nested in a control (tag, kbd, hint chip, clear button) is concentric with it */
+.tag, .badge, .pdir, kbd, .menu-pop kbd, .dx-shell .dx-search kbd, .dx-shell .dx-clear, .dx-shell .dx-keys kbd { border-radius: var(--r-s); }
+
+/* ── Switch: capsule track (radius = half its height); the knob is concentric with it: track − (border + inset) ───────────────── */
+.toggle { --tg-h: 18px; --tg-inset: 3px; border-radius: calc(var(--tg-h) / 2); }
+.toggle i { border-radius: max(var(--r-min), calc(var(--tg-h) / 2 - 1px - var(--tg-inset))); }
+@media (pointer: coarse) { .toggle { --tg-h: 26px; } .toggle::after { content: ""; position: absolute; inset: -9px -4px; } }   /* 26px switch (see gui.css) with a 44px touch target */
+
+/* ── View stages: frame (r-m) → picture inside its padding (r-stage-in) ──── */
+.pw-pre, .pw-scroll, .pw-img, .pw-plot, .pw-frame, .pw-video, .pw-media, .pw-card, .pw-empty, .fs-ladder, .fs-grid, .fs-type,
+.graph-full, .proj-full, .viewer { border-radius: var(--r-m); }
+.pw-img img, .pw-img canvas { border-radius: var(--r-stage-in); }
+.fs-cell { border-radius: max(var(--r-min), calc(var(--r-m) - 10px - 1px)); }
+
+@media (max-width: 900px) { .dx-shell { border-radius: 0; border: 0; } }   /* the Docs window is edge-to-edge on small screens */
+
+/* ── Glass: floating overlays only, with an opaque fallback ──────────────── */
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .menu-pop, .diag-pop, .port-tip {
+    background: var(--glass-bg); border-color: var(--glass-edge);
+    -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .menu-pop, .diag-pop, .port-tip, .toast, .minimap { background: #141416; -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+
+/* ── Motion: the OS reduce-motion preference collapses the same tokens as the in-app Reduce Motion setting ── */
+@media (prefers-reduced-motion: reduce) {
+  :root { --dur-instant: 1ms; --dur-micro: 90ms; --dur-panel: 120ms; --dur-major: 120ms; --shift: 0px; }
+}
