@@ -20,6 +20,7 @@ import type { Row } from '../nes/model';
 import { ImageCanvas } from './NodeView';
 import { Icon } from './icons';
 import { Modal } from './Modal';
+import { useWindowSize, WindowSizeButtons } from './WindowSize';
 import { FontStage } from './FontStage';
 import { MediaPlayer } from './MediaPlayer';
 import { MusicStage } from './MusicStage';
@@ -303,14 +304,9 @@ export function ProjectorWindow({ onClose }: { onClose: () => void }) {
   const given = useMemo(() => (arg && typeof arg === 'object' ? projectView(arg.value) : undefined), [arg]);
   const v = typeof arg === 'string' ? (engine.nodes.get(arg)?.viewData as View | undefined) : given;
   const title = typeof arg === 'object' && arg?.title ? arg.title : tr('Display');
-  const fullscreen = () => {
-    const el = document.querySelector<HTMLElement>('.modal.full');
-    if (document.fullscreenElement) void document.exitFullscreen();
-    else void el?.requestFullscreen?.().catch(() => toast(tr('This browser wouldn’t go full screen.'), 'info'));
-  };
+  const win = useWindowSize();
   return (
-    <Modal title={title} onClose={onClose} full label={tr('Display, full size')}
-      actions={<button type="button" className="icon-btn" aria-label={tr('Toggle full screen')} title={tr('Toggle full screen')} onClick={fullscreen}><Icon name="fit" size={16} /></button>}>
+    <Modal title={title} onClose={onClose} full compact={win.compact} label={tr('Display, full size')} actions={<WindowSizeButtons w={win} />}>
       <Stage v={v} running={running} />
     </Modal>
   );

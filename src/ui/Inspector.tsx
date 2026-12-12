@@ -11,6 +11,7 @@ import { cityLabel, findCity, fmtOffset, readClock } from '../core/worldclock';
 import { formatBase, formatDuration, fromBaseUnit, parseDuration, round6, toBaseUnit, unitWord, type TimeBase } from '../core/duration';
 import { engine, getDiagnostics, useDiagVersion, useNodeVer } from '../runtime/session';
 import { getSensorState, sensorVersion, subscribeSensors } from '../runtime/sensors';
+import { GButton } from './glass/kit';
 import { audio, notificationState, requestNotifications, vibrationSupported } from '../runtime/outputs';
 import { bridge, useStore } from '../state/store';
 import { Icon } from './icons';
@@ -270,14 +271,25 @@ function useSensor(id: string) {
 
 function OutputStatus({ def }: { def: ModuleDef }) {
   const [, force] = useState(0);
-  if (def.type === 'audio') return <p className={`status-line ${audio.state === 'running' ? 'ok' : 'warn'}`}>{tr("Speaker:")} {audio.state === 'running' ? tr('unlocked and ready') : audio.state === 'locked' ? tr("locked until you press Run or Step (that’s a browser rule)") : tr("Web Audio isn’t available")}.</p>;
-  if (def.type === 'haptic') return <p className={`status-line ${vibrationSupported() ? 'ok' : 'warn'}`}>{tr("Vibration:")} {vibrationSupported() ? tr('supported on this device') : tr('not supported on this device or browser')}.</p>;
+  const [busy, setBusy] = useState(false);
+  // One wrapper (.out-status) owns the panel gutter, so the message and its action always share the same left edge.
+  if (def.type === 'audio') return <div className="out-status"><p className={`status-line ${audio.state === 'running' ? 'ok' : 'warn'}`}>{tr("Speaker:")} {audio.state === 'running' ? tr('unlocked and ready') : audio.state === 'locked' ? tr("locked until you press Run or Step (that’s a browser rule)") : tr("Web Audio isn’t available")}.</p></div>;
+  if (def.type === 'haptic') return <div className="out-status"><p className={`status-line ${vibrationSupported() ? 'ok' : 'warn'}`}>{tr("Vibration:")} {vibrationSupported() ? tr('supported on this device') : tr('not supported on this device or browser')}.</p></div>;
   if (def.type === 'notify') {
     const s = notificationState();
+    const ask = async () => {
+      if (busy) return; // a second click / Enter while the browser prompt is open must not fire another request
+      setBusy(true);
+      try { await requestNotifications(); } finally { setBusy(false); force((x) => x + 1); }
+    };
     return (
-      <div>
+      <div className="out-status">
         <p className={`status-line ${s === 'granted' ? 'ok' : 'warn'}`}>{tr("Notifications:")} {s === 'granted' ? tr('permission granted') : s === 'denied' ? tr('blocked in browser settings') : s === 'unsupported' ? tr('not supported here') : tr('permission not yet requested')}.</p>
-        {s === 'default' && <button className="btn" onClick={async () => { await requestNotifications(); force((x) => x + 1); }}>{tr("Request permission")}</button>}
+        {s === 'default' && (
+          <div className="out-status-actions">
+            <GButton variant="secondary" disabled={busy} aria-busy={busy} data-testid="request-permission" onClick={ask}>{busy ? tr("Requesting…") : tr("Request permission")}</GButton>
+          </div>
+        )}
       </div>
     );
   }

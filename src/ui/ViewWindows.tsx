@@ -18,6 +18,7 @@ import { fromPlain } from '../nes/convert';
 import type { SurfaceSet } from '../core/multivar';
 import { Icon } from './icons';
 import { Modal } from './Modal';
+import { useWindowSize, WindowSizeButtons } from './WindowSize';
 import { ImageCanvas } from './NodeView';
 import { GlobeView, MapView } from './PlaceViews';
 import { SeriesPlot, seriesFacts } from './SeriesPlot';
@@ -27,14 +28,9 @@ const toast = (m: string, k: 'ok' | 'info' | 'error' = 'ok') => useStore.getStat
 
 /** A big window with the Display's full-screen button. */
 export function FullWindow({ title, label, onClose, children, actions }: { title: string; label: string; onClose: () => void; children: ReactNode; actions?: ReactNode }) {
-  const fullscreen = () => {
-    const el = document.querySelector<HTMLElement>('.modal.full');
-    if (document.fullscreenElement) void document.exitFullscreen();
-    else void el?.requestFullscreen?.().catch(() => toast(tr('This browser wouldn’t go full screen.'), 'info'));
-  };
+  const win = useWindowSize();
   return (
-    <Modal title={title} onClose={onClose} full label={label}
-      actions={<>{actions}<button type="button" className="icon-btn" aria-label={tr('Toggle full screen')} title={tr('Toggle full screen')} onClick={fullscreen}><Icon name="fit" size={16} /></button></>}>
+    <Modal title={title} onClose={onClose} full compact={win.compact} label={label} actions={<>{actions}<WindowSizeButtons w={win} /></>}>
       {children}
     </Modal>
   );

@@ -1,7 +1,7 @@
 import { tr } from './i18n';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { bridge, useStore } from './state/store';
-import { autosave } from './state/storage';
+import { autosave, projects } from './state/storage';
 import { saveToBrowser } from './state/actions';
 import { pause, play, stepOnce, stop } from './runtime/session';
 import { applyMotionPreference } from './ui/motion';
@@ -15,6 +15,8 @@ import { VariableAssist } from './ui/VariableAssist';
 import { syncDeclared } from './core/globals';
 import { Gosling } from './gosling/Gosling';
 import { useGosling } from './gosling/store';
+import { Welcome } from './ui/welcome/Welcome';
+import { enterWorkspace, goHome, isHome, useHome } from './ui/welcome/home';
 
 function Resizer({ side }: { side: 'left' | 'right' }) {
   const setUi = useStore((s) => s.setUi);
@@ -39,6 +41,10 @@ export default function App() {
   const project = useStore((s) => s.project);
   const ui = useStore((s) => s.ui);
   const settings = useStore((s) => s.settings);
+  const home = useHome();
+  // Opening, importing or creating a program from the welcome page (or an example) enters the workspace.
+  const pid = useRef(project.id);
+  useEffect(() => { if (pid.current !== project.id) { pid.current = project.id; enterWorkspace(); } }, [project.id]);
   // Variables are global: the names defined in the program are known before any setting below is drawn.
   useMemo(() => syncDeclared(project.graph), [project.graph]);
 
@@ -67,7 +73,7 @@ export default function App() {
     const t = e.target as HTMLElement;
     const typing = !!t.closest('input,textarea,select,[contenteditable="true"]');
     const st = useStore.getState();
-    if (st.ui.dialog) return;
+    if (st.ui.dialog || isHome()) return;
     const mod = e.metaKey || e.ctrlKey;
     if (mod && e.key.toLowerCase() === 'z') { if (typing) return; e.preventDefault(); e.shiftKey ? st.redo() : st.undo(); return; }
     if (mod && e.key.toLowerCase() === 'y') { if (typing) return; e.preventDefault(); st.redo(); return; }
@@ -91,33 +97,37 @@ export default function App() {
   }, [onKey]);
 
   // expose for automated browser tests
-  useEffect(() => { (window as any).__ns = { useStore }; }, []);
+  useEffect(() => { (window as any).__ns = { useStore, enterWorkspace, goHome, projects }; }, []);
 
   return (
     <div className="app">
-      <Toolbar />
-      <div className="main">
-        {ui.lib && (
-          <div className="side left" style={{ width: ui.libW }}>
-            <Library />
-            <Resizer side="left" />
+      {home ? <Welcome /> : (
+        <>
+          <Toolbar />
+          <div className="main">
+            {ui.lib && (
+              <div className="side left" style={{ width: ui.libW }}>
+                <Library />
+                <Resizer side="left" />
+              </div>
+            )}
+            <main className="stage">
+              <Canvas main graph={project.graph} compounds={project.compounds} />
+              {settings.minimap && <Minimap graph={project.graph} compounds={project.compounds} />}
+            </main>
+            {ui.insp && (
+              <div className="side right" style={{ width: ui.inspW }}>
+                <Resizer side="right" />
+                <Inspector />
+              </div>
+            )}
           </div>
-        )}
-        <main className="stage">
-          <Canvas main graph={project.graph} compounds={project.compounds} />
-          {settings.minimap && <Minimap graph={project.graph} compounds={project.compounds} />}
-        </main>
-        {ui.insp && (
-          <div className="side right" style={{ width: ui.inspW }}>
-            <Resizer side="right" />
-            <Inspector />
-          </div>
-        )}
-      </div>
-      <StatusBar />
+          <StatusBar />
+          <Gosling />
+        </>
+      )}
       <Dialogs />
       <Toasts />
-      <Gosling />
       <TitleTips />
       <VariableAssist />
     </div>

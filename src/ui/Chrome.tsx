@@ -11,12 +11,20 @@ import { compoundModuleDef } from '../core/registry';
 import { fmtNum } from '../core/util';
 import { tr } from '../i18n';
 import { GoslingButton } from '../gosling/Gosling';
+import { GButton, GIconButton, Tip } from './glass/kit';
+import { goHome } from './welcome/home';
+import { useIsMobile } from '@/hooks/use-mobile';
+import { useGosling } from '../gosling/store';
 
-function IconBtn({ icon, label, onClick, disabled, on, danger, text, tone }: { icon: string; label: string; onClick: () => void; disabled?: boolean; on?: boolean; danger?: boolean; text?: string; tone?: string }) {
+function IconBtn({ icon, label, onClick, disabled, on, text, tone }: { icon: string; label: string; onClick: () => void; disabled?: boolean; on?: boolean; danger?: boolean; text?: string; tone?: string }) {
+  if (!text) return <GIconButton icon={icon} label={label} onClick={onClick} disabled={disabled} on={on} />;
+  const go = tone === 'go';
   return (
-    <button className={`tb-btn ${on ? 'on' : ''} ${danger ? 'danger' : ''} ${tone ?? ''}`} onClick={onClick} disabled={disabled} aria-label={label} title={label} aria-pressed={on === undefined ? undefined : on}>
-      <Icon name={icon} size={16} />{text && <span className="tb-text">{text}</span>}
-    </button>
+    <Tip label={label}>
+      <GButton variant={go ? 'default' : 'ghost'} className={`gl-tb gl-text ${go ? 'gl-run' : ''}`} data-on={on ? 'true' : undefined} aria-label={label} aria-pressed={on === undefined ? undefined : on} onClick={onClick} disabled={disabled}>
+        <Icon name={icon} size={16} /><span className="tb-text">{text}</span>
+      </GButton>
+    </Tip>
   );
 }
 
@@ -61,9 +69,9 @@ function Menu({ label, icon, text, children }: { label: string; icon: string; te
   }, [open]);
   return (
     <div className="menu" ref={ref}>
-      <button ref={btnRef} className={`tb-btn ${open ? 'on' : ''}`} aria-haspopup="menu" aria-expanded={open} aria-label={label} title={label} onClick={toggle}>
+      <GButton ref={btnRef} variant="ghost" className="gl-tb gl-text" data-on={open ? 'true' : undefined} aria-haspopup="menu" aria-expanded={open} aria-label={label} onClick={toggle}>
         <Icon name={icon} size={16} />{text && <span className="tb-text">{text}</span>}
-      </button>
+      </GButton>
       {open && <div className="menu-pop" role="menu" style={pos ? { position: 'fixed', left: pos.left, top: pos.top } : undefined}>{children(() => setOpen(false))}</div>}
     </div>
   );
@@ -74,7 +82,7 @@ const MI = ({ onClick, children, kbd, danger }: { onClick: () => void; children:
 
 function Zoom() {
   const pct = useSyncExternalStore(subscribeView, viewZoomPct);
-  return <button className="zoom-pct" onClick={() => bridge.resetView?.()} title={tr("Reset zoom to 100%")} aria-label={tr('Zoom {pct}%. Click to reset to 100%', { pct })}>{pct}%</button>;
+  return <Tip label={tr("Reset zoom to 100%")}><GButton variant="ghost" className="gl-tb zoom-pct" aria-label={tr('Zoom {pct}%. Click to reset to 100%', { pct })} onClick={() => bridge.resetView?.()}>{pct}%</GButton></Tip>;
 }
 
 export function Toolbar() {
@@ -88,10 +96,53 @@ export function Toolbar() {
   const sel = useStore((s) => s.selection);
   const st = useStore.getState();
   const [draft, setDraft] = useState<string | null>(null);
+  const mobile = useIsMobile();
+  if (mobile) {
+    // Phone / small tablet: only what is needed every few seconds stays on the bar (home, run controls); everything else is one tap away
+    // in a single grouped menu (Hick–Hyman), with 44 px targets and no horizontal scrolling.
+    return (
+      <header className="toolbar toolbar-m" role="toolbar" aria-label={tr("Main toolbar")}>
+        <GIconButton icon="home" label={tr("All programs")} onClick={goHome} className="gl-home" />
+        <div className="tb-group run-group" role="group" aria-label={tr("Execution")}>
+          {run === 'running'
+            ? <IconBtn icon="pause" label={tr("Pause (Space)")} onClick={pause} on tone="live" text={tr("Pause")} />
+            : <IconBtn icon="play" label={run === 'paused' ? tr("Resume (Space)") : tr("Run (Space)")} onClick={play} tone="go" text={run === 'paused' ? tr("Resume") : tr("Run")} />}
+          <IconBtn icon="step" label={tr("Step one tick (.)")} onClick={stepOnce} disabled={run === 'running'} />
+          <IconBtn icon="stop" label={tr("Stop and reset (Esc)")} onClick={stop} disabled={run === 'stopped'} />
+        </div>
+        <div className="tb-spacer" />
+        <div className="tb-group">
+          <Menu label={tr("More")} icon="more">
+            {(close) => (
+              <>
+                <MI onClick={() => { close(); newProgram(); }}>{tr("New program")}</MI>
+                <MI onClick={() => { close(); st.openDialog('projects'); }}>{tr("Open or import…")}</MI>
+                <MI onClick={() => { close(); saveToBrowser(); }}>{tr("Save in browser")}</MI>
+                <MI onClick={() => { close(); exportJSON(); }}>{tr("Export program file")}</MI>
+                <MI onClick={() => { close(); st.openDialog('templates'); }}>{tr("Example programs…")}</MI>
+                <div className="sep" role="separator" />
+                <MI onClick={() => { close(); st.undo(); }}>{tr("Undo (Ctrl/⌘+Z)")}</MI>
+                <MI onClick={() => { close(); st.redo(); }}>{tr("Redo (Ctrl/⌘+Shift+Z)")}</MI>
+                <MI onClick={() => { close(); bridge.fit?.(); }}>{tr("Fit program in view (F)")}</MI>
+                <MI onClick={() => { close(); st.setSettings({ minimap: !settings.minimap }); }}>{tr("Toggle overview map")}</MI>
+                <div className="sep" role="separator" />
+                <MI onClick={() => { close(); st.setUi({ lib: !ui.lib, insp: ui.lib ? ui.insp : false }); }}>{tr("Toggle module library")}</MI>
+                <MI onClick={() => { close(); st.setUi({ insp: !ui.insp, lib: ui.insp ? ui.lib : false }); }}>{tr("Toggle inspector")}</MI>
+                <MI onClick={() => { close(); useGosling.getState().toggle(); }}>Gosling</MI>
+                <MI onClick={() => { close(); st.openDialog('docs'); }}>{tr("Docs")}</MI>
+                <MI onClick={() => { close(); st.openDialog('share'); }}>{tr("Share")}</MI>
+                <MI onClick={() => { close(); st.openDialog('settings'); }}>{tr("Settings")}</MI>
+              </>
+            )}
+          </Menu>
+        </div>
+      </header>
+    );
+  }
   return (
     <header className="toolbar" role="toolbar" aria-label={tr("Main toolbar")}>
       <div className="tb-group brand">
-        <svg className="logo" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="3.5" width="19" height="17" rx="5" fill="none" stroke="#2fd9cf" strokeWidth="1.5" /><circle cx="8.5" cy="12" r="1.7" fill="#ff2a2a" /><path d="M11 12h4.5M15.5 12v4" stroke="#fff" strokeWidth="1.4" fill="none" /></svg>
+        <Tip label={tr("All programs")}><GButton variant="ghost" size="icon" className="gl-tb gl-home" aria-label={tr("All programs")} onClick={goHome}><svg className="logo" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="3.5" width="19" height="17" rx="5" fill="none" stroke="#2fd9cf" strokeWidth="1.5" /><circle cx="8.5" cy="12" r="1.7" fill="#ff2a2a" /><path d="M11 12h4.5M15.5 12v4" stroke="#fff" strokeWidth="1.4" fill="none" /></svg></GButton></Tip>
         <span className="wordmark" aria-label="Nicque">Nic<i>que</i></span>
         <input className="prog-name" value={draft ?? name} aria-label={tr("Program name")} maxLength={80} spellCheck={false} title={name}
           onChange={(e) => setDraft(e.target.value)} onBlur={() => { if (draft !== null) rename(draft); setDraft(null); }} onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') { setDraft(null); (e.target as HTMLInputElement).blur(); } }} />

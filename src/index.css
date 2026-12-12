@@ -1,4 +1,5 @@
-@import "tailwindcss";
+/* Liquid Glass UI (shadcn registry) — pulls in Tailwind once; its tokens live in glass/glass.css */
+@import "./glass/glass.css";
 
 /* Typeface: "TT Autonomous" is commercially licensed and cannot be embedded. It is requested first (used if installed
    on the device); JetBrains Mono (SIL OFL 1.1) is bundled as the fallback. */

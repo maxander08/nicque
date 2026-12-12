@@ -4,6 +4,8 @@ import { createRoot } from "react-dom/client";
 import "./ui/tokens.css";
 import "./index.css";
 import App from "./App";
+import { LiquidGlassProvider } from "@/components/ui/liquid-glass-provider";
+import { TooltipProvider } from "@/components/ui/tooltip";
 // File Converter actor: registers the browser-side conversion runner.
 import "./runtime/convert";
 // Map and Globe: registers the place look-up (OpenStreetMap Nominatim).
@@ -26,10 +28,16 @@ import "./ui/geometry.css";
 // Docs rhythm: one measure, one spacing scale and concentric corners for the Docs window (guidelines in the file header, checked by docs-rhythm.test.ts).
 import "./ui/docs/docs-rhythm.css";
 // Typography layer: loaded after everything else. Single source of every font stack; Chinese = Noto Sans SC / TC only.
+// Glass shell layer: neutral black/graphite tokens + Liquid Glass control geometry for the application chrome only (never nodes).
+import "./ui/glass/glass-shell.css";
 import "./ui/typography.css";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <App />
+    <LiquidGlassProvider defaultTint="regular" accent="#e4e4e4" storageKey={false}>
+      <TooltipProvider>
+        <App />
+      </TooltipProvider>
+    </LiquidGlassProvider>
   </StrictMode>
 );

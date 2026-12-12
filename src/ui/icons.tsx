@@ -6,6 +6,8 @@ const P: Record<string, string> = {
   undo: 'M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3',
   redo: 'M15 14l5-5-5-5M20 9H10a6 6 0 0 0 0 12h3',
   plus: 'M12 5v14M5 12h14',
+  home: 'M4 11l8-7 8 7M6 10v10h12V10M10 20v-6h4v6',
+  more: 'M5 12h.01M12 12h.01M19 12h.01',
   minus: 'M5 12h14',
   fit: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5',
   focus: 'M12 8v8M8 12h8M3 12a9 9 0 1 0 18 0 9 9 0 0 0-18 0',

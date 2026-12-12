@@ -2,7 +2,7 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import { Icon } from './icons';
 import { tr } from '../i18n';
 
-export function Modal({ title, onClose, children, wide, full, label, actions }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean; /** Nearly the whole window, for content that needs room. */ full?: boolean; label?: string; /** Buttons placed in the header, left of the close button. */ actions?: ReactNode }) {
+export function Modal({ title, onClose, children, wide, full, label, actions, compact }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean; /** Nearly the whole window, for content that needs room. */ full?: boolean; label?: string; /** Buttons placed in the header, left of the close button. */ actions?: ReactNode; /** Windowed compact size for a `full` dialog (the large size is the default). */ compact?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const prev = useRef<Element | null>(null);
   useEffect(() => {
@@ -25,7 +25,7 @@ export function Modal({ title, onClose, children, wide, full, label, actions }: 
   }, [onClose]);
   return (
     <div className="overlay" onPointerDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div ref={ref} className={`modal ${wide ? 'wide' : ''} ${full ? 'full' : ''}`} role="dialog" aria-modal="true" aria-label={label ?? title} tabIndex={-1}>
+      <div ref={ref} className={`modal ${wide ? 'wide' : ''} ${full ? 'full' : ''} ${compact ? 'compact' : ''}`} role="dialog" aria-modal="true" aria-label={label ?? title} tabIndex={-1}>
         <div className="modal-head"><h2>{title}</h2><div className="modal-actions">{actions}<button className="icon-btn" aria-label={tr("Close dialog")} onClick={onClose}><Icon name="close" size={16} /></button></div></div>
         <div className="modal-body">{children}</div>
       </div>

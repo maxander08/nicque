@@ -9,16 +9,20 @@ import { speakMessage, useGoslingVoice, voiceErrorText, type VoicePhase } from '
 import './gosling.css';
 
 /** Toolbar button. */
+import { GButton, Tip } from '../ui/glass/kit';
+
 export function GoslingButton() {
   useStore((s) => s.settings.language);
   const open = useGosling((s) => s.open);
   const toggle = useGosling((s) => s.toggle);
   const tip = tr('Gosling, your copilot (Ctrl/⌘+J)');
   return (
-    <button type="button" className={`tb-btn g-tb${open ? ' on' : ''}`} onClick={toggle} aria-pressed={open} aria-label={tip} title={tip}>
-      <span className="tb-text g-tb-text">Gosling</span>
-      <span className="g-tb-short" aria-hidden="true">G</span>
-    </button>
+    <Tip label={tip}>
+      <GButton type="button" variant="ghost" className="gl-tb gl-text g-tb" data-on={open ? 'true' : undefined} onClick={toggle} aria-pressed={open} aria-label={tip}>
+        <span className="tb-text g-tb-text">Gosling</span>
+        <span className="g-tb-short" aria-hidden="true">G</span>
+      </GButton>
+    </Tip>
   );
 }
 
