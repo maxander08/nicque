@@ -31,6 +31,8 @@ import "./ui/docs/docs-rhythm.css";
 // Glass shell layer: neutral black/graphite tokens + Liquid Glass control geometry for the application chrome only (never nodes).
 import "./ui/glass/glass-shell.css";
 import "./ui/typography.css";
+// Standardization layer: grabbers, the fixed toolbar, windowed Display sizes, selected-segment treatment. Never touches fonts, nodes or pins.
+import "./ui/standard.css";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

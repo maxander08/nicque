@@ -44,8 +44,6 @@ button { cursor: pointer; }
 .toolbar { flex: none; height: 46px; display: flex; align-items: center; gap: 6px; padding: 0 10px; background: #050505; border-bottom: 1px solid var(--line); overflow-x: auto; overflow-y: visible; scrollbar-width: none; position: relative; z-index: 40; }
 .toolbar::-webkit-scrollbar { display: none; }
 .tb-group { display: flex; align-items: center; gap: 2px; flex: none; }
-.tb-group + .tb-group::before { content: ""; width: 1px; height: 18px; background: var(--line); margin: 0 6px; }
-.tb-group.brand::before { display: none; }
 .tb-spacer { flex: 1; min-width: 4px; }
 .logo { flex: none; margin-right: 4px; }
 .prog-name { width: clamp(110px, 18vw, 240px); height: 30px; padding: 0 8px; background: transparent; border: 1px solid transparent; border-radius: 7px; font-weight: 500; text-overflow: ellipsis; transition: background var(--dur-micro), border-color var(--dur-micro); }
@@ -84,10 +82,6 @@ button { cursor: pointer; }
 .side.left .panel { border-right: 1px solid var(--line); }
 .side.right .panel { border-left: 1px solid var(--line); }
 .panel-scroll { flex: 1; overflow-y: auto; overflow-x: hidden; min-height: 0; padding-bottom: 12px; animation: fade-in var(--dur-micro) both; }
-.resizer { position: absolute; top: 0; bottom: 0; width: 9px; cursor: col-resize; z-index: 6; touch-action: none; }
-.resizer.left { right: -4px; } .resizer.right { left: -4px; }
-.resizer::after { content: ""; position: absolute; top: 0; bottom: 0; left: 4px; width: 1px; background: var(--acc); opacity: 0; transition: opacity var(--dur-micro); }
-.resizer:hover::after, .resizer:focus-visible::after { opacity: 0.7; }
 .tabs { display: flex; flex: 1; }
 .panel-head { display: flex; border-bottom: 1px solid var(--line); }
 .tabs button { flex: 1; height: 38px; background: none; border: 0; border-bottom: 2px solid transparent; color: var(--dim); transition: color var(--dur-micro), border-color var(--dur-micro); }
@@ -399,7 +393,7 @@ fieldset.driven { margin: 0; padding: 0; border: 0; min-width: 0; opacity: 0.5; 
 @media (pointer: coarse) {
   .tb-btn { min-width: 40px; height: 40px; } .toolbar { height: 52px; } .btn { height: 38px; } .btn.sm { height: 34px; } .icon-btn { width: 36px; height: 36px; }
   .menu-pop button { padding: 12px 12px; } .tabs button { height: 44px; } .toggle { width: 44px; height: 26px; } .toggle i { width: 20px; height: 20px; } .toggle.on i { transform: translateX(18px); }
-  .num-field input[type="range"] { height: 30px; } .resizer { width: 16px; }
+  .num-field input[type="range"] { height: 30px; }
 }
 @media (prefers-reduced-motion: reduce) { html:not(.full-motion) * { scroll-behavior: auto !important; } }
 

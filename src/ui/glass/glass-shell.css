@@ -78,7 +78,7 @@
 
 /* Focus: one indicator everywhere in the chrome */
 .toolbar :focus-visible, .statusbar :focus-visible, .panel :focus-visible, .modal :focus-visible, .menu-pop :focus-visible,
-.toasts :focus-visible, .g-panel :focus-visible, .wl :focus-visible, .resizer:focus-visible {
+.toasts :focus-visible, .g-panel :focus-visible, .wl :focus-visible {
   outline: 2px solid rgb(255 255 255 / 0.9); outline-offset: 2px;
 }
 
@@ -180,7 +180,6 @@
 .side { padding: var(--g-gutter); background: #000; }
 .side.left { padding-right: 0; } .side.right { padding-left: 0; }
 .side > .panel { height: 100%; border-radius: var(--r-surface); border: 1px solid var(--g-line-2); background: rgb(13 13 13 / 0.96); box-shadow: var(--g-hi); overflow: hidden; }
-.resizer::after { background: rgb(255 255 255 / 0.5); }
 .minimap { border-radius: var(--r-m); border: 1px solid var(--g-line-2); }
 
 /* ───────────────────────── Shared building blocks (new glass components) ───────────────────────── */
@@ -224,6 +223,5 @@
   .side > * { pointer-events: auto; }
   .side.left { left: 0; padding-right: var(--g-gutter); } .side.right { right: 0; padding-left: var(--g-gutter); }
   .side > .panel { box-shadow: var(--g-shadow), var(--g-hi); background: rgb(13 13 13 / 0.97); }
-  .side .resizer { display: none; }
   .statusbar { padding-bottom: max(0px, env(safe-area-inset-bottom)); }
 }

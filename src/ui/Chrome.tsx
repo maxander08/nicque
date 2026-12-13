@@ -13,7 +13,19 @@ import { tr } from '../i18n';
 import { GoslingButton } from '../gosling/Gosling';
 import { GButton, GIconButton, Tip } from './glass/kit';
 import { goHome } from './welcome/home';
-import { useIsMobile } from '@/hooks/use-mobile';
+
+/** Below this width the full ribbon cannot fit even icon-only, so the toolbar uses its phone / tablet layout. The ribbon never scrolls. */
+const TOOLBAR_COMPACT_QUERY = '(max-width: 999px)';
+function useCompactToolbar() {
+  const [c, setC] = useState(() => typeof matchMedia === 'function' && matchMedia(TOOLBAR_COMPACT_QUERY).matches);
+  useEffect(() => {
+    const mq = matchMedia(TOOLBAR_COMPACT_QUERY);
+    const h = () => setC(mq.matches);
+    mq.addEventListener('change', h); h();
+    return () => mq.removeEventListener('change', h);
+  }, []);
+  return c;
+}
 import { useGosling } from '../gosling/store';
 
 function IconBtn({ icon, label, onClick, disabled, on, text, tone }: { icon: string; label: string; onClick: () => void; disabled?: boolean; on?: boolean; danger?: boolean; text?: string; tone?: string }) {
@@ -96,7 +108,7 @@ export function Toolbar() {
   const sel = useStore((s) => s.selection);
   const st = useStore.getState();
   const [draft, setDraft] = useState<string | null>(null);
-  const mobile = useIsMobile();
+  const mobile = useCompactToolbar();
   if (mobile) {
     // Phone / small tablet: only what is needed every few seconds stays on the bar (home, run controls); everything else is one tap away
     // in a single grouped menu (Hick–Hyman), with 44 px targets and no horizontal scrolling.

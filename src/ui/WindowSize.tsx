@@ -1,5 +1,5 @@
 // Window size controls shared by every full-size view window (Display, Image, Meter, Place).
-//   · "Enlarge / Shrink window"  toggles the dialog between its large and compact windowed size
+//   · "Enlarge / Shrink window"  toggles the dialog between its windowed size (the default) and the large size
 //   · "Toggle full screen"       the browser's real full screen for the window
 // Pressing Shrink while in browser full screen leaves full screen AND shrinks, so the control always does what its label says.
 import { useCallback, useEffect, useState } from 'react';
@@ -11,7 +11,8 @@ import { tr } from '../i18n';
 const toast = (m: string, k: 'ok' | 'info' | 'error' = 'ok') => useStore.getState().toast(m, k);
 
 export function useWindowSize() {
-  const [compact, setCompact] = useState(false);
+  // Full-size views open windowed (880 × 600, bounded by the viewport); Enlarge fills the viewport.
+  const [compact, setCompact] = useState(true);
   const [fs, setFs] = useState(false);
   useEffect(() => {
     const h = () => setFs(!!document.fullscreenElement);

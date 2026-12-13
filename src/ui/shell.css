@@ -59,7 +59,6 @@
 /* ---------- toolbar ---------- */
 .toolbar { height: 40px; gap: 4px; padding: 0 8px; background: var(--chrome); border-bottom: 1px solid var(--hair); font-size: 12px; }
 .tb-group { gap: 1px; }
-.tb-group + .tb-group::before { height: 16px; background: var(--hair2); margin: 0 7px; }
 .logo { margin: 0 2px 0 4px; }
 .prog-name { height: 28px; padding: 0 7px; border-radius: var(--r-m); font-size: 13px; font-weight: 500; letter-spacing: 0; }
 .prog-name:hover { background: var(--hover); }
@@ -127,7 +126,6 @@
 .tpl-grid { gap: 0 20px; border-bottom: 1px solid var(--hair); }
 .tpl { padding: 12px 6px 14px; }
 
-.resizer::after { background: var(--ink2); }
 
 /* ---------- inspector ---------- */
 .ihead { padding: 14px 12px 4px; }

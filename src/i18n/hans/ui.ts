@@ -331,6 +331,8 @@ export const ui: Record<string, string> = {
   'Language set to {name}.': '语言已设为 {name}。',
   'Done.': '完成。',
   'Resize library': '调整模块库宽度',
+  'Drag to resize. Drag further to hide.': '拖动以调整宽度，继续拖动可隐藏。',
+  'Drag to show, or press Enter.': '拖动以显示，或按 Enter。',
   'Resize inspector': '调整检查器宽度',
 
   // actions & toasts
@@ -484,7 +486,7 @@ export const ui: Record<string, string> = {
   'Rename': '重命名',
   'Renamed to “{name}”.': '已重命名为“{name}”。',
   'Visual programming environment': '可视化编程环境',
-  'Wire ideas into living programs.': '把想法连成会运行的程序。',
+  'Wire modules together and watch them run.': '把模块连起来，看它们运行。',
   'Connect sensors, nuclei and behaviors on a canvas, press Run, and watch the signals travel. Every number keeps its exact digits.': '在画布上连接传感器、神经核和行为，按下运行，观看信号流动。每个数字都保留其精确位数。',
   'Everything stays on this device. No account, no upload.': '一切都留在此设备上。无需账户，不上传。',
   'Continue where you left off': '从上次离开的地方继续',

@@ -30,7 +30,6 @@
 /* ── Toolbar ─────────────────────────────────────────────────────────────── */
 .toolbar { height: var(--tb-h); padding: 0 var(--s-3); gap: var(--s-1); }
 .tb-group { gap: var(--s-1); }
-.tb-group + .tb-group::before { height: var(--s-4); margin: 0 var(--s-2); }
 .logo { margin: 0 var(--s-2) 0 0; }
 .wordmark { margin-right: var(--s-3); font-size: var(--fs-lg); }
 .prog-name { height: var(--ctl); padding: 0 var(--s-2) 0 var(--s-3); font-size: var(--fs-md); }

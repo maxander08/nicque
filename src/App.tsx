@@ -17,23 +17,31 @@ import { Gosling } from './gosling/Gosling';
 import { useGosling } from './gosling/store';
 import { Welcome } from './ui/welcome/Welcome';
 import { enterWorkspace, goHome, isHome, useHome } from './ui/welcome/home';
+import { Grabber } from './ui/Grabber';
+import { clampPanel } from './ui/panels';
+import { useIsMobile } from '@/hooks/use-mobile';
 
-function Resizer({ side }: { side: 'left' | 'right' }) {
+/** Both docked panels use the same Grabber and the same limits (ui/panels.ts). */
+function PanelGrabber({ side }: { side: 'left' | 'right' }) {
   const setUi = useStore((s) => s.setUi);
-  const w = useStore((s) => (side === 'left' ? s.ui.libW : s.ui.inspW));
-  const key = side === 'left' ? 'libW' : 'inspW';
-  const clamp = (v: number) => Math.max(220, Math.min(520, v));
-  const down = (e: React.PointerEvent) => {
-    e.preventDefault();
-    const x0 = e.clientX, w0 = w;
-    const move = (ev: PointerEvent) => setUi({ [key]: clamp(w0 + (side === 'left' ? ev.clientX - x0 : x0 - ev.clientX)) } as any);
-    const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); };
-    window.addEventListener('pointermove', move);
-    window.addEventListener('pointerup', up);
-  };
+  const ui = useStore((s) => s.ui);
+  const mobile = useIsMobile();
+  const open = side === 'left' ? ui.lib : ui.insp;
+  const width = side === 'left' ? ui.libW : ui.inspW;
+  const other = side === 'left' ? (ui.insp ? ui.inspW : 0) : (ui.lib ? ui.libW : 0);
+  const wKey = side === 'left' ? 'libW' : 'inspW';
+  const oKey = side === 'left' ? 'lib' : 'insp';
+  // One persistent element per panel: it rides the panel's inner edge while open and sits on the window edge while hidden,
+  // so a drag that shows the panel carries on uninterrupted (a remount would drop the pointer capture).
   return (
-    <div className={`resizer ${side}`} role="separator" aria-orientation="vertical" aria-label={tr(side === 'left' ? 'Resize library' : 'Resize inspector')} aria-valuenow={w} aria-valuemin={220} aria-valuemax={520} tabIndex={0}
-      onPointerDown={down} onKeyDown={(e) => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); const d = (e.key === 'ArrowRight' ? 1 : -1) * (side === 'left' ? 1 : -1) * 16; setUi({ [key]: clamp(w + d) } as any); } }} />
+    <div className="grabber-rail" data-side={side} style={{ ['--w' as string]: `${width}px`, ...(open ? {} : { ['--w' as string]: '0px' }) }}>
+    <Grabber
+      side={side} open={open} width={width} otherWidth={mobile ? 0 : other} resizable={!mobile}
+      label={tr(side === 'left' ? 'Resize library' : 'Resize inspector')}
+      onWidth={(w) => setUi({ [wKey]: w } as any)}
+      onOpen={(v) => setUi({ [oKey]: v } as any)}
+    />
+    </div>
   );
 }
 
@@ -96,6 +104,20 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey);
   }, [onKey]);
 
+  // Panels keep their limits when the window is resized: the workspace between them never drops below its minimum width.
+  useEffect(() => {
+    const fit = () => {
+      if (window.innerWidth < 768) return; // overlay sheets on phones keep their own width
+      const { ui: u, setUi } = useStore.getState();
+      const l = clampPanel('left', u.libW, window.innerWidth, u.insp ? u.inspW : 0);
+      const r = clampPanel('right', u.inspW, window.innerWidth, u.lib ? l : 0);
+      if (l !== u.libW || r !== u.inspW) setUi({ libW: l, inspW: r });
+    };
+    fit();
+    window.addEventListener('resize', fit);
+    return () => window.removeEventListener('resize', fit);
+  }, []);
+
   // expose for automated browser tests
   useEffect(() => { (window as any).__ns = { useStore, enterWorkspace, goHome, projects }; }, []);
 
@@ -108,7 +130,6 @@ export default function App() {
             {ui.lib && (
               <div className="side left" style={{ width: ui.libW }}>
                 <Library />
-                <Resizer side="left" />
               </div>
             )}
             <main className="stage">
@@ -117,10 +138,11 @@ export default function App() {
             </main>
             {ui.insp && (
               <div className="side right" style={{ width: ui.inspW }}>
-                <Resizer side="right" />
                 <Inspector />
               </div>
             )}
+            <PanelGrabber side="left" />
+            <PanelGrabber side="right" />
           </div>
           <StatusBar />
           <Gosling />

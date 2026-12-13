@@ -108,7 +108,7 @@ export const useStore = create<State>((set, get) => ({
   run: 'stopped',
   settings: sanitizeSettings(settingsStore.read(DEFAULT_SETTINGS)),
   userCompounds: userLibrary.read(),
-  ui: { lib: typeof window === 'undefined' || window.innerWidth > 900, insp: typeof window === 'undefined' || window.innerWidth > 1100, libW: 268, inspW: 316, libTab: 'modules', dialog: null, status: false },
+  ui: { lib: typeof window === 'undefined' || window.innerWidth > 900, insp: typeof window === 'undefined' || window.innerWidth > 1100, libW: 272, inspW: 316, libTab: 'modules', dialog: null, status: false },
   toasts: [],
   saveState: storageAvailable() ? 'saved' : 'unavailable',
 

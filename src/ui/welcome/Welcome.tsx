@@ -1,7 +1,7 @@
 // Welcome page + program manager. Every control here calls a real existing operation (store / storage / actions):
 // new, open, continue, rename, export, delete (with confirmation), import, examples, language. Nothing is mocked.
 import { useMemo, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Download, FolderOpen, LayoutGrid, Pencil, Plus, Search, Trash2, ArrowRight, Upload } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Download, FolderOpen, LayoutGrid, Pencil, Plus, Search, Trash2, Upload } from 'lucide-react';
 import { GButton, GIconButton as _unused, Tip } from '../glass/kit';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -172,8 +172,7 @@ export function Welcome() {
       <main className="wl-main">
         <section className="wl-hero" aria-labelledby="wl-h1">
           <div className="wl-copy">
-            <p className="wl-eyebrow">{tr('Visual programming environment')}</p>
-            <h1 id="wl-h1">{tr('Wire ideas into living programs.')}</h1>
+            <h1 id="wl-h1">{tr('Wire modules together and watch them run.')}</h1>
             <p className="wl-lead">{tr('Connect sensors, nuclei and behaviors on a canvas, press Run, and watch the signals travel. Every number keeps its exact digits.')}</p>
             <div className="wl-cta">
               <GButton variant="default" size="lg" onClick={startNew}><Plus />{tr('New program')}</GButton>
@@ -183,14 +182,14 @@ export function Welcome() {
           </div>
 
           <aside className="wl-continue" aria-label={tr('Continue where you left off')}>
-            <p className="wl-eyebrow">{tr('Continue where you left off')}</p>
+            <p className="wl-label">{tr('Continue where you left off')}</p>
             <Preview graph={project.graph} />
             <div className="wl-continue-foot">
               <div className="wl-continue-meta">
                 <h2 title={project.name}>{project.name}</h2>
                 <p>{tr('{n} modules · {m} links', { n: nodes, m: links })} · {saveState === 'saved' ? tr('Autosaved') : saveState === 'unsaved' ? tr('Saving…') : tr('Storage isn’t available. Export to keep your work.')}</p>
               </div>
-              <GButton variant="default" onClick={enterWorkspace}>{tr('Open')}<ArrowRight /></GButton>
+              <GButton variant="default" onClick={enterWorkspace}>{tr('Open')}</GButton>
             </div>
           </aside>
         </section>
@@ -222,9 +221,8 @@ export function Welcome() {
             <div className="wl-empty"><Search aria-hidden="true" /><p>{tr('No saved program matches “{q}”.', { q })}</p></div>
           ) : (
             <ol className="wl-list" start={cur * PAGE + 1}>
-              {rows.map((p, i) => (
+              {rows.map((p) => (
                 <li key={p.id} className="wl-row">
-                  <span className="wl-num" aria-hidden="true">{String(cur * PAGE + i + 1).padStart(2, '0')}</span>
                   <button type="button" className="wl-open" onClick={() => openSaved(p)}>
                     <b>{p.name}</b>
                     <span>{tr('{n} modules · {date}', { n: p.nodes, date: fmt(p.modified) })}</span>
