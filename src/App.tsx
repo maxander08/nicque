@@ -4,7 +4,6 @@ import { bridge, useStore } from './state/store';
 import { autosave, projects } from './state/storage';
 import { saveToBrowser } from './state/actions';
 import { pause, play, stepOnce, stop } from './runtime/session';
-import { applyMotionPreference } from './ui/motion';
 import { Canvas } from './ui/Canvas';
 import { Library } from './ui/Library';
 import { Inspector } from './ui/Inspector';
@@ -55,15 +54,6 @@ export default function App() {
   useEffect(() => { if (pid.current !== project.id) { pid.current = project.id; enterWorkspace(); } }, [project.id]);
   // Variables are global: the names defined in the program are known before any setting below is drawn.
   useMemo(() => syncDeclared(project.graph), [project.graph]);
-
-  // motion preference
-  useEffect(() => {
-    applyMotionPreference(settings.motion);
-    const mq = matchMedia('(prefers-reduced-motion: reduce)');
-    const h = () => applyMotionPreference(useStore.getState().settings.motion);
-    mq.addEventListener?.('change', h);
-    return () => mq.removeEventListener?.('change', h);
-  }, [settings.motion]);
 
   // autosave (debounced)
   const timer = useRef(0);

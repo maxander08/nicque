@@ -23,6 +23,7 @@ import { ImageCanvas } from './NodeView';
 import { GlobeView, MapView } from './PlaceViews';
 import { SeriesPlot, seriesFacts } from './SeriesPlot';
 import type { FileSeries } from '../core/meterseries';
+import { Button } from './glass/kit';
 
 const toast = (m: string, k: 'ok' | 'info' | 'error' = 'ok') => useStore.getState().toast(m, k);
 
@@ -172,7 +173,7 @@ export function PlaceWindow({ kind, onClose }: { kind: 'map' | 'globe'; onClose:
         <div className="pw-bar">
           <span className="pw-meta" aria-live="polite">{place ? `${placeLabel(place, getLang())} · ${fmtCoords(place.lat, place.lon)}` : view.state === 'loading' ? tr('Looking up the place…') : running ? tr('No place to show yet.') : tr('Press Run to show a place.')}</span>
           <span className="pw-spacer" />
-          {place && <button type="button" className="btn sm" onClick={copy}><Icon name="copy" size={13} />{tr('Copy coordinates')}</button>}
+          {place && <Button type="button" size="sm" onClick={copy}><Icon name="copy" size={13} />{tr('Copy coordinates')}</Button>}
         </div>
         <div className="pw-stage place-stage">
           {kind === 'map'

@@ -1,4 +1,4 @@
-import { Select } from './controls';
+import { Select, Button, TextField, TextArea, Pressable, Switch } from './glass/kit';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import qrcode from 'qrcode-generator';
 import { TEMPLATES } from '../core/library';
@@ -8,6 +8,7 @@ import { storageAvailable, projects, clearAll } from '../state/storage';
 import { SPEED_CHOICES, TICK_CHOICES, useStore } from '../state/store';
 import { exportJSON, importCode, importFile, openWithBackup, openTemplate, download, fileSlug } from '../state/actions';
 import { Canvas } from './Canvas';
+import { useAppearance } from './appearance';
 import { Modal } from './Modal';
 import { ProjectorWindow } from './ProjectorWindow';
 import { ImageWindow, MeterWindow, PlaceWindow } from './ViewWindows';
@@ -20,7 +21,7 @@ function Confirm({ onClose }: { onClose: () => void }) {
   return (
     <Modal title={a.title} onClose={onClose}>
       <p className="prose">{a.body}</p>
-      <div className="btn-row end"><button className="btn" onClick={onClose}>{tr("Cancel")}</button><button data-autofocus className={`btn ${a.danger ? 'danger solid' : 'primary'}`} onClick={() => { onClose(); a.onConfirm(); }}>{a.confirm}</button></div>
+      <div className="btn-row end"><Button  onClick={onClose}>{tr("Cancel")}</Button><Button data-autofocus variant={a.danger ? 'destructive' : 'default'} onClick={() => { onClose(); a.onConfirm(); }}>{a.confirm}</Button></div>
     </Modal>
   );
 }
@@ -31,8 +32,8 @@ function Group({ onClose }: { onClose: () => void }) {
   return (
     <Modal title={tr("Group as compound")} onClose={onClose}>
       <p className="prose">{tr(ids.length === 1 ? "{n} module will be wrapped into one reusable compound. Connections that cross its edge become its inputs and outputs." : "{n} modules will be wrapped into one reusable compound. Connections that cross its edge become its inputs and outputs.", { n: ids.length })}</p>
-      <div className="field"><label htmlFor="gname">{tr("Name")}</label><input id="gname" data-autofocus type="text" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { onClose(); useStore.getState().groupSelection(name); } }} /></div>
-      <div className="btn-row end"><button className="btn" onClick={onClose}>{tr("Cancel")}</button><button className="btn primary" onClick={() => { onClose(); useStore.getState().groupSelection(name); }}>{tr("Create compound")}</button></div>
+      <div className="field"><label htmlFor="gname">{tr("Name")}</label><TextField id="gname" data-autofocus type="text" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { onClose(); useStore.getState().groupSelection(name); } }} /></div>
+      <div className="btn-row end"><Button  onClick={onClose}>{tr("Cancel")}</Button><Button variant="default" onClick={() => { onClose(); useStore.getState().groupSelection(name); }}>{tr("Create compound")}</Button></div>
     </Modal>
   );
 }
@@ -44,9 +45,9 @@ function Templates({ onClose }: { onClose: () => void }) {
       <ul className="tpl-grid">
         {TEMPLATES.map((t) => (
           <li key={t.id}>
-            <button className="tpl" onClick={() => openTemplate(t)}>
+            <Pressable className="tpl" onClick={() => openTemplate(t)}>
               <b>{tr(t.name)}</b><span>{tr(t.summary)}</span><i><u>{tr("Expected:")}</u> {tr(t.expect)}</i>
-            </button>
+            </Pressable>
           </li>
         ))}
       </ul>
@@ -67,19 +68,19 @@ function Projects({ onClose }: { onClose: () => void }) {
         <ul className="saved-list">
           {list.map((p) => (
             <li key={p.id}>
-              <button className="saved-open" onClick={() => { const pr = projects.load(p.id); if (pr) { openWithBackup(pr, tr('Opened “{name}”.', { name: pr.name })); onClose(); } else st.toast(tr("That saved program is damaged, so it couldn’t be opened."), 'error'); }}>
+              <Pressable className="saved-open" onClick={() => { const pr = projects.load(p.id); if (pr) { openWithBackup(pr, tr('Opened “{name}”.', { name: pr.name })); onClose(); } else st.toast(tr("That saved program is damaged, so it couldn’t be opened."), 'error'); }}>
                 <b>{p.name}</b><span>{tr("{n} modules · {date}", { n: p.nodes, date: new Date(p.modified).toLocaleString() })}</span>
-              </button>
-              <button className="icon-btn" aria-label={tr('Delete saved program {name}', { name: p.name })} onClick={() => { projects.remove(p.id); setList(projects.list()); }}><Icon name="trash" size={14} /></button>
+              </Pressable>
+              <Button variant="ghost" size="icon" aria-label={tr('Delete saved program {name}', { name: p.name })} onClick={() => { projects.remove(p.id); setList(projects.list()); }}><Icon name="trash" size={14} /></Button>
             </li>
           ))}
         </ul>
       )}
       <h3 className="sec">{tr("Import")}</h3>
-      <div className="btn-row"><button className="btn" onClick={() => file.current?.click()}><Icon name="open" size={14} />{tr("Choose program file…")}</button>
+      <div className="btn-row"><Button  onClick={() => file.current?.click()}><Icon name="open" size={14} />{tr("Choose program file…")}</Button>
         <input ref={file} type="file" accept=".json,.txt,application/json,text/plain" hidden onChange={async (e) => { const f = e.target.files?.[0]; if (f && (await importFile(f))) onClose(); e.target.value = ''; }} /></div>
-      <div className="field"><label htmlFor="icode">{tr("Or paste a share code")}</label><textarea id="icode" className="mono" rows={3} value={code} placeholder={tr("NS1.…")} spellCheck={false} onChange={(e) => setCode(e.target.value)} /></div>
-      <div className="btn-row end"><button className="btn primary" disabled={!code.trim()} onClick={() => { if (importCode(code)) onClose(); }}>{tr("Import code")}</button></div>
+      <div className="field"><label htmlFor="icode">{tr("Or paste a share code")}</label><TextArea id="icode" className="mono" rows={3} value={code} placeholder={tr("NS1.…")} spellCheck={false} onChange={(e) => setCode(e.target.value)} /></div>
+      <div className="btn-row end"><Button variant="default" disabled={!code.trim()} onClick={() => { if (importCode(code)) onClose(); }}>{tr("Import code")}</Button></div>
     </Modal>
   );
 }
@@ -126,11 +127,11 @@ function Share({ onClose }: { onClose: () => void }) {
         <div>
           <h3 className="sec">{tr("Share code")}</h3>
           <p className="prose">{tr("The whole program, compressed into text. Anyone can paste it into Import to get a copy.")}</p>
-          <textarea id="scode" className="mono code" readOnly rows={6} value={code} aria-label={tr("Share code")} onFocus={(e) => e.currentTarget.select()} />
+          <TextArea id="scode" className="mono code" readOnly rows={6} value={code} aria-label={tr("Share code")} onFocus={(e) => e.currentTarget.select()} />
           <div className="btn-row">
-            <button className="btn primary" data-autofocus onClick={copy}><Icon name={copied ? 'check' : 'copy'} size={14} />{copied ? tr("Copied") : tr("Copy code")}</button>
-            <button className="btn" onClick={() => { exportJSON(); }}><Icon name="save" size={14} />{tr("Export file")}</button>
-            <button className="btn" onClick={() => download(`${fileSlug(project.name)}.nscode.txt`, code, 'text/plain')}>{tr("Download code")}</button>
+            <Button variant="default" data-autofocus onClick={copy}><Icon name={copied ? 'check' : 'copy'} size={14} />{copied ? tr("Copied") : tr("Copy code")}</Button>
+            <Button  onClick={() => { exportJSON(); }}><Icon name="save" size={14} />{tr("Export file")}</Button>
+            <Button  onClick={() => download(`${fileSlug(project.name)}.nscode.txt`, code, 'text/plain')}>{tr("Download code")}</Button>
           </div>
           <p className="stat-line">{tr("{c} characters · {n} modules", { c: code.length, n: Object.keys(project.graph.nodes).length })}</p>
           <dl className="integrity">
@@ -145,8 +146,8 @@ function Share({ onClose }: { onClose: () => void }) {
         </div>
       </div>
       <h3 className="sec">{tr("Import a code")}</h3>
-      <div className="field"><textarea className="mono" rows={2} value={paste} placeholder={tr("Paste a share code (NS1.…)")} aria-label={tr("Paste share code to import")} spellCheck={false} onChange={(e) => setPaste(e.target.value)} /></div>
-      <div className="btn-row end"><button className="btn" disabled={!paste.trim()} onClick={() => { if (importCode(paste)) onClose(); }}>{tr("Import as new program")}</button></div>
+      <div className="field"><TextArea className="mono" rows={2} value={paste} placeholder={tr("Paste a share code (NS1.…)")} aria-label={tr("Paste share code to import")} spellCheck={false} onChange={(e) => setPaste(e.target.value)} /></div>
+      <div className="btn-row end"><Button  disabled={!paste.trim()} onClick={() => { if (importCode(paste)) onClose(); }}>{tr("Import as new program")}</Button></div>
     </Modal>
   );
 }
@@ -155,25 +156,27 @@ function Settings({ onClose }: { onClose: () => void }) {
   const s = useStore((x) => x.settings);
   const set = useStore((x) => x.setSettings);
   const st = useStore.getState();
+  const { systemReduced } = useAppearance();
   return (
     <Modal title={tr("Workspace settings")} onClose={onClose}>
       <h3 className="sec first">{tr("Language")}</h3>
       <div className="lang-grid" role="radiogroup" aria-label={tr("Interface language")}>
         {LANGS.map((l) => (
-          <button key={l.code} type="button" role="radio" aria-checked={s.language === l.code} lang={l.tag} className={`lang-opt ${s.language === l.code ? 'on' : ''}`} onClick={() => set({ language: l.code })}>
+          <Pressable key={l.code} type="button" role="radio" aria-checked={s.language === l.code} lang={l.tag} className={`lang-opt ${s.language === l.code ? 'on' : ''}`} onClick={() => set({ language: l.code })}>
             <b>{l.native}</b><span className="mono">{l.tag}</span>
-          </button>
+          </Pressable>
         ))}
       </div>
       <p className="doc">{tr("Changes the language of the whole editor, and this browser remembers it. A Set Language module (library → Workspace Settings) can switch it from inside a program.")}</p>
       <h3 className="sec">{tr("Workspace")}</h3>
-      <div className="field inline"><label htmlFor="s-snap">{tr("Snap modules to the grid")}</label><button id="s-snap" role="switch" aria-checked={s.snap} className={`toggle ${s.snap ? 'on' : ''}`} onClick={() => set({ snap: !s.snap })}><i /></button><p className="doc">{tr("While dragging, a dashed outline shows where the module will settle.")}</p></div>
-      <div className="field inline"><label htmlFor="s-map">{tr("Overview map")}</label><button id="s-map" role="switch" aria-checked={s.minimap} className={`toggle ${s.minimap ? 'on' : ''}`} onClick={() => set({ minimap: !s.minimap })}><i /></button></div>
-      <div className="field inline"><label htmlFor="s-pins">{tr("Setting pin names")}</label><button id="s-pins" role="switch" aria-checked={s.pinLabels} className={`toggle ${s.pinLabels ? 'on' : ''}`} onClick={() => set({ pinLabels: !s.pinLabels })}><i /></button><p className="doc">{tr("While a module is highlighted (pointed at, or selected with a tap), each of its setting pins shows what it’s for.")}</p></div>
-      <div className="field inline"><label htmlFor="s-tp">{tr("Connected services")}</label><button id="s-tp" role="switch" aria-checked={s.thirdParty} className={`toggle ${s.thirdParty ? 'on' : ''}`} onClick={() => set({ thirdParty: !s.thirdParty })}><i /></button><p className="doc">{tr("Shows or hides the Connected services section in the library. While it is off, connected services on the workspace stay in place but don’t run.")}</p></div>
-      <div className="field"><label htmlFor="s-motion">{tr("Motion")}</label>
-        <Select id="s-motion" label={tr("Motion")} value={s.motion} onChange={(v) => set({ motion: v as any })} options={[{ value: 'system', label: tr("Follow system setting") }, { value: 'reduced', label: tr("Reduce motion") }, { value: 'full', label: tr("Full motion") }]} />
-        <p className="doc">{tr("Reduced motion turns off camera transitions and settling movement. State changes stay visible.")}</p></div>
+      <div className="field inline"><label htmlFor="s-snap">{tr("Snap modules to the grid")}</label><Switch id="s-snap" checked={s.snap} onChange={(v) => set({ snap: v })} label={tr("Snap modules to the grid")} /><p className="doc">{tr("While dragging, a dashed outline shows where the module will settle.")}</p></div>
+      <div className="field inline"><label htmlFor="s-map">{tr("Overview map")}</label><Switch id="s-map" checked={s.minimap} onChange={(v) => set({ minimap: v })} label={tr("Overview map")} /></div>
+      <div className="field inline"><label htmlFor="s-pins">{tr("Setting pin names")}</label><Switch id="s-pins" checked={s.pinLabels} onChange={(v) => set({ pinLabels: v })} label={tr("Setting pin names")} /><p className="doc">{tr("While a module is highlighted (pointed at, or selected with a tap), each of its setting pins shows what it’s for.")}</p></div>
+      <div className="field inline"><label htmlFor="s-tp">{tr("Connected services")}</label><Switch id="s-tp" checked={s.thirdParty} onChange={(v) => set({ thirdParty: v })} label={tr("Connected services")} /><p className="doc">{tr("Shows or hides the Connected services section in the library. While it is off, connected services on the workspace stay in place but don’t run.")}</p></div>
+      <h3 className="sec">{tr("Appearance")}</h3>
+      <div className="field inline"><label htmlFor="s-glass">{tr("Liquid Glass")}</label><Switch id="s-glass" checked={s.glass} onChange={(v) => set({ glass: v })} label={tr("Liquid Glass")} /><p className="doc">{tr("Translucent glass surfaces throughout the interface. Turn it off for solid, opaque surfaces.")}</p></div>
+      <div className="field inline"><label htmlFor="s-motion">{tr("Reduce Motion")}</label><Switch id="s-motion" checked={s.reduceMotion || systemReduced} disabled={systemReduced && !s.reduceMotion} onChange={(v) => set({ reduceMotion: v })} label={tr("Reduce Motion")} /><p className="doc">{systemReduced ? tr("Your system already asks for reduced motion, so it is on. Camera moves, settling, springs and fades are off; state changes stay visible.") : tr("Turns off camera moves, settling, springs and fades everywhere. State changes stay visible. Your system's own Reduce Motion setting is always honoured too.")}</p></div>
+      <h3 className="sec">{tr("Simulation")}</h3>
       <div className="field"><label htmlFor="s-tick">{tr("Simulation tick")}</label>
         <Select id="s-tick" label={tr("Simulation tick")} value={String(s.tickMs)} onChange={(v) => set({ tickMs: Number(v) })} options={TICK_CHOICES.map((t) => ({ value: String(t), label: tr("{ms} ms ({hz} Hz)", { ms: t, hz: Math.round(1000 / t) }) }))} />
         <p className="doc">{tr("How finely the engine keeps time. Shorter ticks give more precise timing but evaluate more often. Output values never depend on the screen’s refresh rate.")}</p></div>
@@ -181,9 +184,10 @@ function Settings({ onClose }: { onClose: () => void }) {
         <Select id="s-speed" label={tr("Simulation speed")} value={String(s.speed)} onChange={(v) => set({ speed: Number(v) })} options={SPEED_CHOICES.map((t) => ({ value: String(t), label: `×${t}` }))} /></div>
       <h3 className="sec">{tr("Storage")}</h3>
       <p className="prose">{storageAvailable() ? tr("Autosave and saved programs use this browser’s local storage.") : tr("Local storage isn’t available. Use File → Export to keep your work.")}</p>
-      <div className="btn-row"><button className="btn danger" onClick={() => st.confirm({ title: tr("Erase all saved data?"), body: tr("This deletes autosave, saved programs, your compound library and settings from this browser. The current workspace stays open until you reload."), confirm: tr("Erase data"), danger: true, onConfirm: () => { clearAll(); st.toast(tr("Browser data erased."), 'ok'); } })}>{tr("Erase browser data…")}</button></div>
+      <div className="btn-row"><Button variant="destructive" onClick={() => st.confirm({ title: tr("Erase all saved data?"), body: tr("This deletes autosave, saved programs, your compound library and settings from this browser. The current workspace stays open until you reload."), confirm: tr("Erase data"), danger: true, onConfirm: () => { clearAll(); st.toast(tr("Browser data erased."), 'ok'); } })}>{tr("Erase browser data…")}</Button></div>
       <h3 className="sec">{tr("About")}</h3>
-      <p className="prose">{tr("Inspired by the workflow of NEURO by THIX. Nicque is not affiliated with or endorsed by THIX. Where its code and assets come from is documented in the repository (THIRD_PARTY_NOTICES.md). Typeface: “TT Autonomous” is requested first and used only if it is installed on your device; the bundled fallback is JetBrains Mono.")}</p>
+      <p className="prose">{tr("Nicque is a visual programming environment that runs entirely in your browser. Wire sensors, nuclei and behaviors into a live simulation and watch the signals travel. Your programs, settings and files stay on this device.")}</p>
+      <p className="prose">{tr("Nicque is open source under the MIT licence. Where its code and assets come from is documented in the repository (THIRD_PARTY_NOTICES.md). Typeface: “TT Autonomous” is requested first and used only if it is installed on your device; the bundled fallback is JetBrains Mono.")}</p>
       <p className="prose">{tr("Place names and coordinates contain information from GeoNames (CC BY 4.0). Land outlines are from Natural Earth (public domain).")}</p>
     </Modal>
   );
@@ -230,7 +234,7 @@ export function Toasts() {
   return (
     <div className="toasts" role="status" aria-live="polite">
       {toasts.map((t) => (
-        <div key={t.id} className={`toast ${t.kind}`}><span>{t.msg}</span><button className="icon-btn sm" aria-label={tr("Dismiss notification")} onClick={() => dismiss(t.id)}><Icon name="close" size={12} /></button></div>
+        <div key={t.id} className={`toast ${t.kind}`}><span>{t.msg}</span><Button variant="ghost" size="icon-sm" aria-label={tr("Dismiss notification")} onClick={() => dismiss(t.id)}><Icon name="close" size={12} /></Button></div>
       ))}
     </div>
   );

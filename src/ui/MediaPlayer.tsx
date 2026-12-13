@@ -11,6 +11,7 @@ import { mediaProblem } from '../core/viewer';
 import { Icon } from './icons';
 import './viewer/viewer.css'; // shared keyframes and the loading ring
 import './mediaplayer.css';
+import { Button, Pressable, Slider } from './glass/kit';
 
 export interface MediaPlayerProps {
   kind: 'audio' | 'video';
@@ -304,56 +305,45 @@ export function MediaPlayer({ kind, src, name, duration: known, onError }: Media
         <audio ref={media as RefObject<HTMLAudioElement>} {...common} />
       )}
       <div className="mp-bar">
-        <button type="button" className="mp-play" aria-label={playing ? tr('Pause') : tr('Play')} title={playing ? tr('Pause') : tr('Play')} onClick={toggle}>
+        <Button type="button" variant="default" size="icon" aria-label={playing ? tr('Pause') : tr('Play')} title={playing ? tr('Pause') : tr('Play')} onClick={toggle}>
           <Icon name={playing ? 'pause' : 'play'} size={16} />
-        </button>
+        </Button>
         {waiting && !video && <span className="mp-wait inline" role="status" aria-label={tr('Buffering…')} />}
         <span className="mp-time mono" aria-hidden="true">{clock(time)} / {clock(total)}</span>
-        <input
-          type="range" className="mp-range mp-seek" aria-label={tr('Seek')}
-          min={0} max={total || 1} step="any" value={Math.min(time, total || 1)} disabled={!total}
-          aria-valuetext={tr('{a} of {b}', { a: clock(time), b: clock(total) })}
-          style={{ '--p': `${total ? Math.min(100, (time / total) * 100) : 0}%` } as React.CSSProperties}
-          onChange={(e) => seekTo(Number(e.target.value))} onKeyDown={onSeekKey}
-        />
+        <Slider className="mp-seek" label={tr('Seek')} min={0} max={total || 1} step={0.01} value={Math.min(time, total || 1)} disabled={!total} valueText={tr('{a} of {b}', { a: clock(time), b: clock(total) })} onChange={seekTo} onKeyDown={onSeekKey} />
         <div className="mp-vol">
-          <button type="button" className="mp-btn" aria-label={muted ? tr('Unmute') : tr('Mute')} title={muted ? tr('Unmute') : tr('Mute')} aria-pressed={muted} onClick={toggleMute}>
+          <Button type="button" variant="ghost" size="icon-sm" aria-label={muted ? tr('Unmute') : tr('Mute')} title={muted ? tr('Unmute') : tr('Mute')} aria-pressed={muted} onClick={toggleMute}>
             <Glyph name={volName} />
-          </button>
-          <input
-            type="range" className="mp-range mp-volume" aria-label={tr('Volume')}
-            min={0} max={1} step={0.05} value={shown}
-            style={{ '--p': `${shown * 100}%` } as React.CSSProperties}
-            onChange={(e) => setVolume(Number(e.target.value))}
-          />
+          </Button>
+          <Slider className="mp-volume" label={tr('Volume')} min={0} max={1} step={0.05} value={shown} onChange={setVolume} />
         </div>
         {video && (
-          <button type="button" className="mp-btn" aria-label={tr('Toggle full screen')} title={tr('Toggle full screen')} aria-pressed={fs} onClick={fullscreen}>
+          <Button type="button" variant="ghost" size="icon-sm" aria-label={tr('Toggle full screen')} title={tr('Toggle full screen')} aria-pressed={fs} onClick={fullscreen}>
             <Icon name="fit" size={16} />
-          </button>
+          </Button>
         )}
         <div className="mp-more">
-          <button type="button" className="mp-btn" aria-label={tr('More options')} title={tr('More options')} aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu(!menu)}>
+          <Button type="button" variant="ghost" size="icon-sm" aria-label={tr('More options')} title={tr('More options')} aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu(!menu)}>
             <Kebab />
-          </button>
+          </Button>
           {menu && (
             <div ref={menuRef} className={`menu-pop mp-menu${place.down ? ' down' : ''}`} style={place.max ? { maxHeight: place.max } : undefined} role="menu" aria-label={tr('More options')}>
               <div className="mp-menu-h">{tr('Playback speed')}</div>
               {SPEEDS.map((r) => (
-                <button key={r} type="button" role="menuitemradio" aria-checked={r === rate} onClick={() => pickRate(r)}>
+                <Pressable key={r} type="button" role="menuitemradio" aria-checked={r === rate} onClick={() => pickRate(r)}>
                   <span>{r === 1 ? tr('Normal') : `${r}×`}</span>
                   {r === rate && <Icon name="check" size={13} />}
-                </button>
+                </Pressable>
               ))}
               <div className="sep" />
-              <button type="button" role="menuitemcheckbox" aria-checked={loop} onClick={() => { setLoop(!loop); setMenu(false); }}>
+              <Pressable type="button" role="menuitemcheckbox" aria-checked={loop} onClick={() => { setLoop(!loop); setMenu(false); }}>
                 <span className="mp-opt"><Glyph name="loop" size={14} />{tr('Repeat')}</span>
                 {loop && <Icon name="check" size={13} />}
-              </button>
+              </Pressable>
               {canPip && (
-                <button type="button" role="menuitem" onClick={pip}>
+                <Pressable type="button" role="menuitem" onClick={pip}>
                   <span className="mp-opt"><Glyph name="pip" size={14} />{tr('Picture in picture')}</span>
-                </button>
+                </Pressable>
               )}
             </div>
           )}

@@ -41,16 +41,11 @@
 .ghosts .ghost { border-radius: var(--n-r); }   /* the drag ghost is a node outline */
 
 /* ── Controls ────────────────────────────────────────────────────────────── */
-.tb-btn, .prog-name, .zoom-pct, .icon-btn, .btn, .search, .field input[type="text"], .field select, .field textarea,
-.field input[type="file"], .num-box, .port-row select, .code, .qr, .fs-ctl select, .fs-ctl input.hex-jump,
-.dx-shell .dx-search, .dx-shell .dx-btn, .dx-shell .dx-icon, .dx-shell .dx-brand, .dx-shell .dx-group-head { border-radius: var(--r-m); }
+.tb-btn, .zoom-pct, .code, .qr, .dx-shell .dx-search, .dx-shell .dx-btn, .dx-shell .dx-icon, .dx-shell .dx-brand, .dx-shell .dx-group-head { border-radius: var(--r-m); }
 /* a part nested in a control (tag, kbd, hint chip, clear button) is concentric with it */
 .tag, .badge, .pdir, kbd, .menu-pop kbd, .dx-shell .dx-search kbd, .dx-shell .dx-clear, .dx-shell .dx-keys kbd { border-radius: var(--r-s); }
 
-/* ── Switch: capsule track (radius = half its height); the knob is concentric with it: track − (border + inset) ───────────────── */
-.toggle { --tg-h: 18px; --tg-inset: 3px; border-radius: calc(var(--tg-h) / 2); }
-.toggle i { border-radius: max(var(--r-min), calc(var(--tg-h) / 2 - 1px - var(--tg-inset))); }
-@media (pointer: coarse) { .toggle { --tg-h: 26px; } .toggle::after { content: ""; position: absolute; inset: -9px -4px; } }   /* 26px switch (see gui.css) with a 44px touch target */
+/* ── Switch: capsule track (radius = half its height); the knob is concentric with it: track − (border + inset) ───────────────── */   /* 26px switch (see gui.css) with a 44px touch target */
 
 /* ── View stages: frame (r-m) → picture inside its padding (r-stage-in) ──── */
 .pw-pre, .pw-scroll, .pw-img, .pw-plot, .pw-frame, .pw-video, .pw-media, .pw-card, .pw-empty, .fs-ladder, .fs-grid, .fs-type,

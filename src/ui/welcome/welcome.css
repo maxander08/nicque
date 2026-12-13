@@ -42,11 +42,7 @@
 .wl-saved-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-4); margin-bottom: var(--s-5); }
 .wl-saved-head h2 { margin: 0; font-size: 22px; font-weight: 500; letter-spacing: -0.02em; }
 .wl-tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3); }
-.wl-search { display: inline-flex; align-items: center; gap: var(--s-2); height: var(--ctl); min-width: 0; width: 220px; padding: 0 var(--s-3); border-radius: var(--r-pill); border: 1px solid var(--g-line-2); background: rgb(255 255 255 / 0.05); color: var(--g-ink-3); box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.35); }
-.wl-search:focus-within { border-color: rgb(255 255 255 / 0.55); box-shadow: 0 0 0 3px rgb(255 255 255 / 0.12); }
-.wl-search svg { width: 16px; height: 16px; flex: none; }
-.wl-search input { flex: 1; min-width: 0; height: 100%; border: 0; outline: none; background: transparent; color: var(--g-ink); font-size: 13px; }
-.wl-search input::-webkit-search-cancel-button { appearance: none; }
+.wl-search { width: 220px; min-width: 0; }
 
 .wl-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--s-2); }
 .wl-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--s-3); min-height: 68px; padding: var(--s-2) var(--s-2) var(--s-2) var(--s-4); border-radius: 20px; border: 1px solid var(--g-line); background: rgb(255 255 255 / 0.03); transition: background-color 140ms, border-color 140ms; }

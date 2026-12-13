@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import '../ui/test-env';
 // QA regression: damaged localStorage must never break start-up or the Open dialog.
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_SETTINGS, sanitizeSettings } from './store';
@@ -6,7 +7,7 @@ import { projects } from './storage';
 
 describe('sanitizeSettings', () => {
   it('keeps valid stored settings', () => {
-    const s = { ...DEFAULT_SETTINGS, tickMs: 100, speed: 2, snap: false, motion: 'reduced' as const, minimap: false };
+    const s = { ...DEFAULT_SETTINGS, tickMs: 100, speed: 2, snap: false, glass: false, reduceMotion: true, minimap: false };
     expect(sanitizeSettings(s)).toEqual(s);
   });
   it('rejects ticks and speeds that would freeze or reverse the clock', () => {
@@ -14,7 +15,7 @@ describe('sanitizeSettings', () => {
     for (const bad of ['fast', 0, -1, NaN, 1e9, 3]) expect(sanitizeSettings({ speed: bad }).speed).toBe(DEFAULT_SETTINGS.speed);
   });
   it('falls back for wrong types, unknown enum values and non-objects', () => {
-    expect(sanitizeSettings({ minimap: 'yes', motion: 'zzz', snap: 1 })).toMatchObject({ minimap: DEFAULT_SETTINGS.minimap, motion: 'system', snap: DEFAULT_SETTINGS.snap });
+    expect(sanitizeSettings({ minimap: 'yes', motion: 'zzz', snap: 1 })).toMatchObject({ minimap: DEFAULT_SETTINGS.minimap, reduceMotion: false, snap: DEFAULT_SETTINGS.snap });
     for (const junk of ['hello', [1, 2, 3], null, 5, undefined]) expect(sanitizeSettings(junk)).toEqual(DEFAULT_SETTINGS);
   });
   it('drops unknown keys and normalises the language', () => {

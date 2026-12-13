@@ -24,15 +24,9 @@
 .vw-btn:disabled { opacity: 0.35; cursor: default; }
 .vw-btn.txt { font-size: var(--fs-xs); font-weight: 500; letter-spacing: 0; }
 .vw-btn.flip svg { transform: rotate(90deg); } /* the page arrows turned up / down for “previous / next match” */
-.vw-btn:focus-visible, .vw-field:focus-visible, .vw-scroll:focus-visible, .vw-frame:focus-visible, .vw.vw-pdf:focus-visible { outline: var(--focus-w, 2px) solid var(--k-accent); outline-offset: -2px; }
-
-.vw-field { height: var(--field-h); min-width: 0; padding: 0 var(--s-2); background: var(--k-2); border: 1px solid var(--k-rule-2); border-radius: var(--k-r); color: var(--k-ink); font-size: var(--fs-sm); transition: border-color var(--dur-micro); }
-.vw-field:hover { border-color: var(--k-ink-3); }
-.vw-page-in { width: calc(var(--s) * 11); text-align: center; padding: 0; }
+.vw-btn:focus-visible, .vw-scroll:focus-visible, .vw-frame:focus-visible, .vw.vw-pdf:focus-visible { outline: var(--focus-w, 2px) solid var(--k-accent); outline-offset: -2px; }
 .vw-find { flex: none; }
-.vw-find-in { flex: 1 1 auto; }
 .vw-goto { display: inline-flex; align-items: center; gap: var(--s-2); font-size: var(--fs-xs); color: var(--k-ink-2); }
-.vw-goto .vw-field { width: calc(var(--s) * 18); }
 .vw-note { margin: 0; flex: none; }
 
 /* ---- scrolling stages ------------------------------------------------------------------------------------------------------------ */
@@ -89,7 +83,7 @@
 
 /* Reduce Motion (the app's own switch and the system's): the spinner becomes a slow fade, pictures appear without a transition. */
 html.rm .vw-spin, html.rm .vw-page.loading::after { animation: vw-pulse 1.6s ease-in-out infinite alternate; border-top-color: var(--k-rule-2); }
-@media (prefers-reduced-motion: reduce) { .vw-spin, .vw-page.loading::after { animation: vw-pulse 1.6s ease-in-out infinite alternate; } .vw-img, .vw-btn, .vw-field { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .vw-spin, .vw-page.loading::after { animation: vw-pulse 1.6s ease-in-out infinite alternate; } .vw-img, .vw-btn { transition: none; } }
 
 /* ---- touch and narrow frames ------------------------------------------------------------------------------------------------------ */
 @media (pointer: coarse) { .vw-btn { width: var(--ctl-lg); height: var(--ctl-lg); } }
@@ -97,8 +91,6 @@ html.rm .vw-spin, html.rm .vw-page.loading::after { animation: vw-pulse 1.6s eas
   .vw-opt { display: none; }
   .vw-sep { margin-inline: 0; }
   .vw-bar { gap: 0; }
-  .vw-page-in { width: calc(var(--s) * 10); }
-  .vw-goto .vw-field { width: calc(var(--s) * 14); }
 }
 
 /* ---- audio details (cover, title, artist) ------------------------------------------------------------------------------------------ */

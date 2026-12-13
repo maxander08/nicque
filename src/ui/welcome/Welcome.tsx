@@ -2,11 +2,9 @@
 // new, open, continue, rename, export, delete (with confirmation), import, examples, language. Nothing is mocked.
 import { useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Download, FolderOpen, LayoutGrid, Pencil, Plus, Search, Trash2, Upload } from 'lucide-react';
-import { GButton, GIconButton as _unused, Tip } from '../glass/kit';
-import { Input } from '@/components/ui/input';
+import { Button, SearchField, Tip, TextField, Pressable } from '../glass/kit';
 import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Button } from '@/components/ui/button';
 import { LANGS, tr, type Lang } from '../../i18n';
 import { useStore } from '../../state/store';
 import { projects, storageAvailable, type SavedInfo } from '../../state/storage';
@@ -17,7 +15,6 @@ import { FAMILY_VAR } from '../NodeView';
 import { enterWorkspace } from './home';
 import './welcome.css';
 
-void _unused;
 const PAGE = 4;
 
 const Google = () => <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="currentColor"><path d="M12.48 10.92v3.28h7.84c-.24 1.84-.853 3.187-1.787 4.133-1.147 1.147-2.933 2.4-6.053 2.4-4.827 0-8.6-3.893-8.6-8.72s3.773-8.72 8.6-8.72c2.6 0 4.507 1.027 5.907 2.347l2.307-2.307C18.747 1.44 16.133 0 12.48 0 5.867 0 .307 5.387.307 12s5.56 12 12.173 12c3.573 0 6.267-1.173 8.373-3.36 2.16-2.16 2.84-5.213 2.84-7.667 0-.76-.053-1.467-.173-2.053H12.48z" /></svg>;
@@ -77,7 +74,7 @@ function AccountDialog({ open, onClose }: { open: boolean; onClose: () => void }
             <p id="wl-acct-note" className="wl-note">{tr('Accounts aren’t available in this build. Your programs are stored in this browser, and you can export them as files at any time.')}</p>
           </div>
         </DialogBody>
-        <DialogFooter><GButton variant="default" onClick={onClose}>{tr('Close')}</GButton></DialogFooter>
+        <DialogFooter><Button variant="default" onClick={onClose}>{tr('Close')}</Button></DialogFooter>
       </DialogContent>
     </Dialog>
   );
@@ -100,12 +97,12 @@ function RenameDialog({ item, onClose, onDone }: { item: SavedInfo | null; onClo
         <DialogHeader><DialogTitle>{tr('Rename program')}</DialogTitle></DialogHeader>
         <DialogBody>
           <label className="wl-label" htmlFor="wl-rename">{tr('Name')}</label>
-          <Input id="wl-rename" autoFocus value={name} maxLength={80} aria-invalid={!ok} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') save(); }} />
+          <TextField id="wl-rename" autoFocus value={name} maxLength={80} aria-invalid={!ok} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') save(); }} />
           {!ok && <p className="wl-error" role="alert">{tr('Give the program a name.')}</p>}
         </DialogBody>
         <DialogFooter>
-          <GButton variant="secondary" onClick={onClose}>{tr('Cancel')}</GButton>
-          <GButton variant="default" disabled={!ok} onClick={save}>{tr('Rename')}</GButton>
+          <Button variant="secondary" onClick={onClose}>{tr('Cancel')}</Button>
+          <Button variant="default" disabled={!ok} onClick={save}>{tr('Rename')}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
@@ -165,7 +162,7 @@ export function Welcome() {
         <div className="wl-brand"><Logo /><span className="wordmark" aria-label="Nicque">Nic<i>que</i></span></div>
         <div className="wl-bar-end">
           <LangTabs />
-          <GButton variant="secondary" size="sm" onClick={() => setAccount(true)}>{tr('Sign in')}</GButton>
+          <Button variant="secondary" size="sm" onClick={() => setAccount(true)}>{tr('Sign in')}</Button>
         </div>
       </header>
 
@@ -175,8 +172,8 @@ export function Welcome() {
             <h1 id="wl-h1">{tr('Wire modules together and watch them run.')}</h1>
             <p className="wl-lead">{tr('Connect sensors, nuclei and behaviors on a canvas, press Run, and watch the signals travel. Every number keeps its exact digits.')}</p>
             <div className="wl-cta">
-              <GButton variant="default" size="lg" onClick={startNew}><Plus />{tr('New program')}</GButton>
-              <GButton variant="secondary" size="lg" onClick={() => st.openDialog('templates')}><LayoutGrid />{tr('Example programs')}</GButton>
+              <Button variant="default" size="lg" onClick={startNew}><Plus />{tr('New program')}</Button>
+              <Button variant="secondary" size="lg" onClick={() => st.openDialog('templates')}><LayoutGrid />{tr('Example programs')}</Button>
             </div>
             <p className="wl-privacy">{tr('Everything stays on this device. No account, no upload.')}</p>
           </div>
@@ -189,7 +186,7 @@ export function Welcome() {
                 <h2 title={project.name}>{project.name}</h2>
                 <p>{tr('{n} modules · {m} links', { n: nodes, m: links })} · {saveState === 'saved' ? tr('Autosaved') : saveState === 'unsaved' ? tr('Saving…') : tr('Storage isn’t available. Export to keep your work.')}</p>
               </div>
-              <GButton variant="default" onClick={enterWorkspace}>{tr('Open')}</GButton>
+              <Button variant="default" onClick={enterWorkspace}>{tr('Open')}</Button>
             </div>
           </aside>
         </section>
@@ -198,17 +195,14 @@ export function Welcome() {
           <div className="wl-saved-head">
             <h2 id="wl-h2">{tr('Saved programs')}</h2>
             <div className="wl-tools">
-              <label className="wl-search">
-                <Search aria-hidden="true" />
-                <input type="search" value={q} placeholder={tr('Search saved programs')} aria-label={tr('Search saved programs')} onChange={(e) => { setQ(e.target.value); setPage(0); }} />
-              </label>
+              <SearchField wrapClassName="wl-search" size="default" value={q} onValueChange={(v) => { setQ(v); setPage(0); }} placeholder={tr('Search saved programs')} aria-label={tr('Search saved programs')} />
               <Tabs value={sort} onValueChange={(v) => { setSort(v as 'recent' | 'name'); setPage(0); }}>
                 <TabsList aria-label={tr('Sort')}>
                   <TabsTrigger value="recent">{tr('Recent')}</TabsTrigger>
                   <TabsTrigger value="name">{tr('Name')}</TabsTrigger>
                 </TabsList>
               </Tabs>
-              <GButton variant="secondary" disabled={importing} aria-busy={importing} onClick={() => file.current?.click()}><Upload />{importing ? tr('Importing…') : tr('Import')}</GButton>
+              <Button variant="secondary" disabled={importing} aria-busy={importing} onClick={() => file.current?.click()}><Upload />{importing ? tr('Importing…') : tr('Import')}</Button>
               <input ref={file} type="file" accept=".json,.txt,application/json,text/plain" hidden onChange={(e) => { void onImport(e.target.files?.[0]); e.target.value = ''; }} />
             </div>
           </div>
@@ -223,15 +217,15 @@ export function Welcome() {
             <ol className="wl-list" start={cur * PAGE + 1}>
               {rows.map((p) => (
                 <li key={p.id} className="wl-row">
-                  <button type="button" className="wl-open" onClick={() => openSaved(p)}>
+                  <Pressable type="button" className="wl-open" onClick={() => openSaved(p)}>
                     <b>{p.name}</b>
                     <span>{tr('{n} modules · {date}', { n: p.nodes, date: fmt(p.modified) })}</span>
-                  </button>
+                  </Pressable>
                   <div className="wl-actions">
-                    <Tip label={tr('Rename')}><GButton variant="ghost" size="icon" aria-label={tr('Rename {name}', { name: p.name })} onClick={() => setRename(p)}><Pencil /></GButton></Tip>
-                    <Tip label={tr('Export program file')}><GButton variant="ghost" size="icon" aria-label={tr('Export {name}', { name: p.name })} onClick={() => exportSaved(p)}><Download /></GButton></Tip>
+                    <Tip label={tr('Rename')}><Button variant="ghost" size="icon" aria-label={tr('Rename {name}', { name: p.name })} onClick={() => setRename(p)}><Pencil /></Button></Tip>
+                    <Tip label={tr('Export program file')}><Button variant="ghost" size="icon" aria-label={tr('Export {name}', { name: p.name })} onClick={() => exportSaved(p)}><Download /></Button></Tip>
                     <span className="wl-gap" aria-hidden="true" />
-                    <Tip label={tr('Delete')}><GButton variant="destructive" size="icon" aria-label={tr('Delete saved program {name}', { name: p.name })} onClick={() => del(p)}><Trash2 /></GButton></Tip>
+                    <Tip label={tr('Delete')}><Button variant="destructive" size="icon" aria-label={tr('Delete saved program {name}', { name: p.name })} onClick={() => del(p)}><Trash2 /></Button></Tip>
                   </div>
                 </li>
               ))}
@@ -240,9 +234,9 @@ export function Welcome() {
 
           {pages > 1 && (
             <nav className="wl-pager" aria-label={tr('Pagination')}>
-              <GButton variant="secondary" size="icon" aria-label={tr('Previous page')} disabled={cur === 0} onClick={() => setPage(cur - 1)}><ChevronLeft /></GButton>
+              <Button variant="secondary" size="icon" aria-label={tr('Previous page')} disabled={cur === 0} onClick={() => setPage(cur - 1)}><ChevronLeft /></Button>
               <span className="wl-pagenum" aria-live="polite">{tr('Page {n} of {m}', { n: cur + 1, m: pages })}</span>
-              <GButton variant="secondary" size="icon" aria-label={tr('Next page')} disabled={cur >= pages - 1} onClick={() => setPage(cur + 1)}><ChevronRight /></GButton>
+              <Button variant="secondary" size="icon" aria-label={tr('Next page')} disabled={cur >= pages - 1} onClick={() => setPage(cur + 1)}><ChevronRight /></Button>
             </nav>
           )}
         </section>

@@ -17,6 +17,7 @@ import { Blocks, Callout, DocLink, Rich, TypeChip } from './Rich';
 import { tr } from '../../i18n';
 import { catTag } from '../../core/lexicon';
 import { NavCtx, routeKey, type Article, type Route } from './types';
+import { TextField, Pressable, Button } from '../glass/kit';
 
 /* ───────────────────────── shared bits ───────────────────────── */
 
@@ -33,9 +34,9 @@ function BookmarkButton({ route }: { route: Route }) {
   const key = routeKey(route);
   const on = nav.isBookmarked(key);
   return (
-    <button type="button" className={`dx-btn ${on ? 'on' : ''}`} aria-pressed={on} onClick={() => nav.toggleBookmark(key)} title={on ? 'Remove bookmark' : 'Bookmark this page'}>
+    <Pressable type="button" className={`dx-btn ${on ? 'on' : ''}`} aria-pressed={on} onClick={() => nav.toggleBookmark(key)} title={on ? 'Remove bookmark' : 'Bookmark this page'}>
       <Star on={on} size={14} />{on ? 'Bookmarked' : 'Bookmark'}
-    </button>
+    </Pressable>
   );
 }
 
@@ -82,11 +83,11 @@ function PageCard({ route, hint }: { route: Route; hint?: string }) {
     else if (route.k === 'node') desc = MODULES.find((m) => m.type === route.type)?.doc.summary ?? '';
   }
   return (
-    <button type="button" className="dx-card" onClick={() => nav.go(route)}>
+    <Pressable type="button" className="dx-card" onClick={() => nav.go(route)}>
       <span className="dx-card-kind">{routeKind(route)}</span>
       <b>{routeTitle(route)}</b>
       {desc && <span className="dx-card-desc">{desc}</span>}
-    </button>
+    </Pressable>
   );
 }
 
@@ -95,8 +96,8 @@ function PrevNext({ prev, next }: { prev?: Route; next?: Route }) {
   if (!prev && !next) return null;
   return (
     <nav className="dx-prevnext" aria-label="Previous and next">
-      {prev ? <button type="button" onClick={() => nav.go(prev)}><span>← Previous</span><b>{routeTitle(prev)}</b></button> : <span />}
-      {next ? <button type="button" className="next" onClick={() => nav.go(next)}><span>Next →</span><b>{routeTitle(next)}</b></button> : <span />}
+      {prev ? <Pressable type="button" onClick={() => nav.go(prev)}><span>← Previous</span><b>{routeTitle(prev)}</b></Pressable> : <span />}
+      {next ? <Button type="button" size="sm" onClick={() => nav.go(next)}><span>Next →</span><b>{routeTitle(next)}</b></Button> : <span />}
     </nav>
   );
 }
@@ -241,8 +242,8 @@ export function NodePage({ type }: { type: string }) {
     <article>
       <PageHead eyebrow={`${catTag(m.category)} · ${m.caption}`} title={m.name} swatch={col} lead={m.doc.summary} route={{ k: 'node', type }}>
         <div className="dx-actions">
-          <button type="button" className="dx-btn primary" onClick={() => addToWorkspace(type, nav.close)}><Icon name="plus" size={14} />Add to workspace</button>
-          {mine.length > 0 && <button type="button" className="dx-btn" onClick={showSel}><Icon name="focus" size={14} />Show in my program ({mine.length})</button>}
+          <Button type="button" variant="default" size="sm" onClick={() => addToWorkspace(type, nav.close)}><Icon name="plus" size={14} />Add to workspace</Button>
+          {mine.length > 0 && <Button type="button" size="sm" onClick={showSel}><Icon name="focus" size={14} />Show in my program ({mine.length})</Button>}
         </div>
         <ul className="dx-facts">
           <li><b>{m.inputs.length}</b> input{m.inputs.length === 1 ? '' : 's'}</li>
@@ -357,9 +358,9 @@ function PinMap({ def }: { def: ModuleDef }) {
   const Side = ({ side }: { side: string }) => (
     <div className={`dx-pm-side ${side}`}>
       {by[side].map((p) => (
-        <button type="button" key={p.dir + p.id} className={`dx-pm-pin ${p.dir} ${p.setting ? 'set' : ''}`} style={{ ['--tc' as string]: TYPE_C[p.type] }} onClick={() => jump(p)} title={`${p.dir === 'in' ? 'Input' : 'Output'} · ${p.type}${p.setting ? ' · setting pin' : p.optional ? ' · optional' : ''}`}>
+        <Pressable type="button" key={p.dir + p.id} className={`dx-pm-pin ${p.dir} ${p.setting ? 'set' : ''}`} style={{ ['--tc' as string]: TYPE_C[p.type] }} onClick={() => jump(p)} title={`${p.dir === 'in' ? 'Input' : 'Output'} · ${p.type}${p.setting ? ' · setting pin' : p.optional ? ' · optional' : ''}`}>
           <i />{p.label}
-        </button>
+        </Pressable>
       ))}
     </div>
   );
@@ -387,7 +388,7 @@ export function NodesIndex() {
     <article>
       <PageHead eyebrow="Reference" title="Node reference" lead={`All ${MODULES.length} modules. Each page has pins, every setting with its range and default, practical advice, and the recipes that use it.`} />
       <div className="dx-chips" role="tablist" aria-label="Filter by category">
-        {['All', ...CATEGORIES].map((c) => <button key={c} type="button" role="tab" aria-selected={cat === c} className={`dx-chip ${cat === c ? 'on' : ''}`} onClick={() => setCat(c)}>{c}{c !== 'All' && <small>{MODULES.filter((m) => m.category === c).length}</small>}</button>)}
+        {['All', ...CATEGORIES].map((c) => <Pressable key={c} type="button" role="tab" aria-selected={cat === c} className={`dx-chip ${cat === c ? 'on' : ''}`} onClick={() => setCat(c)}>{c}{c !== 'All' && <small>{MODULES.filter((m) => m.category === c).length}</small>}</Pressable>)}
       </div>
       {CATEGORIES.filter((c) => cat === 'All' || c === cat).map((c) => (
         <section key={c}>
@@ -404,12 +405,12 @@ export function NodesIndex() {
 function NodeTile({ m }: { m: ModuleDef }) {
   const nav = useContext(NavCtx);
   return (
-    <button type="button" className="dx-tile" onClick={() => nav.go({ k: 'node', type: m.type })} style={{ ['--c' as string]: FAMILY_VAR[m.family] }}>
+    <Pressable type="button" className="dx-tile" onClick={() => nav.go({ k: 'node', type: m.type })} style={{ ['--c' as string]: FAMILY_VAR[m.family] }}>
       <i className="dx-tile-bar" />
       <b>{m.name}</b>
       <span className="dx-tile-cap">{m.caption}</span>
       <span className="dx-tile-desc">{m.doc.summary}</span>
-    </button>
+    </Pressable>
   );
 }
 
@@ -433,9 +434,9 @@ export function SettingsIndex() {
     <article>
       <PageHead eyebrow="Reference" title="Settings index" lead={`Every setting of every module (${rows.length} in all), on one page. Filter by name, description or kind, then jump to the full explanation.`} />
       <div className="dx-filterbar">
-        <label className="dx-input"><Icon name="search" size={14} /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter settings: e.g. “decay”, “hysteresis”, “seed”" aria-label="Filter settings" spellCheck={false} />{q && <button type="button" aria-label="Clear filter" onClick={() => setQ('')}><Icon name="close" size={12} /></button>}</label>
+        <label className="dx-input"><Icon name="search" size={14} /><TextField value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter settings: e.g. “decay”, “hysteresis”, “seed”" aria-label="Filter settings" spellCheck={false} />{q && <Pressable type="button" aria-label="Clear filter" onClick={() => setQ('')}><Icon name="close" size={12} /></Pressable>}</label>
         <div className="dx-chips" role="group" aria-label="Filter by kind">
-          {[['all', 'All'], ['number', 'Numbers'], ['select', 'Choices'], ['bool', 'Switches'], ['text', 'Text'], ['action', 'Buttons']].map(([k, l]) => <button key={k} type="button" className={`dx-chip ${kind === k ? 'on' : ''}`} aria-pressed={kind === k} onClick={() => setKind(k)}>{l}</button>)}
+          {[['all', 'All'], ['number', 'Numbers'], ['select', 'Choices'], ['bool', 'Switches'], ['text', 'Text'], ['action', 'Buttons']].map(([k, l]) => <Pressable key={k} type="button" className={`dx-chip ${kind === k ? 'on' : ''}`} aria-pressed={kind === k} onClick={() => setKind(k)}>{l}</Pressable>)}
         </div>
       </div>
       <p className="dx-small" aria-live="polite">{shown.length} setting{shown.length === 1 ? '' : 's'} in {groups.length} module{groups.length === 1 ? '' : 's'}.</p>
@@ -449,7 +450,7 @@ export function SettingsIndex() {
               <tbody>
                 {items.map((r, i) => (
                   <tr key={i} className="dx-clickrow" onClick={() => nav.go({ k: 'node', type: m.type }, r.anchor)}>
-                    <th scope="row"><button type="button" className="dx-link" onClick={(e) => { e.stopPropagation(); nav.go({ k: 'node', type: m.type }, r.anchor); }}>{r.extra ? `${r.extra} · ` : ''}{r.label}</button></th>
+                    <th scope="row"><Pressable type="button" className="dx-link" onClick={(e) => { e.stopPropagation(); nav.go({ k: 'node', type: m.type }, r.anchor); }}>{r.extra ? `${r.extra} · ` : ''}{r.label}</Pressable></th>
                     <td>{KIND_LABEL[r.p.kind]}</td>
                     <td className="dx-dim">{r.p.kind === 'action' ? '—' : `${defaultText(r.p)}${r.p.kind === 'number' ? ` (${fmtBound(r.p.min)} to ${fmtBound(r.p.max)})` : ''}`}</td>
                     <td>{r.p.doc}</td>
@@ -488,7 +489,7 @@ export function GoalGrid({ limit }: { limit?: number }) {
           <h3>{g.goal}</h3>
           <p>{g.hint}</p>
           <div>{g.nodes.map((t) => <NodeChip key={t} type={t} />)}</div>
-          {g.recipe && <button type="button" className="dx-linkrow" onClick={() => nav.go({ k: 'recipe', id: g.recipe! })}>See it built: {RECIPE_BY_ID.get(g.recipe)?.title} →</button>}
+          {g.recipe && <Pressable type="button" className="dx-linkrow" onClick={() => nav.go({ k: 'recipe', id: g.recipe! })}>See it built: {RECIPE_BY_ID.get(g.recipe)?.title} →</Pressable>}
         </section>
       ))}
     </div>
@@ -513,7 +514,7 @@ export function RecipesPage() {
     <article>
       <PageHead eyebrow="Cookbook" title="Cookbook" lead="Complete, working wiring patterns. Load any of them into the workspace with one click, press Run, then change things and watch what happens." />
       <div className="dx-chips" role="group" aria-label="Filter by level">
-        {['All', 'Beginner', 'Intermediate'].map((l) => <button key={l} type="button" aria-pressed={level === l} className={`dx-chip ${level === l ? 'on' : ''}`} onClick={() => setLevel(l)}>{l}</button>)}
+        {['All', 'Beginner', 'Intermediate'].map((l) => <Pressable key={l} type="button" aria-pressed={level === l} className={`dx-chip ${level === l ? 'on' : ''}`} onClick={() => setLevel(l)}>{l}</Pressable>)}
       </div>
       <div className="dx-cards">
         {list.map((r) => (
@@ -527,12 +528,12 @@ export function RecipesPage() {
 function RecipeCard({ r }: { r: Recipe }) {
   const nav = useContext(NavCtx);
   return (
-    <button type="button" className="dx-card" onClick={() => nav.go({ k: 'recipe', id: r.id })}>
+    <Pressable type="button" className="dx-card" onClick={() => nav.go({ k: 'recipe', id: r.id })}>
       <span className="dx-card-kind">{r.level}</span>
       <b>{r.title}</b>
       <span className="dx-card-desc">{r.summary}</span>
       <RecipeDiagram r={r} mini />
-    </button>
+    </Pressable>
   );
 }
 
@@ -580,7 +581,7 @@ export function RecipePage({ r }: { r: Recipe }) {
     <article>
       <PageHead eyebrow={`Cookbook · ${r.level}`} title={r.title} lead={r.summary} route={{ k: 'recipe', id: r.id }}>
         <div className="dx-actions">
-          <button type="button" className="dx-btn primary" onClick={() => openTemplate(recipeTemplate(r))}><Icon name="open" size={14} />Load into workspace</button>
+          <Button type="button" variant="default" size="sm" onClick={() => openTemplate(recipeTemplate(r))}><Icon name="open" size={14} />Load into workspace</Button>
         </div>
         {hasWork && <p className="dx-small">Your current program is kept under File → Open or import → Saved programs.</p>}
       </PageHead>
@@ -626,16 +627,16 @@ export function Home({ recent, bookmarks, onSearch }: { recent: string[]; bookma
         <p className="dx-lead">Search every module, setting, pin, recipe and guide. Or pick a place to start.</p>
         <div className="dx-suggest" aria-label="Try searching for">
           <span className="dx-dim">Try</span>
-          {SUGGEST.map((s) => <button key={s} type="button" className="dx-chip" onClick={() => onSearch(s)}>{s}</button>)}
+          {SUGGEST.map((s) => <Button key={s} type="button" size="sm" onClick={() => onSearch(s)}>{s}</Button>)}
         </div>
       </header>
 
       {selDef && (
-        <button type="button" className="dx-selected" onClick={() => nav.go({ k: 'node', type: selDef.type })}>
+        <Pressable type="button" className="dx-selected" onClick={() => nav.go({ k: 'node', type: selDef.type })}>
           <i style={{ background: FAMILY_VAR[selDef.family] }} />
           <span><small>You have this selected</small><b>{selDef.name}: read its documentation</b></span>
           <Icon name="chevron" size={16} />
-        </button>
+        </Pressable>
       )}
 
       {bookmarks.length > 0 && (
@@ -658,11 +659,11 @@ export function Home({ recent, bookmarks, onSearch }: { recent: string[]; bookma
           {CATEGORIES.map((c) => {
             const list = MODULES.filter((m) => m.category === c);
             return (
-              <button key={c} type="button" className="dx-cat" onClick={() => nav.go({ k: 'nodes' }, slug(c))} style={{ ['--c' as string]: FAMILY_VAR[list[0].family] }}>
+              <Pressable key={c} type="button" className="dx-cat" onClick={() => nav.go({ k: 'nodes' }, slug(c))} style={{ ['--c' as string]: FAMILY_VAR[list[0].family] }}>
                 <b>{CAT_LABEL[c]}</b>
                 <small>{list.length} modules</small>
                 <span>{list.slice(0, 4).map((m) => m.name).join(', ')}…</span>
-              </button>
+              </Pressable>
             );
           })}
         </div>
@@ -671,13 +672,13 @@ export function Home({ recent, bookmarks, onSearch }: { recent: string[]; bookma
       <section>
         <h2 className="dx-h2 plain">I want to…</h2>
         <GoalGrid limit={6} />
-        <button type="button" className="dx-linkrow" onClick={() => nav.go({ k: 'finder' })}>See all {GOALS.length} goals →</button>
+        <Pressable type="button" className="dx-linkrow" onClick={() => nav.go({ k: 'finder' })}>See all {GOALS.length} goals →</Pressable>
       </section>
 
       <section>
         <h2 className="dx-h2 plain">Cookbook</h2>
         <div className="dx-cards">{RECIPES.slice(0, 3).map((r) => <RecipeCard key={r.id} r={r} />)}</div>
-        <button type="button" className="dx-linkrow" onClick={() => nav.go({ k: 'recipes' })}>All {RECIPES.length} recipes →</button>
+        <Pressable type="button" className="dx-linkrow" onClick={() => nav.go({ k: 'recipes' })}>All {RECIPES.length} recipes →</Pressable>
       </section>
 
       {recent.length > 0 && (

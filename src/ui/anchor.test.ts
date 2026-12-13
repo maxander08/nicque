@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import './test-env';
 import { describe, expect, it } from 'vitest';
 import { measure, placeMenu, type Box } from './anchor';
 

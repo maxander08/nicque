@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import '../ui/test-env';
 // Site-wide audit: toolbar, library, inspector and documentation for every module, and every dialog. The language is
 // switched while the panel is already open (the situation the user is in), then the visible text is scanned.
 import { it, expect } from 'vitest';

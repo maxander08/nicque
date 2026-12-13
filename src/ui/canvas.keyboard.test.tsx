@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import './test-env';
 // QA regression: Tab inside the workspace walks through the modules but must never trap keyboard focus (WCAG 2.1.2).
 import { describe, expect, it } from 'vitest';
 import { act } from 'react';

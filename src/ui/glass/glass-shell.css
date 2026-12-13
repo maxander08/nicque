@@ -83,7 +83,7 @@
 }
 
 /* ───────────────────────── Buttons (legacy classes, same geometry as the library capsule) ───────────────────────── */
-.btn, .dx-btn {
+.dx-btn {
   display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2);
   min-height: var(--ctl); padding: 0 var(--s-4); border-radius: var(--r-pill);
   border: 1px solid var(--g-line-2); background: var(--g-fill); color: var(--g-ink);
@@ -91,49 +91,11 @@
   font-size: var(--fs-sm); font-weight: 500; line-height: 1; white-space: nowrap; letter-spacing: -0.005em;
   transition: background-color 140ms ease-out, border-color 140ms ease-out, transform 80ms ease-out, opacity 140ms;
 }
-.btn.sm { min-height: var(--ctl-sm); padding: 0 var(--s-3); }
-.btn:hover:not(:disabled) { background: var(--g-fill-hover); border-color: var(--g-line-3); }
-.btn:active:not(:disabled) { background: var(--g-fill-press); transform: scale(0.97); }
-.btn:disabled { opacity: 0.45; cursor: not-allowed; }
-.btn.primary { background: #ececec; color: #0a0a0a; border-color: transparent; box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.7), 0 1px 2px rgb(0 0 0 / 0.5); }
-.btn.primary:hover:not(:disabled) { background: #fff; border-color: transparent; }
-.btn.primary:active:not(:disabled) { background: #d6d6d6; }
-.btn.danger { color: var(--g-danger); background: var(--g-danger-fill); border-color: var(--g-danger-line); box-shadow: none; }
-.btn.danger:hover:not(:disabled) { background: rgb(240 138 128 / 0.18); border-color: rgb(240 138 128 / 0.5); }
-.btn.danger.solid { background: #c4463d; color: #fff; border-color: transparent; }
-.btn.danger.solid:hover:not(:disabled) { background: #d4544a; }
-.btn svg { flex: none; }
 .btn-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); }
 
-.icon-btn {
-  display: inline-grid; place-items: center; width: var(--ctl); height: var(--ctl); padding: 0; border-radius: var(--r-pill);
-  border: 1px solid transparent; background: transparent; color: var(--g-ink-2);
-  transition: background-color 140ms ease-out, color 140ms ease-out, transform 80ms ease-out;
-}
-.icon-btn.sm { width: var(--ctl-sm); height: var(--ctl-sm); }
-.icon-btn:hover:not(:disabled) { background: var(--g-3); color: var(--g-ink); }
-.icon-btn:active:not(:disabled) { background: var(--g-4); transform: scale(0.95); }
-.icon-btn:disabled { opacity: 0.4; }
-
 /* ───────────────────────── Fields ───────────────────────── */
-.field input[type="text"], .field input[type="number"], .field input[type="search"], .field input[type="url"], .field input[type="password"],
-.field select, .field textarea, .num-box, .prog-name, .search {
-  border-radius: var(--r-m); border: 1px solid var(--g-line-2); background: rgb(255 255 255 / 0.045); color: var(--g-ink);
-  box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.35);
-  transition: border-color 140ms ease-out, background-color 140ms ease-out, box-shadow 140ms ease-out;
-}
-.field input:hover:not(:disabled), .field select:hover:not(:disabled), .field textarea:hover:not(:disabled), .num-box:hover { border-color: var(--g-line-3); }
-.field input:focus, .field select:focus, .field textarea:focus, .num-box:focus-within, .search:focus-within, .prog-name:focus {
-  border-color: rgb(255 255 255 / 0.55); background: rgb(255 255 255 / 0.07); box-shadow: 0 0 0 3px rgb(255 255 255 / 0.12); outline: none;
-}
-.field input::placeholder, .field textarea::placeholder, .search input::placeholder { color: var(--g-ink-3); }
 .field > label { color: var(--g-ink-2); font-weight: 500; }
 .field .doc, .doc { color: var(--g-ink-3); }
-.num-field input[type="range"] { accent-color: #e4e4e4; }
-.toggle { border-radius: var(--r-pill); background: var(--g-3); border: 1px solid var(--g-line-2); }
-.toggle i { background: var(--g-ink-2); }
-.toggle.on { background: #e4e4e4; border-color: #e4e4e4; }
-.toggle.on i { background: #0a0a0a; }
 .tabs button.on { color: var(--g-ink); border-bottom-color: #e4e4e4; }
 .tag { border-radius: var(--r-pill); }
 .tag.sel { color: var(--g-ink); border-color: var(--g-line-3); background: var(--g-3); }

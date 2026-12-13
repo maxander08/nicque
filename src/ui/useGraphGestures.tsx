@@ -9,6 +9,7 @@ import { createContext, useContext, useEffect, useRef, type RefObject } from 're
 import { createPortal } from 'react-dom';
 import { Icon } from './icons';
 import { tr } from '../i18n';
+import { Button } from './glass/kit';
 
 export interface GestureHandlers {
   /** Turns the graph (3D only): pixels dragged. Without it a drag pans. */
@@ -112,9 +113,9 @@ export function GraphTools({ onZoom, onReset, three }: { onZoom: (factor: number
   const slot = useContext(GraphToolsSlot);
   const bar = (
     <div className={`gv-tools${slot ? ' outside' : ''}`} data-interactive>
-      <button type="button" className="icon-btn" aria-label={tr('Zoom in')} title={tr('Zoom in')} onClick={() => onZoom(1.25)}><Icon name="plus" size={15} /></button>
-      <button type="button" className="icon-btn" aria-label={tr('Zoom out')} title={tr('Zoom out')} onClick={() => onZoom(0.8)}><Icon name="minus" size={15} /></button>
-      <button type="button" className="icon-btn" aria-label={tr('Reset the view')} title={tr('Reset the view')} onClick={onReset}><Icon name="focus" size={15} /></button>
+      <Button type="button" variant="ghost" size="icon" aria-label={tr('Zoom in')} title={tr('Zoom in')} onClick={() => onZoom(1.25)}><Icon name="plus" size={15} /></Button>
+      <Button type="button" variant="ghost" size="icon" aria-label={tr('Zoom out')} title={tr('Zoom out')} onClick={() => onZoom(0.8)}><Icon name="minus" size={15} /></Button>
+      <Button type="button" variant="ghost" size="icon" aria-label={tr('Reset the view')} title={tr('Reset the view')} onClick={onReset}><Icon name="focus" size={15} /></Button>
       <span className="gv-hint">{three ? tr('Drag to turn · shift-drag or two fingers to pan · scroll or pinch to zoom · double-click to reset') : tr('Drag to pan · scroll or pinch to zoom · double-click to reset')}</span>
     </div>
   );

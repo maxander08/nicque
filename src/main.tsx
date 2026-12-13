@@ -4,7 +4,7 @@ import { createRoot } from "react-dom/client";
 import "./ui/tokens.css";
 import "./index.css";
 import App from "./App";
-import { LiquidGlassProvider } from "@/components/ui/liquid-glass-provider";
+import { AppearanceRoot } from "./ui/appearance";
 import { TooltipProvider } from "@/components/ui/tooltip";
 // File Converter actor: registers the browser-side conversion runner.
 import "./runtime/convert";
@@ -33,13 +33,15 @@ import "./ui/glass/glass-shell.css";
 import "./ui/typography.css";
 // Standardization layer: grabbers, the fixed toolbar, windowed Display sizes, selected-segment treatment. Never touches fonts, nodes or pins.
 import "./ui/standard.css";
+// Material layer: the single place the Liquid Glass on / off appearance of every canonical component is defined. Loaded last.
+import "./ui/material.css";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <LiquidGlassProvider defaultTint="regular" accent="#e4e4e4" storageKey={false}>
+    <AppearanceRoot>
       <TooltipProvider>
         <App />
       </TooltipProvider>
-    </LiquidGlassProvider>
+    </AppearanceRoot>
   </StrictMode>
 );

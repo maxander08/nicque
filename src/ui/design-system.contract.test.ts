@@ -8,7 +8,7 @@ import { PANEL, clampPanel, panelMax, panelMin } from './panels';
 const root = join(__dirname);
 const read = (f: string) => readFileSync(join(root, f), 'utf8');
 const shellCss = ['../index.css', // src/index.css — there is no src/ui/index.css
- 'gui.css', 'shell.css', 'system.css', 'controls.css', 'glass/glass-shell.css', 'geometry.css', 'views.css', 'standard.css'];
+ 'gui.css', 'shell.css', 'system.css', 'glass/glass-shell.css', 'geometry.css', 'views.css', 'standard.css'];
 const allShell = () => shellCss.map((f) => [f, read(f)] as const);
 
 describe('toolbar ribbon', () => {

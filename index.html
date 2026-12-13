@@ -1,6 +1,19 @@
 <!doctype html>
-<html lang="en" class="dark">
+<html lang="en" class="dark" data-glass="on" data-motion="full">
   <head>
+    <script>
+      /* Appearance before first paint: apply the saved Liquid Glass / Reduce Motion settings so nothing flashes in the wrong material. */
+      (function () {
+        try {
+          var s = JSON.parse(localStorage.getItem('ns:settings') || '{}');
+          var r = document.documentElement;
+          var reduced = s.reduceMotion === true || (s.reduceMotion === undefined && s.motion === 'reduced') || matchMedia('(prefers-reduced-motion: reduce)').matches;
+          r.setAttribute('data-glass', s.glass === false ? 'off' : 'on');
+          r.setAttribute('data-motion', reduced ? 'reduced' : 'full');
+          if (reduced) r.classList.add('rm');
+        } catch (e) {}
+      })();
+    </script>
     <!--
       Nicque — third-party font notice (full inventory: THIRD_PARTY_NOTICES.md in the source repository).
       Bundled font software: Instrument Sans (Copyright 2022 The Instrument Sans Project Authors, https://github.com/Instrument/instrument-sans),

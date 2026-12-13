@@ -10,6 +10,7 @@ import { getLang, tr } from '../i18n';
 import { useStore } from '../state/store';
 import { VectorMap } from './VectorMap';
 import { Icon } from './icons';
+import { Button } from './glass/kit';
 
 function useSize() {
   const ref = useRef<HTMLDivElement>(null);
@@ -136,9 +137,9 @@ export function MapView({ place, fit = true, zoom = 16, marker = true, style = '
       </span>
       {interactive && (
         <div className="place-ctls">
-          <button type="button" className="place-ctl" aria-label={tr('Zoom in')} title={tr('Zoom in')} disabled={!v || v.z >= MAX_ZOOM} onClick={() => zoomBy(1)}><Icon name="plus" size={15} /></button>
-          <button type="button" className="place-ctl" aria-label={tr('Zoom out')} title={tr('Zoom out')} disabled={!v || v.z <= 1} onClick={() => zoomBy(-1)}><Icon name="minus" size={15} /></button>
-          <button type="button" className="place-ctl" aria-label={tr('Back to the place')} title={tr('Back to the place')} disabled={!home} onClick={() => setMoved(null)}><Icon name="focus" size={15} /></button>
+          <Button type="button" size="icon-sm" aria-label={tr('Zoom in')} title={tr('Zoom in')} disabled={!v || v.z >= MAX_ZOOM} onClick={() => zoomBy(1)}><Icon name="plus" size={15} /></Button>
+          <Button type="button" size="icon-sm" aria-label={tr('Zoom out')} title={tr('Zoom out')} disabled={!v || v.z <= 1} onClick={() => zoomBy(-1)}><Icon name="minus" size={15} /></Button>
+          <Button type="button" size="icon-sm" aria-label={tr('Back to the place')} title={tr('Back to the place')} disabled={!home} onClick={() => setMoved(null)}><Icon name="focus" size={15} /></Button>
         </div>
       )}
     </div>
@@ -290,9 +291,9 @@ export function GlobeView({ place, borders = true, grid = true, marker = true, s
       <canvas ref={cv} role="img" aria-label={place ? tr('Globe showing {place}', { place: placeLabel(place, getLang()) }) : tr('Globe')} />
       {interactive && (
         <div className="place-ctls">
-          <button type="button" className="place-ctl" aria-label={tr('Zoom in')} title={tr('Zoom in')} onClick={() => zoom(1.3)}><Icon name="plus" size={15} /></button>
-          <button type="button" className="place-ctl" aria-label={tr('Zoom out')} title={tr('Zoom out')} onClick={() => zoom(1 / 1.3)}><Icon name="minus" size={15} /></button>
-          <button type="button" className="place-ctl" aria-label={tr('Back to the place')} title={tr('Back to the place')} disabled={!place} onClick={home}><Icon name="focus" size={15} /></button>
+          <Button type="button" size="icon-sm" aria-label={tr('Zoom in')} title={tr('Zoom in')} onClick={() => zoom(1.3)}><Icon name="plus" size={15} /></Button>
+          <Button type="button" size="icon-sm" aria-label={tr('Zoom out')} title={tr('Zoom out')} onClick={() => zoom(1 / 1.3)}><Icon name="minus" size={15} /></Button>
+          <Button type="button" size="icon-sm" aria-label={tr('Back to the place')} title={tr('Back to the place')} disabled={!place} onClick={home}><Icon name="focus" size={15} /></Button>
         </div>
       )}
     </div>

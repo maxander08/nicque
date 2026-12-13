@@ -41,7 +41,7 @@
 .place-ctl:focus-visible { outline: var(--focus-w) solid var(--k-accent); outline-offset: 1px; }
 .gv-hint { font-size: var(--fs-xs); line-height: var(--lh-tight); }
 @media (max-width: 640px) {
-  .gv-tools .icon-btn, .place-ctl { width: var(--stage-ctl-touch); height: var(--stage-ctl-touch); }
+  .place-ctl { width: var(--stage-ctl-touch); height: var(--stage-ctl-touch); }
   .graph-full { padding: var(--s-2); min-height: calc(var(--s) * 50); }
 }
 
@@ -68,7 +68,6 @@
 .pw-nes { gap: var(--s-4); padding: var(--s-6); }
 
 /* ── Gosling: its settings fields are fields like the inspector's (one height, one inset, the field's text size) ── */
-.g-fields input:not([type="range"]):not([type="checkbox"]), .g-fields select { height: var(--field-h); padding: 0 var(--pad-field-x); font-size: var(--fs-input); }
 .g-tb-short { font-weight: 500; }
 
 /* ── Documentation viewer: the two surfaces gui.css did not reach still had shell.css's 4 / 6px corners ── */

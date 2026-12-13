@@ -24,12 +24,6 @@ export function setReducedMotion(v: boolean) {
 }
 export const isReducedMotion = () => reduced;
 
-/** Resolve the effective setting from the user preference and the OS media query. */
-export function applyMotionPreference(pref: 'system' | 'reduced' | 'full') {
-  const mq = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
-  setReducedMotion(pref === 'reduced' || (pref === 'system' && !!mq?.matches));
-}
-
 /** Frame-synchronised tween. Returns a cancel function. Duration 0 under reduced motion. */
 export function tween(duration: number, onFrame: (t: number) => void, ease: (t: number) => number = easeOutCubic, onDone?: () => void): () => void {
   if (reduced || duration <= 0) {
@@ -48,3 +42,23 @@ export function tween(duration: number, onFrame: (t: number) => void, ease: (t: 
   raf = requestAnimationFrame(loop);
   return () => cancelAnimationFrame(raf);
 }
+
+/** Motion contract of every canonical component (src/ui/glass/kit.tsx). `canonical-ui.contract.test.ts` requires one entry per export, so a new
+ *  component cannot ship without a deliberate motion specification. Every row is subject to Reduce Motion (appearance.tsx). */
+export const MOTION_CONTRACT: Record<string, { normal: string; reduced: string }> = {
+  Tip: { normal: 'delayed 140 ms fade, no flicker between triggers', reduced: 'appears and disappears at once' },
+  Button: { normal: 'hover 120 ms colour; press = spring scale; release springs back; focus ring instant', reduced: 'colour and focus change at once, no scale' },
+  Pressable: { normal: 'hover/press background 120 ms; focus ring instant', reduced: 'background changes at once' },
+  IconButton: { normal: 'as Button, plus tooltip', reduced: 'as Button' },
+  TextField: { normal: 'border and ring 180 ms on focus and validation; typing and caret never animate', reduced: 'border and ring change at once' },
+  TextArea: { normal: 'as TextField', reduced: 'as TextField' },
+  SearchField: { normal: 'as TextField; clear button appears with the value', reduced: 'as TextField' },
+  Switch: { normal: 'track and thumb move together on a spring', reduced: 'thumb jumps; state shown by position and colour' },
+  Checkbox: { normal: 'tick pops in on a spring', reduced: 'tick appears at once' },
+  Segmented: { normal: 'selected segment fill 140 ms, no content movement', reduced: 'fill changes at once' },
+  Select: { normal: 'menu scales and fades from its anchor', reduced: 'menu appears at once, still anchored' },
+  Slider: { normal: 'thumb follows the pointer 1:1; lens on press is decorative', reduced: 'thumb follows 1:1; no lens or spring' },
+  Stepper: { normal: 'value changes on press; hold repeats after 420 ms then every 70 ms', reduced: 'identical: direct manipulation is never delayed' },
+  FilePick: { normal: 'button feedback only', reduced: 'button feedback only' },
+  Combo: { normal: 'list fades in 140 ms from the field', reduced: 'list appears at once' },
+};

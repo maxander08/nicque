@@ -9,7 +9,7 @@ import { fmtBytes } from '../core/files';
 import { extractStrings } from '../core/inspect';
 import { fmtNum } from '../core/util';
 import { tr } from '../i18n';
-import { Checkbox, Select, Slider } from './controls';
+import { Checkbox, Select, Slider, TextField, Button, Pressable } from './glass/kit';
 import { Icon } from './icons';
 import './filestages.css';
 
@@ -60,7 +60,7 @@ export function SheetStage({ rows, note }: { rows: string[][]; note?: string }) 
       <div className="pw-bar">
         <span className="pw-meta">{tr('{r} rows · {c} columns', { r: num(body.length), c: width })}{dq.trim() ? ` · ${tr('{n} match', { n: num(order.length) })}` : ''}</span>
         <span className="pw-spacer" />
-        <input className="sh-search" type="search" value={q} placeholder={tr('Filter rows')} aria-label={tr('Filter rows')} onChange={(e) => setQ(e.target.value)} />
+        <TextField className="sh-search" type="search" value={q} placeholder={tr('Filter rows')} aria-label={tr('Filter rows')} onChange={(e) => setQ(e.target.value)} />
         <Checkbox checked={header} onChange={(v) => { setHeader(v); setSort(null); setSel(null); }}>{tr('First row is a header')}</Checkbox>
       </div>
       {note && <p className="callout info"><Icon name="alert" size={14} />{tr(note)}</p>}
@@ -73,10 +73,10 @@ export function SheetStage({ rows, note }: { rows: string[][]; note?: string }) 
               <th className="sh-corner" aria-hidden="true" />
               {Array.from({ length: width }, (_, c) => (
                 <th key={c} scope="col" aria-sort={sort?.c === c ? (sort.dir === 1 ? 'ascending' : 'descending') : undefined} className={`${sel === c ? 'on' : ''} ${numeric[c] ? 'n' : ''}`}>
-                  <button type="button" onClick={() => { setSel(sel === c ? null : c); cycle(c); }} title={tr('Sort and show figures')}>
+                  <Pressable type="button" onClick={() => { setSel(sel === c ? null : c); cycle(c); }} title={tr('Sort and show figures')}>
                     <i>{letters(c)}</i><span>{head?.[c] ?? ''}</span>
                     {sort?.c === c && <em aria-hidden="true">{sort.dir === 1 ? '↑' : '↓'}</em>}
-                  </button>
+                  </Pressable>
                 </th>
               ))}
             </tr>
@@ -117,14 +117,14 @@ export function SlidesStage({ text }: { text: string }) {
       <div className="pw-bar">
         <span className="pw-meta">{tr('{n} slides', { n: slides.length })}</span>
         <span className="pw-spacer" />
-        <button type="button" className="btn sm" disabled={at <= 0} onClick={() => go(at - 1)}>{tr('Previous')}</button>
+        <Button type="button" size="sm" disabled={at <= 0} onClick={() => go(at - 1)}>{tr('Previous')}</Button>
         <span className="pw-meta" aria-live="polite">{at + 1} / {slides.length}</span>
-        <button type="button" className="btn sm" disabled={at >= slides.length - 1} onClick={() => go(at + 1)}>{tr('Next')}</button>
+        <Button type="button" size="sm" disabled={at >= slides.length - 1} onClick={() => go(at + 1)}>{tr('Next')}</Button>
       </div>
       <div className="sl-body">
         <ol className="sl-rail" aria-label={tr('Slide list')}>
           {slides.map((x, i) => (
-            <li key={i}><button type="button" className={i === at ? 'on' : ''} aria-current={i === at} onClick={() => setAt(i)}><b>{i + 1}</b><span>{x.title || tr('(empty)')}</span></button></li>
+            <li key={i}><Pressable type="button" className={i === at ? 'on' : ''} aria-current={i === at} onClick={() => setAt(i)}><b>{i + 1}</b><span>{x.title || tr('(empty)')}</span></Pressable></li>
           ))}
         </ol>
         <div className="sl-stage" tabIndex={0} aria-label={tr('Slide {n}', { n: at + 1 })}>
@@ -228,7 +228,7 @@ export function StringsStage({ blob }: { blob: Blob }) {
       <div className="pw-bar">
         <span className="pw-meta">{found ? tr('{n} strings', { n: num(items.length) }) : tr('Reading…')} · {fmtBytes(blob.size)}</span>
         <span className="pw-spacer" />
-        <input className="sh-search" type="search" value={q} placeholder={tr('Filter strings')} aria-label={tr('Filter strings')} onChange={(e) => setQ(e.target.value)} />
+        <TextField className="sh-search" type="search" value={q} placeholder={tr('Filter strings')} aria-label={tr('Filter strings')} onChange={(e) => setQ(e.target.value)} />
         <label className="fs-ctl">{tr('Shortest')}
           <Select label={tr('Shortest')} value={min} onChange={setMin} options={['4', '5', '8', '12'].map((v) => ({ value: v, label: tr('{n} characters', { n: v }) }))} />
         </label>

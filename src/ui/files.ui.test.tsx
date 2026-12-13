@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import './test-env';
 // Drag-and-drop and click behaviour of the Files nodes, driven through the real editor.
 import { expect, it } from 'vitest';
 import { act } from 'react';

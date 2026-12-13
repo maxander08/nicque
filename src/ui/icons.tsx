@@ -52,9 +52,9 @@ const P: Record<string, string> = {
   shapeTall: 'M9.5 4h5A2.5 2.5 0 0 1 17 6.5v11a2.5 2.5 0 0 1-2.5 2.5h-5A2.5 2.5 0 0 1 7 17.5v-11A2.5 2.5 0 0 1 9.5 4z',
 };
 
-export function Icon({ name, size = 16 }: { name: string; size?: number }) {
+export function Icon({ name, size = 16, className }: { name: string; size?: number; className?: string }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+    <svg className={className} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
       <path d={P[name] ?? ''} />
     </svg>
   );

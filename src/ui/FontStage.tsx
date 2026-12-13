@@ -1,6 +1,6 @@
 // The Display's view of a font file: type your own text in it, see it at every size, and browse the characters it can draw.
 // The font is installed into this page under a private name (runtime/fonts.ts) — nothing is uploaded or installed on the computer.
-import { Select, Slider } from './controls';
+import { Select, Slider, Button, TextArea, Pressable } from './glass/kit';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { SPECIMEN } from '../core/fontinfo';
 import type { FileDescriptor, FileInfo } from '../core/files';
@@ -89,21 +89,21 @@ function GlyphBrowser({ css, onPick }: { css: string; onPick: (ch: string) => vo
     <section className="fs-sec" aria-label={tr('Characters')}>
       <h3 className="fs-h">{tr('Characters')}</h3>
       <div className="fs-tabs" role="tablist" aria-label={tr('Character sets')}>
-        {BLOCKS.map((x) => <button key={x.id} type="button" role="tab" aria-selected={x.id === block} className={x.id === block ? 'on' : ''} onClick={() => { setBlock(x.id); setSel(null); }}>{tr(x.label)}</button>)}
+        {BLOCKS.map((x) => <Pressable key={x.id} type="button" role="tab" aria-selected={x.id === block} className={x.id === block ? 'on' : ''} onClick={() => { setBlock(x.id); setSel(null); }}>{tr(x.label)}</Pressable>)}
       </div>
       <p className="pw-meta">{chars === null ? tr('Checking the font…') : tr('{n} of {t} characters in this set', { n: chars.length, t: total })}</p>
       {chars !== null && chars.length === 0 && <p className="muted">{tr('This font has no characters in this set.')}</p>}
       <div className="fs-grid" style={{ fontFamily: stack(css) }}>
         {(chars ?? []).map((ch) => (
-          <button key={ch} type="button" className={`fs-cell ${sel === ch ? 'on' : ''}`} aria-label={`U+${ch.codePointAt(0)!.toString(16).toUpperCase().padStart(4, '0')} ${ch}`}
-            onClick={() => setSel(ch)} onDoubleClick={() => onPick(ch)}>{ch}</button>
+          <Pressable key={ch} type="button" className={`fs-cell ${sel === ch ? 'on' : ''}`} aria-label={`U+${ch.codePointAt(0)!.toString(16).toUpperCase().padStart(4, '0')} ${ch}`}
+            onClick={() => setSel(ch)} onDoubleClick={() => onPick(ch)}>{ch}</Pressable>
         ))}
       </div>
       {sel && (
         <div className="fs-pick">
           <span className="fs-big" style={{ fontFamily: stack(css) }}>{sel}</span>
           <span className="pw-meta">U+{sel.codePointAt(0)!.toString(16).toUpperCase().padStart(4, '0')}</span>
-          <button type="button" className="btn sm" onClick={() => onPick(sel)}>{tr('Add to the text')}</button>
+          <Button type="button" size="sm" onClick={() => onPick(sel)}>{tr('Add to the text')}</Button>
         </div>
       )}
       {chars !== null && chars.length > 0 && <p className="pw-meta">{tr('Click a character to enlarge it; double-click to add it to the text above.')}</p>}
@@ -152,11 +152,11 @@ export function FontStage({ file, info, blob }: { file: FileDescriptor; info?: F
           <Slider min={10} max={200} value={size} label={tr('Size')} valueText={`${size} px`} onChange={setSize} />
           <span className="pw-meta fs-num">{size} px</span>
         </label>
-        <button type="button" className="btn sm" aria-pressed={invert} onClick={() => setInvert(!invert)}>{invert ? tr('Dark background') : tr('Light background')}</button>
+        <Button type="button" size="sm" aria-pressed={invert} onClick={() => setInvert(!invert)}>{invert ? tr('Dark background') : tr('Light background')}</Button>
       </div>
       <dl className="fs-facts">{meta.map(([k, v]) => <div key={k}><dt>{k}</dt><dd title={v}>{v}</dd></div>)}</dl>
       <section className="fs-sec" aria-label={tr('Type here')}>
-        <textarea className="fs-type" value={text} spellCheck={false} placeholder={tr('Type here to try the font')} aria-label={tr('Text to show in the font')}
+        <TextArea className="fs-type" value={text} spellCheck={false} placeholder={tr('Type here to try the font')} aria-label={tr('Text to show in the font')}
           style={{ fontFamily: ff, fontSize: size }} onChange={(e) => { setText(e.target.value); setPreset('custom'); }} />
       </section>
       <section className="fs-sec" aria-label={tr('Sizes')}>

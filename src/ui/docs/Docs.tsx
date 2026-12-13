@@ -11,6 +11,7 @@ import { KIND_ORDER, search, snippet, tokenize, type Hit, type Kind } from './se
 import { ArticlePage, FinderPage, Home, NodePage, NodesIndex, PackagesPage, RecipePage, RecipesPage, SettingsIndex, Star } from './pages';
 import { NavCtx, routeKey, type Nav, type Route } from './types';
 import './docs.css';
+import { TextField, Pressable, Button } from '../glass/kit';
 
 /* ───────────── persistence (bookmarks and recent pages) ───────────── */
 
@@ -71,28 +72,28 @@ function Results({ q, kind, setKind, active, setActive, hits, counts, open }: {
         <p className="dx-small" aria-live="polite">{total} match{total === 1 ? '' : 'es'}{kind !== 'All' ? ` in ${kind.toLowerCase()}` : ''}. Use ↑ ↓ and Enter, or click.</p>
       </header>
       <div className="dx-chips" role="group" aria-label={tr("Filter results by type")}>
-        <button type="button" className={`dx-chip ${kind === 'All' ? 'on' : ''}`} aria-pressed={kind === 'All'} onClick={() => setKind('All')}>All<small>{total}</small></button>
-        {KIND_ORDER.filter((k) => counts.get(k)).map((k) => <button key={k} type="button" className={`dx-chip ${kind === k ? 'on' : ''}`} aria-pressed={kind === k} onClick={() => setKind(k)}>{k === 'Fix' ? 'Fixes' : k + 's'}<small>{counts.get(k)}</small></button>)}
+        <Pressable type="button" className={`dx-chip ${kind === 'All' ? 'on' : ''}`} aria-pressed={kind === 'All'} onClick={() => setKind('All')}>All<small>{total}</small></Pressable>
+        {KIND_ORDER.filter((k) => counts.get(k)).map((k) => <Pressable key={k} type="button" className={`dx-chip ${kind === k ? 'on' : ''}`} aria-pressed={kind === k} onClick={() => setKind(k)}>{k === 'Fix' ? 'Fixes' : k + 's'}<small>{counts.get(k)}</small></Pressable>)}
       </div>
       {list.length === 0 ? (
         <div className="dx-empty">
           <b>Nothing found for “{q}”.</b>
           <p>Try fewer or simpler words, or a different spelling. You can search for a module (“fear”), a setting (“hysteresis”), a task (“smooth”) or a symptom (“stuck”).</p>
           <div className="dx-actions">
-            <button type="button" className="dx-btn" onClick={() => nav.go({ k: 'finder' })}>Find a node by goal</button>
-            <button type="button" className="dx-btn" onClick={() => nav.go({ k: 'nodes' })}>Browse all nodes</button>
-            <button type="button" className="dx-btn" onClick={() => nav.go({ k: 'article', id: 'troubleshooting' })}>Troubleshooting</button>
+            <Button type="button" size="sm" onClick={() => nav.go({ k: 'finder' })}>Find a node by goal</Button>
+            <Button type="button" size="sm" onClick={() => nav.go({ k: 'nodes' })}>Browse all nodes</Button>
+            <Button type="button" size="sm" onClick={() => nav.go({ k: 'article', id: 'troubleshooting' })}>Troubleshooting</Button>
           </div>
         </div>
       ) : (
         <ul className="dx-results" role="listbox" aria-label={tr("Results")}>
           {list.map((h, i) => (
             <li key={h.entry.id} role="option" aria-selected={i === active}>
-              <button type="button" className={`dx-result ${i === active ? 'active' : ''}`} onMouseMove={() => i !== active && setActive(i)} onClick={() => open(h)}>
+              <Pressable type="button" className={`dx-result ${i === active ? 'active' : ''}`} onMouseMove={() => i !== active && setActive(i)} onClick={() => open(h)}>
                 <span className="dx-rk" style={h.entry.family ? { ['--c' as string]: FAMILY_VAR[h.entry.family] } : undefined}>{h.entry.kind}</span>
                 <span className="dx-rt"><b><Hl text={h.entry.title} tokens={tokens} /></b><em><Hl text={h.entry.sub} tokens={tokens} /></em></span>
                 <span className="dx-rs"><Hl text={snippet(h.entry.body, tokens)} tokens={tokens} /></span>
-              </button>
+              </Pressable>
             </li>
           ))}
         </ul>
@@ -105,15 +106,15 @@ function Results({ q, kind, setKind, active, setActive, hits, counts, open }: {
 
 function NavItem({ r, label, ckey, go }: { r: Route; label?: string; ckey: string; go: (r: Route) => void }) {
   const on = routeKey(r) === ckey;
-  return <button type="button" className={`dx-nav-item ${on ? 'on' : ''}`} aria-current={on ? 'page' : undefined} onClick={() => go(r)}>{tr(label ?? routeTitle(r))}</button>;
+  return <Pressable type="button" className={`dx-nav-item ${on ? 'on' : ''}`} aria-current={on ? 'page' : undefined} onClick={() => go(r)}>{tr(label ?? routeTitle(r))}</Pressable>;
 }
 
 function NavGroup({ title, open, onToggle, count, children }: { title: string; open: boolean; onToggle: () => void; count?: number; children: ReactNode }) {
   return (
     <div className="dx-group">
-      <button type="button" className="dx-group-head" aria-expanded={open} onClick={onToggle}>
+      <Pressable type="button" className="dx-group-head" aria-expanded={open} onClick={onToggle}>
         <Icon name="chevron" size={11} /><span>{tr(title)}</span>{count != null && <small>{count}</small>}
-      </button>
+      </Pressable>
       {open && <div className="dx-group-body">{children}</div>}
     </div>
   );
@@ -286,18 +287,18 @@ export function Docs({ onClose }: { onClose: () => void }) {
       <div className="dx-overlay" onPointerDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
         <div ref={shell} className="dx-shell" role="dialog" aria-modal="true" aria-label={tr("Documentation")} tabIndex={-1}>
           <header className="dx-top">
-            <button type="button" className="dx-icon dx-menu-btn" aria-label={tr("Toggle navigation")} aria-expanded={menu} onClick={() => setMenu(!menu)}><Icon name="menu" size={16} /></button>
-            <button type="button" className="dx-brand" onClick={() => go({ k: 'home' })} aria-label={tr("Documentation home")}><Icon name="docs" size={16} /><span>{tr('Docs')}</span></button>
+            <Button type="button" variant="ghost" size="icon-sm" className="dx-menu-btn" aria-label={tr("Toggle navigation")} aria-expanded={menu} onClick={() => setMenu(!menu)}><Icon name="menu" size={16} /></Button>
+            <Pressable type="button" className="dx-brand" onClick={() => go({ k: 'home' })} aria-label={tr("Documentation home")}><Icon name="docs" size={16} /><span>{tr('Docs')}</span></Pressable>
             <div className="dx-hist">
-              <button type="button" className="dx-icon flip" aria-label={tr("Back (Alt+Left)")} title={tr("Back (Alt+←)")} disabled={hist.pos === 0} onClick={back}><Icon name="chevron" size={15} /></button>
-              <button type="button" className="dx-icon" aria-label={tr("Forward (Alt+Right)")} title={tr("Forward (Alt+→)")} disabled={hist.pos >= hist.stack.length - 1} onClick={fwd}><Icon name="chevron" size={15} /></button>
+              <Button type="button" variant="ghost" size="icon-sm" aria-label={tr("Back (Alt+Left)")} title={tr("Back (Alt+←)")} disabled={hist.pos === 0} onClick={back}><Icon name="chevron" size={15} /></Button>
+              <Button type="button" variant="ghost" size="icon-sm" aria-label={tr("Forward (Alt+Right)")} title={tr("Forward (Alt+→)")} disabled={hist.pos >= hist.stack.length - 1} onClick={fwd}><Icon name="chevron" size={15} /></Button>
             </div>
             <div className="dx-search" role="search">
               <Icon name="search" size={16} />
-              <input ref={input} type="search" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={onInputKey} placeholder={tr("Search modules, settings, pins, recipes, fixes…")} aria-label={tr("Search the documentation")} autoComplete="off" spellCheck={false} data-autofocus />
-              {q ? <button type="button" className="dx-clear" aria-label={tr("Clear search")} onClick={() => { setQ(''); input.current?.focus(); }}><Icon name="close" size={13} /></button> : <kbd title={tr("Press / to search")}>/</kbd>}
+              <TextField ref={input} type="search" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={onInputKey} placeholder={tr("Search modules, settings, pins, recipes, fixes…")} aria-label={tr("Search the documentation")} autoComplete="off" spellCheck={false} data-autofocus />
+              {q ? <Button type="button" variant="ghost" size="icon-xs" aria-label={tr("Clear search")} onClick={() => { setQ(''); input.current?.focus(); }}><Icon name="close" size={13} /></Button> : <kbd title={tr("Press / to search")}>/</kbd>}
             </div>
-            <button type="button" className="dx-icon" aria-label={tr("Close documentation")} onClick={onClose}><Icon name="close" size={16} /></button>
+            <Button type="button" variant="ghost" size="icon-sm" aria-label={tr("Close documentation")} onClick={onClose}><Icon name="close" size={16} /></Button>
           </header>
 
           <div className="dx-body">
@@ -305,14 +306,14 @@ export function Docs({ onClose }: { onClose: () => void }) {
             <nav className={`dx-side ${menu ? 'open' : ''}`} aria-label={tr("Documentation sections")}>
               {item({ k: 'home' }, 'Overview')}
               {bookmarkRoutes.length > 0 && group('Bookmarks', 'Bookmarks', bookmarkRoutes.map((r) => (
-                <button key={routeKey(r)} type="button" className={`dx-nav-item ${routeKey(r) === ckey ? 'on' : ''}`} onClick={() => go(r)}><Star on size={11} /> {routeTitle(r)}</button>
+                <Pressable key={routeKey(r)} type="button" className={`dx-nav-item ${routeKey(r) === ckey ? 'on' : ''}`} onClick={() => go(r)}><Star on size={11} /> {routeTitle(r)}</Pressable>
               )), true, bookmarkRoutes.length)}
               {SIDEBAR.slice(0, 3).map((g) => group(g.title, g.title, g.items.map((r) => item(r)), g.open))}
               {group('Cookbook', 'Cookbook', [item({ k: 'recipes' }, 'All recipes'), ...RECIPES.map((r) => item({ k: 'recipe', id: r.id }))], false, RECIPES.length)}
               {group('Nodes', 'Node reference', [
                 item({ k: 'nodes' }, 'All modules'),
                 ...CATEGORIES.map((c) => group(`cat:${c}`, CAT_LABEL[c], MODULES.filter((m) => m.category === c).map((m) => (
-                  <button key={m.type} type="button" className={`dx-nav-item dx-nav-node ${ckey === `node:${m.type}` ? 'on' : ''}`} style={{ ['--c' as string]: FAMILY_VAR[m.family] }} aria-current={ckey === `node:${m.type}` ? 'page' : undefined} onClick={() => go({ k: 'node', type: m.type })}><i />{m.name}</button>
+                  <Pressable key={m.type} type="button" className={`dx-nav-item dx-nav-node ${ckey === `node:${m.type}` ? 'on' : ''}`} style={{ ['--c' as string]: FAMILY_VAR[m.family] }} aria-current={ckey === `node:${m.type}` ? 'page' : undefined} onClick={() => go({ k: 'node', type: m.type })}><i />{m.name}</Pressable>
                 )), false, MODULES.filter((m) => m.category === c).length)),
               ], true, MODULES.length)}
               {SIDEBAR.slice(4).map((g) => group(g.title, g.title, g.items.map((r) => item(r)), g.open))}
@@ -323,7 +324,7 @@ export function Docs({ onClose }: { onClose: () => void }) {
               <div className="dx-content">
                 {!q.trim() && crumbs.length > 1 && (
                   <nav className="dx-crumbs" aria-label={tr("Breadcrumb")}>
-                    {crumbs.map((c, i) => <Fragment key={i}>{i > 0 && <span aria-hidden="true">/</span>}{i === 0 ? <button type="button" onClick={() => go({ k: 'home' })}>{tr(c)}</button> : <span aria-current={i === crumbs.length - 1 ? 'page' : undefined}>{tr(c)}</span>}</Fragment>)}
+                    {crumbs.map((c, i) => <Fragment key={i}>{i > 0 && <span aria-hidden="true">/</span>}{i === 0 ? <Pressable type="button" onClick={() => go({ k: 'home' })}>{tr(c)}</Pressable> : <span aria-current={i === crumbs.length - 1 ? 'page' : undefined}>{tr(c)}</span>}</Fragment>)}
                   </nav>
                 )}
                 {q.trim() ? <Results q={q} kind={kind} setKind={setKind} active={active} setActive={setActive} hits={hits} counts={counts} open={openHit} /> : page}
@@ -334,7 +335,7 @@ export function Docs({ onClose }: { onClose: () => void }) {
               <aside className="dx-toc" aria-label={tr("On this page")}>
                 <h2>On this page</h2>
                 <ul>
-                  {toc.map((t) => <li key={t.id}><button type="button" className={spy === t.id ? 'on' : ''} onClick={() => document.getElementById(t.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>{t.text}</button></li>)}
+                  {toc.map((t) => <li key={t.id}><Pressable type="button" className={spy === t.id ? 'on' : ''} onClick={() => document.getElementById(t.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>{t.text}</Pressable></li>)}
                 </ul>
               </aside>
             )}

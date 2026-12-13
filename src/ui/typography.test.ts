@@ -55,6 +55,7 @@ describe('Chinese typography policy', () => {
 
 describe('GUI layer isolation and stacking invariants', () => {
   const gui = readFileSync(join(SRC, 'ui', 'gui.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  const material = readFileSync(join(SRC, 'ui', 'material.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
   const indexCss = readFileSync(join(SRC, 'index.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
   const mainTsx = readFileSync(join(SRC, 'main.tsx'), 'utf8');
 
@@ -104,8 +105,9 @@ describe('GUI layer isolation and stacking invariants', () => {
 
   it('gives .dur-field full-width stretched layout, left-aligned input, and weight 500 read-back', () => {
     expect(/\.dur-field\s*\{[^}]*align-items:\s*stretch/.test(gui)).toBe(true);
-    expect(/\.dur-field\s+\.num-box\s*\{[^}]*width:\s*100%/.test(gui)).toBe(true);
-    expect(/\.dur-field\s+\.num-box\s+input\[type="text"\]\s*\{[^}]*text-align:\s*left/.test(gui)).toBe(true);
+    // The canonical material layer owns the box width and the field's start-aligned text now (material.css).
+    expect(/\.num-box\s*\{[^}]*width:\s*100%/.test(material)).toBe(true);
+    expect(/text-align:\s*start/.test(material)).toBe(true);
     expect(/\.dur-field\s+\.dur-msg\s+b\s*\{[^}]*font-weight:\s*500/.test(gui)).toBe(true);
   });
 });

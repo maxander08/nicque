@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { Icon } from '../icons';
 import './viewer.css';
+import { Button, Pressable } from '../glass/kit';
 
 /** The toolbar of a viewer. Groups are separated with <VSep/>; items marked `narrow="hide"` on VBtn drop out on small frames. */
 export function ViewerBar({ label, children }: { label: string; children: ReactNode }) {
@@ -27,9 +28,9 @@ export interface VBtnProps {
 }
 export function VBtn({ icon, text, label, onClick, pressed, disabled, narrow, flip }: VBtnProps) {
   return (
-    <button type="button" className={`vw-btn${narrow === 'hide' ? ' vw-opt' : ''}${flip ? ' flip' : ''}${text ? ' txt' : ''}`} aria-label={label} title={label} aria-pressed={pressed} disabled={disabled} onClick={onClick}>
+    <Pressable type="button" className={`vw-btn${narrow === 'hide' ? ' vw-opt' : ''}${flip ? ' flip' : ''}${text ? ' txt' : ''}`} aria-label={label} title={label} aria-pressed={pressed} disabled={disabled} onClick={onClick}>
       {text ?? <Icon name={icon ?? 'plus'} size={16} />}
-    </button>
+    </Pressable>
   );
 }
 
@@ -48,7 +49,7 @@ export function ViewerNotice({ tone, title, children, actions }: { tone: 'loadin
   );
 }
 export function NoticeBtn({ label, onClick, icon }: { label: string; onClick: () => void; icon?: string }) {
-  return <button type="button" className="btn sm" onClick={onClick}>{icon && <Icon name={icon} size={13} />}{label}</button>;
+  return <Button type="button" size="sm" onClick={onClick}>{icon && <Icon name={icon} size={13} />}{label}</Button>;
 }
 
 /** Full screen for one element; follows the browser (Esc leaves it without our button) and degrades to a no-op where it is not allowed. */

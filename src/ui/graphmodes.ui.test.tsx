@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import './test-env';
 // The drawing of the graph types: the shared plot component, the full-size window (zoom redraws from the maths) and the node face.
 import { describe, expect, it } from 'vitest';
 import { act } from 'react';

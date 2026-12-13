@@ -2,14 +2,13 @@ import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type R
 import { tr } from '../i18n';
 import { bridge, useStore } from '../state/store';
 import { Icon } from '../ui/icons';
-import { Checkbox, Select, Slider } from '../ui/controls';
+import { Checkbox, Select, Slider, TextField, TextArea, Pressable, Button, Tip } from '../ui/glass/kit';
 import { useGosling, type Msg } from './store';
 import { loadVoices, speechLang, synthesisSupported, voicesFor } from './voice';
 import { speakMessage, useGoslingVoice, voiceErrorText, type VoicePhase } from './useVoice';
 import './gosling.css';
 
 /** Toolbar button. */
-import { GButton, Tip } from '../ui/glass/kit';
 
 export function GoslingButton() {
   useStore((s) => s.settings.language);
@@ -18,10 +17,10 @@ export function GoslingButton() {
   const tip = tr('Gosling, your copilot (Ctrl/⌘+J)');
   return (
     <Tip label={tip}>
-      <GButton type="button" variant="ghost" className="gl-tb gl-text g-tb" data-on={open ? 'true' : undefined} onClick={toggle} aria-pressed={open} aria-label={tip}>
+      <Button type="button" variant="ghost" className="gl-tb gl-text g-tb" data-on={open ? 'true' : undefined} onClick={toggle} aria-pressed={open} aria-label={tip}>
         <span className="tb-text g-tb-text">Gosling</span>
         <span className="g-tb-short" aria-hidden="true">G</span>
-      </GButton>
+      </Button>
     </Tip>
   );
 }
@@ -51,15 +50,15 @@ function VoiceDock({ phase, interim, muted, onTap, onMute, onEnd }: { phase: Voi
     <div className="g-voice" data-phase={phase}>
       <div className="g-voice-text" aria-live="polite">{phase === 'listening' && interim ? interim : <span className="dim">{label}</span>}</div>
       <div className="g-voice-row">
-        <button type="button" className={`g-ic g-vbtn${muted ? ' on' : ''}`} onClick={onMute} aria-pressed={muted} aria-label={muted ? tr('Turn Gosling’s voice on') : tr('Mute Gosling’s voice')} title={muted ? tr('Gosling’s voice is off') : tr('Mute Gosling’s voice')}>
+        <Pressable type="button" className={`g-ic g-vbtn${muted ? ' on' : ''}`} onClick={onMute} aria-pressed={muted} aria-label={muted ? tr('Turn Gosling’s voice on') : tr('Mute Gosling’s voice')} title={muted ? tr('Gosling’s voice is off') : tr('Mute Gosling’s voice')}>
           <VIcon name={muted ? 'speaker-off' : 'speaker'} size={17} />
-        </button>
-        <button type="button" className="g-orb" onClick={onTap} aria-label={label}>
+        </Pressable>
+        <Pressable type="button" className="g-orb" onClick={onTap} aria-label={label}>
           <span className="g-ring" /><span className="g-ring r2" /><span className="g-ring r3" />
           <span className="g-orb-core" />
           <span className="g-bars" aria-hidden="true"><i /><i /><i /><i /><i /></span>
-        </button>
-        <button type="button" className="g-ic g-vbtn" onClick={onEnd} aria-label={tr('Back to typing')} title={tr('Back to typing')}><VIcon name="keyboard" size={17} /></button>
+        </Pressable>
+        <Button type="button" variant="ghost" size="icon-sm" className="g-vbtn" onClick={onEnd} aria-label={tr('Back to typing')} title={tr('Back to typing')}><VIcon name="keyboard" size={17} /></Button>
       </div>
       <div className="g-voice-hint">{tr('Just talk. I answer out loud. Tap the orb to stop me or to finish speaking.')}</div>
     </div>
@@ -78,7 +77,7 @@ function Inline({ text }: { text: string }) {
         if (p.startsWith('`') && p.endsWith('`') && p.length > 2) {
           const id = p.slice(1, -1);
           if (nodes[id]) {
-            return <button key={i} type="button" className="g-ref" title={tr('Show {id} on the workspace', { id })} onClick={() => { useStore.getState().select([id]); bridge.focus?.([id]); }}>{id}</button>;
+            return <Pressable key={i} type="button" className="g-ref" title={tr('Show {id} on the workspace', { id })} onClick={() => { useStore.getState().select([id]); bridge.focus?.([id]); }}>{id}</Pressable>;
           }
           return <code key={i}>{id}</code>;
         }
@@ -124,12 +123,12 @@ function Bubble({ m, onSay }: { m: Msg; onSay(text: string): void }) {
         ) : null}
         {m.docs?.length ? (
           <div className="g-docs">
-            {m.docs.map((d, i) => <button key={i} type="button" className="g-link" onClick={() => openDocs(d.route)}><Icon name="docs" size={12} />{d.label}</button>)}
+            {m.docs.map((d, i) => <Button key={i} type="button" variant="ghost" size="sm" onClick={() => openDocs(d.route)}><Icon name="docs" size={12} />{d.label}</Button>)}
           </div>
         ) : null}
         <div className="g-foot-row">
           {m.via === 'model' && <span className="g-via">{tr('via language model')}</span>}
-          {synthesisSupported() && m.text.trim() && <button type="button" className="g-say" onClick={() => onSay(m.text)} aria-label={tr('Read this aloud')} title={tr('Read this aloud')}><VIcon name="replay" size={13} /></button>}
+          {synthesisSupported() && m.text.trim() && <Button type="button" variant="ghost" size="icon-xs" onClick={() => onSay(m.text)} aria-label={tr('Read this aloud')} title={tr('Read this aloud')}><VIcon name="replay" size={13} /></Button>}
         </div>
       </div>
     </div>
@@ -165,7 +164,7 @@ function VoiceSettings() {
               <Slider min={0.7} max={1.5} step={0.05} value={voice.rate} label={tr('Speed')} valueText={`${voice.rate.toFixed(2)}×`} onChange={(v) => setVoice({ rate: v })} />
             </label>
           </div>
-          <div className="g-set-actions"><button type="button" className="g-btn" onClick={() => speakMessage(tr('Hi, I’m Gosling. This is how I sound.'))}>{tr('Preview voice')}</button></div>
+          <div className="g-set-actions"><Button type="button" size="sm" onClick={() => speakMessage(tr('Hi, I’m Gosling. This is how I sound.'))}>{tr('Preview voice')}</Button></div>
         </>
       ) : <p className="g-fine">{tr('This browser can’t speak, so replies stay on screen.')}</p>}
       <p className="g-fine">{tr('Speech recognition is done by your browser. Chrome and Edge send the audio to their speech service to turn it into text; Nicque itself sends nothing anywhere.')}</p>
@@ -186,15 +185,15 @@ function SettingsPane() {
       <p>{tr('For open-ended questions about anything, you can connect a language model of your choice (any OpenAI-compatible endpoint). Gosling then sends each question plus a compact picture of your workspace to that service, and the model can create and edit modules through Gosling’s tools.')}</p>
       <Checkbox className="g-check" checked={llm.enabled} onChange={(v) => setLlm({ enabled: v })}>{tr('Use a language model')}</Checkbox>
       <div className={`g-fields${llm.enabled ? '' : ' off'}`}>
-        <label>{tr('Endpoint')}<input value={llm.baseUrl} onChange={(e) => setLlm({ baseUrl: e.target.value })} spellCheck={false} placeholder="https://api.openai.com/v1" /></label>
-        <label>{tr('Model')}<input value={llm.model} onChange={(e) => setLlm({ model: e.target.value })} spellCheck={false} placeholder="gpt-4o-mini" /></label>
-        <label>{tr('API key')}<input type="password" value={llm.apiKey} onChange={(e) => setLlm({ apiKey: e.target.value })} spellCheck={false} autoComplete="off" placeholder="sk-…" /></label>
+        <label>{tr('Endpoint')}<TextField value={llm.baseUrl} onChange={(e) => setLlm({ baseUrl: e.target.value })} spellCheck={false} placeholder="https://api.openai.com/v1" /></label>
+        <label>{tr('Model')}<TextField value={llm.model} onChange={(e) => setLlm({ model: e.target.value })} spellCheck={false} placeholder="gpt-4o-mini" /></label>
+        <label>{tr('API key')}<TextField type="password" value={llm.apiKey} onChange={(e) => setLlm({ apiKey: e.target.value })} spellCheck={false} autoComplete="off" placeholder="sk-…" /></label>
         <p className="g-fine">{tr('The key is stored only in this browser’s local storage and is sent only to the endpoint above. If the model can’t be reached, Gosling falls back to its built-in brain.')}</p>
       </div>
       <VoiceSettings />
       <div className="g-set-actions">
-        <button type="button" className="g-btn" onClick={() => back(false)}>{tr('Done')}</button>
-        <button type="button" className="g-btn ghost" onClick={() => { clear(); back(false); }}>{tr('Clear conversation')}</button>
+        <Button type="button" size="sm" onClick={() => back(false)}>{tr('Done')}</Button>
+        <Button type="button" size="sm" className="ghost" onClick={() => { clear(); back(false); }}>{tr('Clear conversation')}</Button>
       </div>
     </div>
   );
@@ -279,10 +278,10 @@ export function Gosling() {
           <b>Gosling</b>
           <span><i className={`g-dot ${run}`} />{tr('{n} modules · {e} wires · {state}', { n: nodeCount, e: edgeCount, state: tr(run) })}</span>
         </div>
-        {v.canListen && <button type="button" className={`g-ic${voiceMode ? ' on' : ''}`} aria-pressed={voiceMode} aria-label={voiceMode ? tr('End Voice mode') : tr('Start Voice mode')} title={voiceMode ? tr('End Voice mode') : tr('Voice mode: talk hands-free')} onClick={() => (voiceMode ? v.endVoiceMode() : v.startVoiceMode())}><VIcon name="voice" size={16} /></button>}
-        {v.canSpeak && !voiceMode && <button type="button" className={`g-ic${voice.readAloud ? ' on' : ''}`} aria-pressed={voice.readAloud} aria-label={tr('Read replies aloud')} title={voice.readAloud ? tr('Replies are read aloud') : tr('Read replies aloud')} onClick={() => setVoice({ readAloud: !voice.readAloud })}><VIcon name={voice.readAloud ? 'speaker' : 'speaker-off'} size={16} /></button>}
-        <button type="button" className={`g-ic${settingsOpen ? ' on' : ''}`} aria-label={tr('Gosling settings')} title={tr('How Gosling thinks')} onClick={() => setSettingsOpen(!settingsOpen)}><Icon name="gear" size={15} /></button>
-        <button type="button" className="g-ic" aria-label={tr('Close Gosling')} title={tr('Close (Esc)')} onClick={() => setOpen(false)}><Icon name="close" size={15} /></button>
+        {v.canListen && <Pressable type="button" className={`g-ic${voiceMode ? ' on' : ''}`} aria-pressed={voiceMode} aria-label={voiceMode ? tr('End Voice mode') : tr('Start Voice mode')} title={voiceMode ? tr('End Voice mode') : tr('Voice mode: talk hands-free')} onClick={() => (voiceMode ? v.endVoiceMode() : v.startVoiceMode())}><VIcon name="voice" size={16} /></Pressable>}
+        {v.canSpeak && !voiceMode && <Pressable type="button" className={`g-ic${voice.readAloud ? ' on' : ''}`} aria-pressed={voice.readAloud} aria-label={tr('Read replies aloud')} title={voice.readAloud ? tr('Replies are read aloud') : tr('Read replies aloud')} onClick={() => setVoice({ readAloud: !voice.readAloud })}><VIcon name={voice.readAloud ? 'speaker' : 'speaker-off'} size={16} /></Pressable>}
+        <Pressable type="button" className={`g-ic${settingsOpen ? ' on' : ''}`} aria-label={tr('Gosling settings')} title={tr('How Gosling thinks')} onClick={() => setSettingsOpen(!settingsOpen)}><Icon name="gear" size={15} /></Pressable>
+        <Button type="button" variant="ghost" size="icon-sm" aria-label={tr('Close Gosling')} title={tr('Close (Esc)')} onClick={() => setOpen(false)}><Icon name="close" size={15} /></Button>
       </header>
 
       {settingsOpen ? <div className="g-body" ref={scroller}><SettingsPane /></div> : (
@@ -294,7 +293,7 @@ export function Gosling() {
           {v.error && (
             <div className="g-err" role="alert">
               <span>{voiceErrorText(v.error)}</span>
-              <button type="button" className="g-ic" aria-label={tr('Dismiss')} onClick={v.clearError}><Icon name="close" size={12} /></button>
+              <Button type="button" variant="ghost" size="icon-sm" aria-label={tr('Dismiss')} onClick={v.clearError}><Icon name="close" size={12} /></Button>
             </div>
           )}
           {voiceMode ? (
@@ -303,17 +302,17 @@ export function Gosling() {
             <>
           {chips?.length ? (
             <div className="g-chips" aria-label={tr('Suggestions')}>
-              {chips.map((c) => <button key={c} type="button" className="g-chip" onClick={() => submit(c)}>{c}</button>)}
+              {chips.map((c) => <Button key={c} type="button" size="sm" onClick={() => submit(c)}>{c}</Button>)}
             </div>
           ) : null}
           <form className="g-input" onSubmit={(e) => { e.preventDefault(); submit(); }}>
-              {v.canListen && <button type="button" className={`g-mic${v.dictating ? ' live' : ''}`} onClick={v.toggleDictation} aria-pressed={v.dictating} aria-label={v.dictating ? tr('Stop dictating') : tr('Dictate with your voice')} title={v.dictating ? tr('Stop dictating') : tr('Dictate with your voice')}><VIcon name="mic" size={16} /></button>}
-            <textarea ref={input} rows={1} value={text} aria-label={tr('Message Gosling')} placeholder={v.dictating ? tr('Listening… speak now') : tr('Ask about the workspace...')}
+              {v.canListen && <Pressable type="button" className={`g-mic${v.dictating ? ' live' : ''}`} onClick={v.toggleDictation} aria-pressed={v.dictating} aria-label={v.dictating ? tr('Stop dictating') : tr('Dictate with your voice')} title={v.dictating ? tr('Stop dictating') : tr('Dictate with your voice')}><VIcon name="mic" size={16} /></Pressable>}
+            <TextArea ref={input} rows={1} value={text} aria-label={tr('Message Gosling')} placeholder={v.dictating ? tr('Listening… speak now') : tr('Ask about the workspace...')}
               onChange={(e) => setText(e.target.value)}
               onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); submit(); } if (e.key === 'Escape') setOpen(false); }} />
             {busy
-              ? <button type="button" className="g-send" onClick={cancel} aria-label={tr('Stop')} title={tr('Stop')}><Icon name="stop" size={14} /></button>
-              : <button type="submit" className="g-send" disabled={!text.trim()} aria-label={tr('Send')}><Icon name="chevron" size={16} /></button>}
+              ? <Button type="button" variant="default" size="icon-sm" onClick={cancel} aria-label={tr('Stop')} title={tr('Stop')}><Icon name="stop" size={14} /></Button>
+              : <Button type="submit" variant="default" size="icon-sm" disabled={!text.trim()} aria-label={tr('Send')}><Icon name="chevron" size={16} /></Button>}
           </form>
             </>
           )}

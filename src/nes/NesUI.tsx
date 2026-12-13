@@ -10,6 +10,7 @@ import { normalizeTime } from './timeunits';
 import { MATH_FONT_FAMILY, typeset, type Box, type PathStep, type Stop } from './typeset';
 import { SYM_ARROWS, SYM_LOGIC, SYM_MARKS, SYM_RELATIONS, SYM_SETS } from './symbols';
 import { big, cases, cst, deriv, frac, fn, group, id, lim, matrix, num, op, over, pow, root, sub, unit, type Row } from './model';
+import { Button, Pressable } from '../ui/glass/kit';
 
 void MATH_FONT_FAMILY;
 
@@ -256,11 +257,11 @@ export function NesKeyboard({ extraTabs, lead }: { extraTabs?: Tab[]; /** Sectio
   const nameOf = (tk: string) => KEY_NAMES[tk] ? tr(KEY_NAMES[tk]) : tk.replace(/^\w+:/, '');
   const cols = cur.cols ?? DEFAULT_COLS;
   const groups = cur.pad && cur.pad < cur.keys.length ? [cur.keys.slice(0, cur.pad), cur.keys.slice(cur.pad)] : [cur.keys];
-  const navKey = (n: { token: string; label: string; d: string }) => <button key={n.token} type="button" className="nes-key" disabled={!act} aria-label={tr(n.label)} title={tr(n.label)} onMouseDown={noDown} onClick={() => run(n.token)}><Icon d={n.d} /></button>;
+  const navKey = (n: { token: string; label: string; d: string }) => <Button key={n.token} type="button" size="sm" disabled={!act} aria-label={tr(n.label)} title={tr(n.label)} onMouseDown={noDown} onClick={() => run(n.token)}><Icon d={n.d} /></Button>;
   return (
     <div className="nes-kb" role="group" aria-label={tr('Mathematical keyboard')}>
       <div className="nes-tabs" role="tablist" aria-label={tr('Keyboard sections')}>
-        {tabs.map((t) => <button key={t.id} type="button" role="tab" className="btn sm" aria-pressed={t.id === cur.id} aria-selected={t.id === cur.id} onMouseDown={noDown} onClick={() => setTab(t.id)}>{tr(t.label)}</button>)}
+        {tabs.map((t) => <Button key={t.id} type="button" role="tab" size="sm" aria-pressed={t.id === cur.id} aria-selected={t.id === cur.id} onMouseDown={noDown} onClick={() => setTab(t.id)}>{tr(t.label)}</Button>)}
       </div>
       <div className="nes-panel" role="tabpanel">
         {groups.map((keys, g) => (
@@ -270,9 +271,9 @@ export function NesKeyboard({ extraTabs, lead }: { extraTabs?: Tab[]; /** Sectio
               const digit = padded && /^\d$/.test(tk);
               const tinted = (PAD_OPERATORS.has(tk) && padded && cur.id === 'arith') || (cur.id === 'time' && tk.startsWith('unit:'));
               return (
-                <button key={tk} type="button" className={`nes-key${tinted ? ' opr' : ''}`} disabled={!act} aria-label={nameOf(tk)} title={nameOf(tk)} onMouseDown={noDown} onClick={() => run(tk)}>
+                <Pressable key={tk} type="button" className={`nes-key${tinted ? ' opr' : ''}`} disabled={!act} aria-label={nameOf(tk)} title={nameOf(tk)} onMouseDown={noDown} onClick={() => run(tk)}>
                   <NesView row={faceOf(tk)} size={tk in KEY_FACES ? 12 : digit ? 17 : 15} label={nameOf(tk)} />
-                </button>
+                </Pressable>
               );
             })}
           </div>
@@ -282,8 +283,8 @@ export function NesKeyboard({ extraTabs, lead }: { extraTabs?: Tab[]; /** Sectio
         <div className="nes-cluster" style={{ '--n': NAV_CURSOR.length } as React.CSSProperties}>{NAV_CURSOR.map(navKey)}</div>
         <div className="nes-cluster" style={{ '--n': NAV_DELETE.length } as React.CSSProperties}>{NAV_DELETE.map(navKey)}</div>
         <div className="nes-cluster" style={{ '--n': 2 } as React.CSSProperties}>
-          <button type="button" className="nes-key" disabled={!act || !act.editor.canUndo()} aria-label={tr('Undo')} title={tr('Undo')} onMouseDown={noDown} onClick={() => { act?.editor.undo(); act?.focus(); }}><Icon d="M9 14L4 9l5-5M4 9h10a6 6 0 010 12h-3" /></button>
-          <button type="button" className="nes-key" disabled={!act || !act.editor.canRedo()} aria-label={tr('Redo')} title={tr('Redo')} onMouseDown={noDown} onClick={() => { act?.editor.redo(); act?.focus(); }}><Icon d="M15 14l5-5-5-5M20 9H10a6 6 0 000 12h3" /></button>
+          <Button type="button" size="sm" disabled={!act || !act.editor.canUndo()} aria-label={tr('Undo')} title={tr('Undo')} onMouseDown={noDown} onClick={() => { act?.editor.undo(); act?.focus(); }}><Icon d="M9 14L4 9l5-5M4 9h10a6 6 0 010 12h-3" /></Button>
+          <Button type="button" size="sm" disabled={!act || !act.editor.canRedo()} aria-label={tr('Redo')} title={tr('Redo')} onMouseDown={noDown} onClick={() => { act?.editor.redo(); act?.focus(); }}><Icon d="M15 14l5-5-5-5M20 9H10a6 6 0 000 12h3" /></Button>
         </div>
       </div>
     </div>
@@ -316,11 +317,11 @@ export function NesField({ rows, onChange, multi = false, label, errors, time = 
         <div className="nes-item" key={i}>
           {multi && <span className="nes-n" aria-hidden="true">{i + 1}</span>}
           <NesEditorView editor={ed} label={multi ? `${label} ${i + 1}` : label} onChange={emit} invalid={!!errors?.[i]} vars={vars} />
-          {multi && editors.current.length > 1 && <button type="button" className="btn sm" aria-label={tr('Remove this expression')} title={tr('Remove this expression')} onClick={() => remove(i)}>−</button>}
+          {multi && editors.current.length > 1 && <Button type="button" size="sm" aria-label={tr('Remove this expression')} title={tr('Remove this expression')} onClick={() => remove(i)}>−</Button>}
         </div>
       ))}
       {errors?.filter(Boolean).map((m, i) => <p key={i} className="nes-msg bad" role="alert">{m}</p>)}
-      {multi && <button type="button" className="btn sm" onClick={add}>{tr('Add an expression')}</button>}
+      {multi && <Button type="button" size="sm" onClick={add}>{tr('Add an expression')}</Button>}
       {editors.current.every((e) => e.state.root.length === 0) && <p className="nes-msg">{tr('Type with the keyboard, or use the mathematical keyboard below.')}</p>}
     </div>
   );

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import './test-env';
 // The variable suggestion in the inspector's fields: accepting a suggestion references the variable, dismissing keeps the name as plain text.
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';

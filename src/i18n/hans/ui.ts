@@ -321,7 +321,8 @@ export const ui: Record<string, string> = {
   'Erase data': '清除数据',
   'Browser data erased.': '浏览器数据已清除。',
   'About': '关于',
-  'Inspired by the workflow of NEURO by THIX. Nicque is not affiliated with or endorsed by THIX. Where its code and assets come from is documented in the repository (THIRD_PARTY_NOTICES.md). Typeface: “TT Autonomous” is requested first and used only if it is installed on your device; the bundled fallback is JetBrains Mono.': 'Nicque 的灵感来自 THIX 的 NEURO 的工作流程，与 THIX 没有隶属或认可关系。其代码和素材的来源记录在项目仓库中（THIRD_PARTY_NOTICES.md）。字体：优先请求“TT Autonomous”，仅在你的设备已安装时使用；内置的备用字体是 JetBrains Mono。',
+  'Nicque is a visual programming environment that runs entirely in your browser. Wire sensors, nuclei and behaviors into a live simulation and watch the signals travel. Your programs, settings and files stay on this device.': 'Nicque 是一个完全在浏览器中运行的可视化编程环境。把传感器、神经核和行为连接成实时仿真，观看信号流动。你的程序、设置和文件都保存在此设备上。',
+  'Nicque is open source under the MIT licence. Where its code and assets come from is documented in the repository (THIRD_PARTY_NOTICES.md). Typeface: “TT Autonomous” is requested first and used only if it is installed on your device; the bundled fallback is JetBrains Mono.': 'Nicque 是依据 MIT 许可证发布的开源项目。其代码和素材的来源记录在项目仓库中（THIRD_PARTY_NOTICES.md）。字体：优先请求“TT Autonomous”，仅在你的设备已安装时使用；内置的备用字体是 JetBrains Mono。',
   'Place names and coordinates contain information from GeoNames (CC BY 4.0). Land outlines are from Natural Earth (public domain).': '地名和坐标包含来自 GeoNames 的信息（CC BY 4.0）。陆地轮廓来自 Natural Earth（公共领域）。',
   'Inside “{name}”': '“{name}”内部',
   'A read-only view of what’s inside the compound. Live values appear while the program runs. To change its exposed settings, use the inspector.': '复合体内部图的只读视图。程序运行时会显示实时数值。请在检查器中更改其公开的设置。',
@@ -510,5 +511,11 @@ export const ui: Record<string, string> = {
   'Shrink window': '缩小窗口',
   'Requesting…': '正在请求…',
   'More': '更多',
-  'Nothing saved yet. Press Ctrl/⌘+S inside a workspace to keep a copy here.': '尚未保存任何内容。在工作区内按 Ctrl/⌘+S，可在此处保存一份副本。'
+  'Nothing saved yet. Press Ctrl/⌘+S inside a workspace to keep a copy here.': '尚未保存任何内容。在工作区内按 Ctrl/⌘+S，可在此处保存一份副本。',
+  'Liquid Glass': '液态玻璃',
+  'Reduce Motion': '减少动效',
+  'Simulation': '仿真',
+  'Translucent glass surfaces throughout the interface. Turn it off for solid, opaque surfaces.': '界面全程使用半透明玻璃材质。关闭后改为不透明的实心表面。',
+  'Turns off camera moves, settling, springs and fades everywhere. State changes stay visible. Your system\'s own Reduce Motion setting is always honoured too.': '关闭各处的镜头移动、沉降、弹簧与淡入淡出。状态变化仍清晰可见。系统自身的“减少动效”设置也始终生效。',
+  'Your system already asks for reduced motion, so it is on. Camera moves, settling, springs and fades are off; state changes stay visible.': '系统已要求减少动效，因此该项已开启。镜头移动、沉降、弹簧与淡入淡出均已关闭；状态变化仍清晰可见。'
 };

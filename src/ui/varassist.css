@@ -1,7 +1,7 @@
 /* Global variables: the list that offers a variable while a name is typed, and the tint on every variable reference inside a field. */
 /* The list is fixed to the window, placed against its field by anchor.ts (it overlaps the field's border by one pixel, so there is no gap),
    and sits above every panel, dialog and menu the field can be in. */
-/* It is a list attached to a field, exactly like the pop-up button's list (.kselect-pop in controls.css), so it uses the same anatomy:
+/* It is a list attached to a field, exactly like the pop-up button's list (the Select menu of glass/kit.tsx), so it uses the same anatomy:
    S1 list inset, --menu-row rows (44px on touch), S1 / S2 row padding, the 2px corner, --k-3 for the active row, the field's text size. */
 .va-menu { position: fixed; z-index: 2100; display: flex; flex-direction: column; box-sizing: border-box; min-height: 0; overflow: hidden; background: var(--k-2, #0b0b0b); border: 1px solid var(--k-rule-2, #333); box-shadow: var(--k-shadow-s, 0 10px 30px #000a); overscroll-behavior: contain; }
 .va-menu.va-below { border-radius: 0 0 var(--k-r, 2px) var(--k-r, 2px); }

@@ -8,6 +8,7 @@ import { listZip, readXlsx } from '../core/formats';
 import { gzipOriginalSize, hexRows, isTar, listTar, textIfText } from '../core/inspect';
 import { tr } from '../i18n';
 import { Icon } from './icons';
+import { TextField, Button } from './glass/kit';
 
 /** Archives and workbooks are read whole; past this size they are left alone so the tab stays responsive. */
 const READ_WHOLE_MAX = 128 * 1024 * 1024;
@@ -158,12 +159,12 @@ export function HexStage({ blob }: { blob: Blob }) {
         <span className="pw-meta">{tr('Bytes {a}–{b} of {t}', { a: blob.size ? offset.toLocaleString('en-US') : '0', b: Math.min(blob.size, offset + PAGE).toLocaleString('en-US'), t: `${blob.size.toLocaleString('en-US')} (${fmtBytes(blob.size)})` })}</span>
         <span className="pw-spacer" />
         <label className="fs-ctl">{tr('Go to offset (hex)')}
-          <input className="hex-jump" value={jump} inputMode="text" spellCheck={false} placeholder="0000" onChange={(e) => setJump(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') goto(); }} />
+          <TextField className="hex-jump" value={jump} inputMode="text" spellCheck={false} placeholder="0000" onChange={(e) => setJump(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') goto(); }} />
         </label>
-        <button type="button" className="btn sm" disabled={page <= 0} onClick={() => go(0)}>{tr('Start')}</button>
-        <button type="button" className="btn sm" disabled={page <= 0} onClick={() => go(page - 1)}>{tr('Previous')}</button>
+        <Button type="button" size="sm" disabled={page <= 0} onClick={() => go(0)}>{tr('Start')}</Button>
+        <Button type="button" size="sm" disabled={page <= 0} onClick={() => go(page - 1)}>{tr('Previous')}</Button>
         <span className="pw-meta">{page + 1} / {pages}</span>
-        <button type="button" className="btn sm" disabled={page >= pages - 1} onClick={() => go(page + 1)}>{tr('Next')}</button>
+        <Button type="button" size="sm" disabled={page >= pages - 1} onClick={() => go(page + 1)}>{tr('Next')}</Button>
       </div>
       <div className="pw-scroll hex" tabIndex={0} aria-label={tr('Hex dump')}>
         {bytes === null ? <p className="muted pad12">{tr('Reading…')}</p>

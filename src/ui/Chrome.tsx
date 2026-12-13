@@ -11,7 +11,7 @@ import { compoundModuleDef } from '../core/registry';
 import { fmtNum } from '../core/util';
 import { tr } from '../i18n';
 import { GoslingButton } from '../gosling/Gosling';
-import { GButton, GIconButton, Tip } from './glass/kit';
+import { Button, IconButton, Tip, TextField, Pressable } from './glass/kit';
 import { goHome } from './welcome/home';
 
 /** Below this width the full ribbon cannot fit even icon-only, so the toolbar uses its phone / tablet layout. The ribbon never scrolls. */
@@ -29,13 +29,13 @@ function useCompactToolbar() {
 import { useGosling } from '../gosling/store';
 
 function IconBtn({ icon, label, onClick, disabled, on, text, tone }: { icon: string; label: string; onClick: () => void; disabled?: boolean; on?: boolean; danger?: boolean; text?: string; tone?: string }) {
-  if (!text) return <GIconButton icon={icon} label={label} onClick={onClick} disabled={disabled} on={on} />;
+  if (!text) return <IconButton icon={icon} label={label} onClick={onClick} disabled={disabled} on={on} />;
   const go = tone === 'go';
   return (
     <Tip label={label}>
-      <GButton variant={go ? 'default' : 'ghost'} className={`gl-tb gl-text ${go ? 'gl-run' : ''}`} data-on={on ? 'true' : undefined} aria-label={label} aria-pressed={on === undefined ? undefined : on} onClick={onClick} disabled={disabled}>
+      <Button variant={go ? 'default' : 'ghost'} className={`gl-tb gl-text ${go ? 'gl-run' : ''}`} data-on={on ? 'true' : undefined} aria-label={label} aria-pressed={on === undefined ? undefined : on} onClick={onClick} disabled={disabled}>
         <Icon name={icon} size={16} /><span className="tb-text">{text}</span>
-      </GButton>
+      </Button>
     </Tip>
   );
 }
@@ -81,20 +81,20 @@ function Menu({ label, icon, text, children }: { label: string; icon: string; te
   }, [open]);
   return (
     <div className="menu" ref={ref}>
-      <GButton ref={btnRef} variant="ghost" className="gl-tb gl-text" data-on={open ? 'true' : undefined} aria-haspopup="menu" aria-expanded={open} aria-label={label} onClick={toggle}>
+      <Button ref={btnRef} variant="ghost" className="gl-tb gl-text" data-on={open ? 'true' : undefined} aria-haspopup="menu" aria-expanded={open} aria-label={label} onClick={toggle}>
         <Icon name={icon} size={16} />{text && <span className="tb-text">{text}</span>}
-      </GButton>
+      </Button>
       {open && <div className="menu-pop" role="menu" style={pos ? { position: 'fixed', left: pos.left, top: pos.top } : undefined}>{children(() => setOpen(false))}</div>}
     </div>
   );
 }
 const MI = ({ onClick, children, kbd, danger }: { onClick: () => void; children: ReactNode; kbd?: string; danger?: boolean }) => (
-  <button role="menuitem" className={danger ? 'danger' : ''} onClick={onClick}><span>{children}</span>{kbd && <kbd>{kbd}</kbd>}</button>
+  <Pressable role="menuitem" className={danger ? 'danger' : ''} onClick={onClick}><span>{children}</span>{kbd && <kbd>{kbd}</kbd>}</Pressable>
 );
 
 function Zoom() {
   const pct = useSyncExternalStore(subscribeView, viewZoomPct);
-  return <Tip label={tr("Reset zoom to 100%")}><GButton variant="ghost" className="gl-tb zoom-pct" aria-label={tr('Zoom {pct}%. Click to reset to 100%', { pct })} onClick={() => bridge.resetView?.()}>{pct}%</GButton></Tip>;
+  return <Tip label={tr("Reset zoom to 100%")}><Button variant="ghost" className="gl-tb zoom-pct" aria-label={tr('Zoom {pct}%. Click to reset to 100%', { pct })} onClick={() => bridge.resetView?.()}>{pct}%</Button></Tip>;
 }
 
 export function Toolbar() {
@@ -114,7 +114,7 @@ export function Toolbar() {
     // in a single grouped menu (Hick–Hyman), with 44 px targets and no horizontal scrolling.
     return (
       <header className="toolbar toolbar-m" role="toolbar" aria-label={tr("Main toolbar")}>
-        <GIconButton icon="home" label={tr("All programs")} onClick={goHome} className="gl-home" />
+        <IconButton icon="home" label={tr("All programs")} onClick={goHome} className="gl-home" />
         <div className="tb-group run-group" role="group" aria-label={tr("Execution")}>
           {run === 'running'
             ? <IconBtn icon="pause" label={tr("Pause (Space)")} onClick={pause} on tone="live" text={tr("Pause")} />
@@ -154,9 +154,9 @@ export function Toolbar() {
   return (
     <header className="toolbar" role="toolbar" aria-label={tr("Main toolbar")}>
       <div className="tb-group brand">
-        <Tip label={tr("All programs")}><GButton variant="ghost" size="icon" className="gl-tb gl-home" aria-label={tr("All programs")} onClick={goHome}><svg className="logo" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="3.5" width="19" height="17" rx="5" fill="none" stroke="#2fd9cf" strokeWidth="1.5" /><circle cx="8.5" cy="12" r="1.7" fill="#ff2a2a" /><path d="M11 12h4.5M15.5 12v4" stroke="#fff" strokeWidth="1.4" fill="none" /></svg></GButton></Tip>
+        <Tip label={tr("All programs")}><Button variant="ghost" size="icon" className="gl-tb gl-home" aria-label={tr("All programs")} onClick={goHome}><svg className="logo" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="3.5" width="19" height="17" rx="5" fill="none" stroke="#2fd9cf" strokeWidth="1.5" /><circle cx="8.5" cy="12" r="1.7" fill="#ff2a2a" /><path d="M11 12h4.5M15.5 12v4" stroke="#fff" strokeWidth="1.4" fill="none" /></svg></Button></Tip>
         <span className="wordmark" aria-label="Nicque">Nic<i>que</i></span>
-        <input className="prog-name" value={draft ?? name} aria-label={tr("Program name")} maxLength={80} spellCheck={false} title={name}
+        <TextField className="prog-name" value={draft ?? name} aria-label={tr("Program name")} maxLength={80} spellCheck={false} title={name}
           onChange={(e) => setDraft(e.target.value)} onBlur={() => { if (draft !== null) rename(draft); setDraft(null); }} onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') { setDraft(null); (e.target as HTMLInputElement).blur(); } }} />
       </div>
       <div className="tb-group">
@@ -231,18 +231,18 @@ export function StatusBar() {
       <span className="stat hide-sm">{tr("{n} modules · {m} links", { n: Object.keys(project.graph.nodes).length, m: Object.keys(project.graph.edges).length })}</span>
       <span className="stat hide-sm" title={tr("Modules evaluated in the last tick. Only modules whose inputs changed run.")}>{tr("{n} evals · {us} µs", { n: s.evalsLastTick, us: s.tickMicros })}</span>
       <span className="tb-spacer" />
-      <button className={`diag-btn ${errors ? 'err' : warns ? 'warn' : ''}`} aria-expanded={open} onClick={() => setOpen(!open)} aria-label={tr('{e} errors, {w} warnings. Show diagnostics', { e: errors, w: warns })}>
+      <Pressable className={`diag-btn ${errors ? 'err' : warns ? 'warn' : ''}`} aria-expanded={open} onClick={() => setOpen(!open)} aria-label={tr('{e} errors, {w} warnings. Show diagnostics', { e: errors, w: warns })}>
         <Icon name="alert" size={13} />{tr(errors === 1 ? "{n} error" : "{n} errors", { n: errors })} · {tr(warns === 1 ? "{n} warning" : "{n} warnings", { n: warns })}
-      </button>
+      </Pressable>
       <span className={`stat save ${saveState}`} title={saveState === 'unavailable' ? tr("Browser storage isn’t available (you may be in private mode, or file access is restricted). Use File → Export to keep your work.") : tr("Autosave keeps the latest state in this browser.")}>
         {saveState === 'saved' ? tr("Autosaved") : saveState === 'unsaved' ? tr("Saving…") : tr("Storage isn’t available. Export to keep your work.")}
       </span>
       {open && (
         <div className="diag-pop" role="dialog" aria-label={tr("Diagnostics")}>
-          <div className="diag-head"><b>{tr("Diagnostics")}</b><button className="icon-btn sm" aria-label={tr("Close diagnostics")} onClick={() => setOpen(false)}><Icon name="close" size={13} /></button></div>
+          <div className="diag-head"><b>{tr("Diagnostics")}</b><Button variant="ghost" size="icon-sm" aria-label={tr("Close diagnostics")} onClick={() => setOpen(false)}><Icon name="close" size={13} /></Button></div>
           {diag.length === 0 ? <p className="muted pad12">{tr("Nothing to report.")}</p> : (
             <ul className="diag-list">{diag.map((d, i) => (
-              <li key={i} className={d.level}><button onClick={() => { const top = d.nodeId?.split('/')[0]; if (top && project.graph.nodes[top]) { st.select([top]); bridge.focus?.([top]); st.setUi({ insp: true }); } }}><Icon name="alert" size={13} /><span>{tr(d.message)}</span></button></li>
+              <li key={i} className={d.level}><Pressable onClick={() => { const top = d.nodeId?.split('/')[0]; if (top && project.graph.nodes[top]) { st.select([top]); bridge.focus?.([top]); st.setUi({ insp: true }); } }}><Icon name="alert" size={13} /><span>{tr(d.message)}</span></Pressable></li>
             ))}</ul>
           )}
         </div>

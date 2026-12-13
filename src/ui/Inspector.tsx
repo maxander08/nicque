@@ -11,7 +11,7 @@ import { cityLabel, findCity, fmtOffset, readClock } from '../core/worldclock';
 import { formatBase, formatDuration, fromBaseUnit, parseDuration, round6, toBaseUnit, unitWord, type TimeBase } from '../core/duration';
 import { engine, getDiagnostics, useDiagVersion, useNodeVer } from '../runtime/session';
 import { getSensorState, sensorVersion, subscribeSensors } from '../runtime/sensors';
-import { GButton } from './glass/kit';
+import { Button, Pressable, Switch, TextArea, TextField } from './glass/kit';
 import { audio, notificationState, requestNotifications, vibrationSupported } from '../runtime/outputs';
 import { bridge, useStore } from '../state/store';
 import { Icon } from './icons';
@@ -19,7 +19,7 @@ import { FAMILY_VAR } from './NodeView';
 import { FileInspector } from './FilePanel';
 import { ThirdPartyPanel } from './ThirdParty';
 import { PROVIDER_BY_TYPE, isThirdPartyType } from '../core/thirdparty';
-import { Checkbox, Combo, FilePick, RadioGroup, Select, Slider, Stepper } from './controls';
+import { Checkbox, Combo, FilePick, Segmented, Select, Slider, Stepper } from './glass/kit';
 import { ExactValuePanel, FileConverterPanel, ProjectorPanel, UnitConverterPanel } from './ActorPanel';
 import { CalculusPanel } from './EnginePanel';
 import { NesParam } from './NesParam';
@@ -61,7 +61,7 @@ function NumberField({ id, p, value, onChange, refs = [], vattr }: { id?: string
     <div className="num-field">
       {sliderOk && <Slider min={p.min} max={p.max} step={p.step} value={Number.isFinite(num) ? num : p.default} label={p.label} onChange={onChange} />}
       <div className="num-box">
-        <input id={id} type="text" inputMode="decimal" value={text} {...vattr} aria-label={tr('{label} value', { label: p.label })} onChange={(e) => commit(e.target.value)} onBlur={() => setText(shown(value))}
+        <TextField id={id} type="text" inputMode="decimal" value={text} {...vattr} aria-label={tr('{label} value', { label: p.label })} onChange={(e) => commit(e.target.value)} onBlur={() => setText(shown(value))}
           onKeyDown={(e) => { if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); nudge(e.key === 'ArrowUp' ? 1 : -1, e.shiftKey); } }} />
         {p.unit && <span className="unit">{p.unit}</span>}
         <Stepper label={p.label} onStep={nudge} canDec={!(num <= p.min)} canInc={!(num >= p.max)} />
@@ -130,7 +130,7 @@ function DurationField({ id, p, base, value, onChange, refs = [], vattr }: { id?
     <div className="num-field dur-field">
       {sliderOk && <Slider min={p.min} max={p.max} step={p.step} value={num} label={p.label} valueText={formatBase(num, base)} onChange={setExact} />}
       <div className={`num-box ${error ? 'bad' : ''}`}>
-        <input id={id} type="text" value={text} {...vattr} spellCheck={false} autoComplete="off" aria-invalid={!!error} aria-label={tr('{label} value', { label: p.label })}
+        <TextField id={id} type="text" value={text} {...vattr} spellCheck={false} autoComplete="off" aria-invalid={!!error} aria-label={tr('{label} value', { label: p.label })}
           placeholder={tr('2 h 40 min, 90 s, 1:30:00')}
           onChange={(e) => commit(e.target.value)} onBlur={() => { setText(varText ?? show(num)); setError(''); setNote(''); }}
           onKeyDown={(e) => { if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); step((e.key === 'ArrowUp' ? 1 : -1) * p.step * (e.shiftKey ? 10 : 1)); } if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} />
@@ -139,8 +139,8 @@ function DurationField({ id, p, base, value, onChange, refs = [], vattr }: { id?
         ? <p className="dur-msg bad" role="alert">{error}</p>
         : <p className="dur-msg">{varText !== null ? tr('Uses a variable: its value is used while the program runs.') : note || <>= <b>{formatDuration(seconds)}</b> · {fmtNum(num)} {unitWord(base)}</>}</p>}
       <div className="dur-chips" role="group" aria-label={tr('Adjust {label}', { label: p.label })}>
-        {nudges.map((by) => <button key={by} type="button" className="btn sm" disabled={num >= p.max} onMouseDown={(e) => e.preventDefault()} onClick={() => step(by)}>+{formatBase(by, base)}</button>)}
-        <button type="button" className="btn sm" disabled={num <= p.min} onMouseDown={(e) => e.preventDefault()} onClick={() => setExact(p.min)} title={tr('Set to zero (or the smallest allowed time)')}>{tr('Clear')}</button>
+        {nudges.map((by) => <Button key={by} type="button" size="sm" disabled={num >= p.max} onMouseDown={(e) => e.preventDefault()} onClick={() => step(by)}>+{formatBase(by, base)}</Button>)}
+        <Button type="button" size="sm" disabled={num <= p.min} onMouseDown={(e) => e.preventDefault()} onClick={() => setExact(p.min)} title={tr('Set to zero (or the smallest allowed time)')}>{tr('Clear')}</Button>
       </div>
     </div>
   );
@@ -154,21 +154,21 @@ function ParamRow({ p, value, onChange, onAction, onDisconnect, driven, companio
   switch (p.kind) {
     case 'number': control = p.time ? <DurationField id={id} p={p} base={p.time} value={value} onChange={onChange} refs={refs} vattr={vattr} /> : <NumberField id={id} p={p} value={value} onChange={onChange} refs={refs} vattr={vattr} />; break;
     case 'select': control = p.options.length <= 3 && p.options.every((o) => [...o.label].length <= 14) ? (
-      <RadioGroup id={id} name={`r-${p.key}`} label={p.label} value={String(value)} options={p.options} onChange={onChange} />
+      <Segmented id={id} name={`r-${p.key}`} label={p.label} value={String(value)} options={p.options} onChange={onChange} />
     ) : (
       <Select id={id} label={p.label} value={String(value)} options={p.options} onChange={onChange} />
     ); break;
     case 'bool': control = (
-      <button id={id} role="switch" aria-checked={!!value} className={`toggle ${value ? 'on' : ''}`} onClick={() => onChange(!value)}><i /><span className="sr">{p.label}</span></button>
+      <Switch id={id} checked={!!value} onChange={onChange} label={p.label} />
     ); break;
     case 'text': control = p.nesKey ? <NesParam p={p} value={value} companion={companion} onChange={onChange} check={p.nesMulti} vars={!!nodeId && !driven && acceptsRefs(p)} refs={refs} /> : p.multiline ? (
-      <textarea id={id} rows={3} value={String(value ?? '')} {...vattr} maxLength={p.maxLength} placeholder={p.placeholder} spellCheck={false} data-var-skip={p.noSuggest ? '' : undefined} onChange={(e) => onChange(e.target.value)} />
+      <TextArea id={id} rows={3} value={String(value ?? '')} {...vattr} maxLength={p.maxLength} placeholder={p.placeholder} spellCheck={false} data-var-skip={p.noSuggest ? '' : undefined} onChange={(e) => onChange(e.target.value)} />
     ) : (
       p.suggest
         ? <Combo id={id} value={String(value ?? '')} maxLength={p.maxLength} placeholder={p.placeholder} suggest={p.suggest} onChange={onChange} />
-        : <input id={id} type="text" value={String(value ?? '')} {...vattr} maxLength={p.maxLength} placeholder={p.placeholder} spellCheck={false} autoComplete="off" data-var-skip={p.noSuggest ? '' : undefined} onChange={(e) => onChange(e.target.value)} />
+        : <TextField id={id} type="text" value={String(value ?? '')} {...vattr} maxLength={p.maxLength} placeholder={p.placeholder} spellCheck={false} autoComplete="off" data-var-skip={p.noSuggest ? '' : undefined} onChange={(e) => onChange(e.target.value)} />
     ); break;
-    case 'action': control = <button className="btn" onClick={() => onAction?.(p.command)}>{p.label}</button>; break;
+    case 'action': control = <Button  onClick={() => onAction?.(p.command)}>{p.label}</Button>; break;
   }
   const meta = p.hideRange ? undefined : p.kind === 'number' && p.time ? tr('Range {min} to {max} · default {def}', { min: formatBase(p.min, p.time), max: formatBase(p.max, p.time), def: formatBase(p.default, p.time) }) : p.kind === 'number' ? tr('Range {min} to {max} · default {def}{unit}', { min: fmtNum(p.min), max: fmtNum(p.max), def: fmtNum(p.default), unit: p.unit ? ' ' + p.unit : '' }) : p.kind === 'select' ? tr('Default: {value}', { value: String(p.options.find((o) => o.value === p.default)?.label) }) : p.kind === 'bool' ? tr('Default: {value}', { value: p.default ? tr('on') : tr('off') }) : undefined;
   return (
@@ -178,7 +178,7 @@ function ParamRow({ p, value, onChange, onAction, onDisconnect, driven, companio
       {unbounded && !driven && <div className="doc unbounded-note">{p.kind === 'number' && /min/i.test(p.key) ? '−∞' : '+∞'} · {tr('Not used while “{label}” is on.', { label: unbounded })}</div>}
       {driven && <div className="doc driven-note">
         <div>{tr("This setting is driven by the “{label}” pin, so the connected signal is in control. Disconnect the pin to edit it here.", { label: p.label })}</div>
-        {onDisconnect && <button type="button" className="btn sm" aria-label={`${tr('Disconnect')} ${p.label}`} onClick={onDisconnect}>{tr("Disconnect")}</button>}
+        {onDisconnect && <Button type="button" size="sm" aria-label={`${tr('Disconnect')} ${p.label}`} onClick={onDisconnect}>{tr("Disconnect")}</Button>}
       </div>}
       <p className="doc">{p.doc}{meta && <span className="meta"> {meta}</span>}</p>
     </div>
@@ -197,7 +197,7 @@ function Section({ title, children, open = true, right }: { title: string; child
   const [o, setO] = useState(open);
   return (
     <section className="isec">
-      <div className="isec-head"><button className="sec-toggle" aria-expanded={o} onClick={() => setO(!o)}><Icon name="chevron" size={12} /><span>{title}</span></button>{right}</div>
+      <div className="isec-head"><Pressable className="sec-toggle" aria-expanded={o} onClick={() => setO(!o)}><Icon name="chevron" size={12} /><span>{title}</span></Pressable>{right}</div>
       {o && <div className="isec-body">{children}</div>}
     </section>
   );
@@ -220,8 +220,8 @@ function PortTable({ node, def }: { node: NodeInst; def: ModuleDef }) {
   const st = useStore.getState();
   // Any value on any pin can be opened in the Display's full-size window.
   const viewBtn = (label: string, value: unknown) => (
-    <button type="button" className="icon-btn sm view-btn" aria-label={tr('View “{label}” in the Display', { label })} title={tr('View in the Display')}
-      onClick={() => st.openDialog('projector', { value, title: `${def.name} · ${label}` })}><Icon name="expand" size={12} /></button>
+    <Button type="button" variant="ghost" size="icon-sm" className="view-btn" aria-label={tr('View “{label}” in the Display', { label })} title={tr('View in the Display')}
+      onClick={() => st.openDialog('projector', { value, title: `${def.name} · ${label}` })}><Icon name="expand" size={12} /></Button>
   );
   return (
     <div className="ports">
@@ -287,7 +287,7 @@ function OutputStatus({ def }: { def: ModuleDef }) {
         <p className={`status-line ${s === 'granted' ? 'ok' : 'warn'}`}>{tr("Notifications:")} {s === 'granted' ? tr('permission granted') : s === 'denied' ? tr('blocked in browser settings') : s === 'unsupported' ? tr('not supported here') : tr('permission not yet requested')}.</p>
         {s === 'default' && (
           <div className="out-status-actions">
-            <GButton variant="secondary" disabled={busy} aria-busy={busy} data-testid="request-permission" onClick={ask}>{busy ? tr("Requesting…") : tr("Request permission")}</GButton>
+            <Button variant="secondary" disabled={busy} aria-busy={busy} data-testid="request-permission" onClick={ask}>{busy ? tr("Requesting…") : tr("Request permission")}</Button>
           </div>
         )}
       </div>
@@ -369,17 +369,17 @@ function CompoundPanel({ node, cdef }: { node: NodeInst; cdef: CompoundDef }) {
   const inLib = useStore((s) => !!s.userCompounds[cdef.id]);
   return (
     <Section title={tr("Compound")}>
-      <div className="field"><label htmlFor="cname">{tr("Name")}</label><input id="cname" type="text" value={cdef.name} maxLength={60} onChange={(e) => st.updateCompound(cdef.id, (c) => ({ ...c, name: e.target.value }))} /></div>
-      <div className="field"><label htmlFor="cdesc">{tr("Description")}</label><textarea id="cdesc" rows={2} value={cdef.description} maxLength={300} onChange={(e) => st.updateCompound(cdef.id, (c) => ({ ...c, description: e.target.value }))} /></div>
+      <div className="field"><label htmlFor="cname">{tr("Name")}</label><TextField id="cname" type="text" value={cdef.name} maxLength={60} onChange={(e) => st.updateCompound(cdef.id, (c) => ({ ...c, name: e.target.value }))} /></div>
+      <div className="field"><label htmlFor="cdesc">{tr("Description")}</label><TextArea id="cdesc" rows={2} value={cdef.description} maxLength={300} onChange={(e) => st.updateCompound(cdef.id, (c) => ({ ...c, description: e.target.value }))} /></div>
       <div className="btn-row">
-        <button className="btn" onClick={() => st.openDialog('compound', { defId: cdef.id, nodeId: node.id })}><Icon name="open" size={14} />{tr("Open inner graph")}</button>
-        <button className="btn" onClick={() => st.saveCompoundToLibrary(cdef.id)}><Icon name="save" size={14} />{inLib ? tr("Update library") : tr("Save to library")}</button>
+        <Button  onClick={() => st.openDialog('compound', { defId: cdef.id, nodeId: node.id })}><Icon name="open" size={14} />{tr("Open inner graph")}</Button>
+        <Button  onClick={() => st.saveCompoundToLibrary(cdef.id)}><Icon name="save" size={14} />{inLib ? tr("Update library") : tr("Save to library")}</Button>
       </div>
       <h4 className="mini">{tr("External ports")}</h4>
       {[...cdef.inputs.map((p) => ({ ...p, dir: 'in' as const })), ...cdef.outputs.map((p) => ({ ...p, dir: 'out' as const }))].map((p) => (
         <div className="field inline-edit" key={p.dir + p.id}>
           <span className={`pdir ${p.dir === 'out' ? 'out' : ''}`}>{p.dir === 'in' ? 'IN' : 'OUT'}</span>
-          <input type="text" aria-label={tr(p.dir === 'in' ? 'Label of input {id}' : 'Label of output {id}', { id: p.id })} value={p.label} maxLength={40}
+          <TextField type="text" aria-label={tr(p.dir === 'in' ? 'Label of input {id}' : 'Label of output {id}', { id: p.id })} value={p.label} maxLength={40}
             onChange={(e) => st.updateCompound(cdef.id, (c) => ({ ...c, [p.dir === 'in' ? 'inputs' : 'outputs']: (p.dir === 'in' ? c.inputs : c.outputs).map((q) => (q.id === p.id ? { ...q, label: e.target.value } : q)) }))} />
           <span className="ptype">{trFace(p.type)}</span>
         </div>
@@ -432,10 +432,10 @@ function NodePanel({ id }: { id: string }) {
         <div className="ititle"><span className={`swatch f-${def.family}`} style={{ ['--c' as string]: FAMILY_VAR[def.family] }} /><h2 title={def.name}>{nodeTitle(def, node.params)}</h2></div>
         <div className="imeta"><span className="tag">{catTag(def.category)}</span><code title={tr("Module id")}>{node.id}</code></div>
         <div className="btn-row">
-          <button className="btn sm" onClick={() => bridge.focus?.([id])}><Icon name="focus" size={13} />{tr("Focus")}</button>
-          <button className="btn sm" onClick={() => st.duplicateSelection()}><Icon name="copy" size={13} />{tr("Duplicate")}</button>
-          <button className="btn sm" onClick={() => st.toggleDisabled([id])} aria-pressed={!!node.disabled}><Icon name="power" size={13} />{node.disabled ? tr("Enable") : tr("Disable")}</button>
-          <button className="btn sm danger" onClick={() => st.removeSelection()}><Icon name="trash" size={13} />{tr("Delete")}</button>
+          <Button size="sm" onClick={() => bridge.focus?.([id])}><Icon name="focus" size={13} />{tr("Focus")}</Button>
+          <Button size="sm" onClick={() => st.duplicateSelection()}><Icon name="copy" size={13} />{tr("Duplicate")}</Button>
+          <Button size="sm" onClick={() => st.toggleDisabled([id])} aria-pressed={!!node.disabled}><Icon name="power" size={13} />{node.disabled ? tr("Enable") : tr("Disable")}</Button>
+          <Button variant="destructive" size="sm" onClick={() => st.removeSelection()}><Icon name="trash" size={13} />{tr("Delete")}</Button>
         </div>
       </header>
       {diag.length > 0 && <div className="callouts">{diag.map((d, i) => <p key={i} className={`callout ${d.level}`}><Icon name="alert" size={14} />{tr(d.message)}</p>)}</div>}
@@ -500,7 +500,7 @@ function EdgePanel({ id }: { id: string }) {
         <div className="ititle"><span className="swatch wire" /><h2>{tr("Connection")}</h2></div>
         <p className="route"><b>{da?.name}</b> {po?.label} <span>→</span> <b>{db?.name}</b> {pi?.label}</p>
         <p className="muted">{po && trFace(po.type)} → {pi && trFace(pi.type)}{po && pi && po.type !== pi.type && po.type !== 'any' && pi.type !== 'any' ? tr(" (values are converted)") : ''}</p>
-        <div className="btn-row"><button className="btn sm danger" onClick={() => st.removeEdge(id)}><Icon name="trash" size={13} />{tr("Disconnect")}</button></div>
+        <div className="btn-row"><Button variant="destructive" size="sm" onClick={() => st.removeEdge(id)}><Icon name="trash" size={13} />{tr("Disconnect")}</Button></div>
       </header>
       <Section title={tr("Signal processing")}>
         <ParamRow p={{ key: 'weight', label: tr("Strength weight"), kind: 'number', min: 0, max: 4, step: 0.05, default: 1, doc: tr("Multiplies the strength of every signal on this connection. 0 silences it. Attention, Signal Selector and Reward pay attention to strength.") }} value={edge.weight} onChange={(v) => st.setEdge(id, { weight: Number(v) }, 'w')} />
@@ -527,14 +527,14 @@ function ProgramPanel() {
         <p className="muted">{tr("{n} modules · {m} connections · {run}", { n: Object.keys(project.graph.nodes).length, m: Object.keys(project.graph.edges).length, run: tr(run) })}</p>
       </header>
       <Section title={tr("Details")}>
-        <div className="field"><label htmlFor="pn">{tr("Name")}</label><input id="pn" type="text" value={project.name} maxLength={80} onChange={(e) => st.rename(e.target.value)} /></div>
-        <div className="field"><label htmlFor="pa">{tr("Author")}</label><input id="pa" type="text" value={project.author} maxLength={60} placeholder={tr("optional")} onChange={(e) => st.setMeta({ author: e.target.value })} /><p className="doc">{tr("Just a label. It doesn’t prove who made the program.")}</p></div>
-        <div className="field"><label htmlFor="pd">{tr("Description")}</label><textarea id="pd" rows={4} value={project.description} maxLength={600} placeholder={tr("What does this program do?")} onChange={(e) => st.setMeta({ description: e.target.value })} /></div>
+        <div className="field"><label htmlFor="pn">{tr("Name")}</label><TextField id="pn" type="text" value={project.name} maxLength={80} onChange={(e) => st.rename(e.target.value)} /></div>
+        <div className="field"><label htmlFor="pa">{tr("Author")}</label><TextField id="pa" type="text" value={project.author} maxLength={60} placeholder={tr("optional")} onChange={(e) => st.setMeta({ author: e.target.value })} /><p className="doc">{tr("Just a label. It doesn’t prove who made the program.")}</p></div>
+        <div className="field"><label htmlFor="pd">{tr("Description")}</label><TextArea id="pd" rows={4} value={project.description} maxLength={600} placeholder={tr("What does this program do?")} onChange={(e) => st.setMeta({ description: e.target.value })} /></div>
       </Section>
       <Section title={tr('Diagnostics ({n})', { n: diag.length })}>
         {diag.length === 0 ? <p className="muted">{tr("No errors or warnings.")}</p> : (
           <ul className="diag-list">{diag.map((d, i) => (
-            <li key={i} className={d.level}><button onClick={() => { if (d.nodeId) { const top = d.nodeId.split('/')[0]; if (project.graph.nodes[top]) { st.select([top]); bridge.focus?.([top]); } } }}><Icon name="alert" size={13} /><span>{tr(d.message)}</span></button></li>
+            <li key={i} className={d.level}><Pressable onClick={() => { if (d.nodeId) { const top = d.nodeId.split('/')[0]; if (project.graph.nodes[top]) { st.select([top]); bridge.focus?.([top]); } } }}><Icon name="alert" size={13} /><span>{tr(d.message)}</span></Pressable></li>
           ))}</ul>
         )}
       </Section>
@@ -557,11 +557,11 @@ function MultiPanel({ ids }: { ids: string[] }) {
       <header className="ihead">
         <div className="ititle"><span className="swatch prog" /><h2>{tr("{n} modules selected", { n: ids.length })}</h2></div>
         <div className="btn-row">
-          <button className="btn" onClick={() => st.openDialog('group')}><Icon name="group" size={14} />{tr("Group as compound")}</button>
-          <button className="btn" onClick={() => st.duplicateSelection()}><Icon name="copy" size={14} />{tr("Duplicate")}</button>
-          <button className="btn" onClick={() => st.toggleDisabled(ids)}><Icon name="power" size={14} />{tr("Toggle enabled")}</button>
-          <button className="btn" onClick={() => bridge.focus?.(ids)}><Icon name="focus" size={14} />{tr("Focus")}</button>
-          <button className="btn danger" onClick={() => st.removeSelection()}><Icon name="trash" size={14} />{tr("Delete")}</button>
+          <Button  onClick={() => st.openDialog('group')}><Icon name="group" size={14} />{tr("Group as compound")}</Button>
+          <Button  onClick={() => st.duplicateSelection()}><Icon name="copy" size={14} />{tr("Duplicate")}</Button>
+          <Button  onClick={() => st.toggleDisabled(ids)}><Icon name="power" size={14} />{tr("Toggle enabled")}</Button>
+          <Button  onClick={() => bridge.focus?.(ids)}><Icon name="focus" size={14} />{tr("Focus")}</Button>
+          <Button variant="destructive" onClick={() => st.removeSelection()}><Icon name="trash" size={14} />{tr("Delete")}</Button>
         </div>
       </header>
       <p className="doc pad12">{tr("Grouping wraps your selection into one reusable compound. Connections that cross its edge become its inputs and outputs.")}</p>

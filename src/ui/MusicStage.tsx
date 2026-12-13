@@ -13,6 +13,7 @@ import { BrandLogo } from './brandlogos';
 import { MediaPlayer } from './MediaPlayer';
 import { Cover, kindName } from './ThirdParty';
 import './thirdparty.css';
+import { Button, Pressable, Slider } from './glass/kit';
 
 const clock = (s: number) => fmtDuration(s);
 
@@ -63,17 +64,15 @@ function AppleFull({ item, index, onIndex, onFail }: { item: MusicItem; index: n
   return (
     <div className="mp audio" role="group" aria-label={tr('Media player')}>
       <div className="mp-bar">
-        {item.type === 'album' && <button type="button" className="mp-btn" aria-label={tr('Previous song')} title={tr('Previous song')} disabled={!st.ready} onClick={() => run((m) => m.skipToPreviousItem())}><Skip dir={-1} /></button>}
-        <button type="button" className="mp-play" aria-label={st.playing ? tr('Pause') : tr('Play')} title={st.playing ? tr('Pause') : tr('Play')} disabled={!st.ready} onClick={() => run((m) => (m.isPlaying ? m.pause() : m.play()))}>
+        {item.type === 'album' && <Button type="button" variant="ghost" size="icon-sm" aria-label={tr('Previous song')} title={tr('Previous song')} disabled={!st.ready} onClick={() => run((m) => m.skipToPreviousItem())}><Skip dir={-1} /></Button>}
+        <Button type="button" variant="default" size="icon" aria-label={st.playing ? tr('Pause') : tr('Play')} title={st.playing ? tr('Pause') : tr('Play')} disabled={!st.ready} onClick={() => run((m) => (m.isPlaying ? m.pause() : m.play()))}>
           <Icon name={st.playing ? 'pause' : 'play'} size={16} />
-        </button>
-        {item.type === 'album' && <button type="button" className="mp-btn" aria-label={tr('Next song')} title={tr('Next song')} disabled={!st.ready} onClick={() => run((m) => m.skipToNextItem())}><Skip dir={1} /></button>}
+        </Button>
+        {item.type === 'album' && <Button type="button" variant="ghost" size="icon-sm" aria-label={tr('Next song')} title={tr('Next song')} disabled={!st.ready} onClick={() => run((m) => m.skipToNextItem())}><Skip dir={1} /></Button>}
         <span className="mp-time mono" aria-hidden="true">{clock(st.time)} / {clock(st.total)}</span>
-        <input type="range" className="mp-range mp-seek" aria-label={tr('Seek')} min={0} max={st.total || 1} step="any" value={Math.min(st.time, st.total || 1)} disabled={!st.total}
-          style={{ '--p': `${st.total ? Math.min(100, (st.time / st.total) * 100) : 0}%` } as React.CSSProperties} onChange={(e) => run((m) => m.seekToTime(Number(e.target.value)))} />
+        <Slider className="mp-seek" label={tr('Seek')} min={0} max={st.total || 1} step={0.01} value={Math.min(st.time, st.total || 1)} disabled={!st.total} onChange={(v) => run((m) => m.seekToTime(v))} />
         <div className="mp-vol">
-          <input type="range" className="mp-range mp-volume" aria-label={tr('Volume')} min={0} max={1} step={0.05} value={st.vol}
-            style={{ '--p': `${st.vol * 100}%` } as React.CSSProperties} onChange={(e) => run((m) => { m.volume = Number(e.target.value); })} />
+          <Slider className="mp-volume" label={tr('Volume')} min={0} max={1} step={0.05} value={st.vol} onChange={(v) => run((m) => { m.volume = v; })} />
         </div>
       </div>
     </div>
@@ -141,11 +140,11 @@ export function MusicStage({ item }: { item: MusicItem }) {
           <ol className="ms-tracks" aria-label={tr('Songs')}>
             {tracks.map((t, i) => (
               <li key={t.id}>
-                <button type="button" className={`ms-track ${i === idx ? 'on' : ''}`} aria-current={i === idx} disabled={!full && !t.previewUrl} onClick={() => { setIdx(i); setSampleFailed(false); }}>
+                <Pressable type="button" className={`ms-track ${i === idx ? 'on' : ''}`} aria-current={i === idx} disabled={!full && !t.previewUrl} onClick={() => { setIdx(i); setSampleFailed(false); }}>
                   <span className="n">{t.n}</span>
                   <span className="t">{t.title}{t.explicit && <span className="ms-explicit" aria-label={tr('Explicit')}>E</span>}{t.artist && t.artist !== item.artist && <small>{t.artist}</small>}</span>
                   <span className="d">{t.duration ? clock(t.duration) : ''}</span>
-                </button>
+                </Pressable>
               </li>
             ))}
           </ol>

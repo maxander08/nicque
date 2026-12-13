@@ -93,7 +93,7 @@ html { font-variant-emoji: text; }
 .mono[lang="zh-Hant"], .code[lang="zh-Hant"] { font-family: var(--code-tc); }
 
 /* Native option lists and form controls must follow the page stack, never the OS widget font. */
-button, input, select, textarea, option, optgroup { font-family: inherit; }
+button, option, optgroup { font-family: inherit; }
 :lang(zh-Hans) .toolbar, :lang(zh-Hant) .toolbar,
 :lang(zh-Hans) .panel,   :lang(zh-Hant) .panel,
 :lang(zh-Hans) .modal,   :lang(zh-Hant) .modal { word-spacing: 0; line-height: 1.6; }

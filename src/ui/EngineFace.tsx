@@ -7,6 +7,7 @@
 // The geometry lives in nes.css under “Engine faces” (one set of tokens: --eng-gap, --eng-ctl, --eng-gutter, --eng-rule).
 // What stays specific to an Engine is what goes *into* the panes: the Calculus expressions, or the Linear Algebra operation.
 import type { ReactNode } from 'react';
+import { Pressable } from './glass/kit';
 
 /** Distance between neighbouring buttons of the column: the 18 px button and a 3 px gap. */
 export const ENGINE_BTN_PITCH = 21;
@@ -63,7 +64,7 @@ export function EngineButtons({ items }: { items: (EngineButton | false | null |
   return (
     <>
       {shown.map((b, i) => (
-        <button
+        <Pressable
           key={b.id}
           type="button"
           className={`expand${b.cls ? ` ${b.cls}` : ''}${b.pressed ? ' on' : ''}`}
@@ -75,7 +76,7 @@ export function EngineButtons({ items }: { items: (EngineButton | false | null |
           onClick={b.onClick}
         >
           {b.children}
-        </button>
+        </Pressable>
       ))}
     </>
   );
