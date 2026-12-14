@@ -12,7 +12,7 @@ const read = (f: string) => readFileSync(join(UI, f), 'utf8');
 const tokens = read('tokens.css');
 const system = read('system.css');
 const material = read('material.css');
-const kit = read('glass/kit.tsx');
+const kit = read('kit/kit.tsx');
 const nes = readFileSync(join(UI, '..', 'nes', 'nes.css'), 'utf8');
 
 const rule = (css: string, selector: string) => {
@@ -67,7 +67,8 @@ describe('shared field geometry', () => {
     expect(material).toMatch(/\.num-box > \[data-slot='input'\] \{[^}]*min-width: 0/);
   });
   it('builds slider, checkbox, segmented and stepper from the library, not from pixel rules', () => {
-    for (const part of ['LibSlider', 'LibCheckbox', 'ToggleGroup', 'LibSwitch', 'LibSelect']) expect(kit).toContain(part);
+    // The kit consumes @base-ui primitives directly (the vendored Lib* wrappers were removed with Liquid Glass).
+    for (const part of ['SliderPrimitive', 'CheckboxPrimitive', 'ToggleGroupPrimitive', 'SwitchPrimitive', 'SelectPrimitive']) expect(kit).toContain(part);
     expect(kit).toMatch(/export function Stepper[\s\S]*size="icon-xs"/);
   });
 });

@@ -7,7 +7,7 @@ import { projects } from './storage';
 
 describe('sanitizeSettings', () => {
   it('keeps valid stored settings', () => {
-    const s = { ...DEFAULT_SETTINGS, tickMs: 100, speed: 2, snap: false, glass: false, reduceMotion: true, minimap: false };
+    const s = { ...DEFAULT_SETTINGS, tickMs: 100, speed: 2, snap: false, reduceMotion: true, minimap: false };
     expect(sanitizeSettings(s)).toEqual(s);
   });
   it('rejects ticks and speeds that would freeze or reverse the clock', () => {

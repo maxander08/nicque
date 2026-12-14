@@ -13,7 +13,7 @@ import { BrandLogo } from './brandlogos';
 import { MediaPlayer } from './MediaPlayer';
 import { Cover, kindName } from './ThirdParty';
 import './thirdparty.css';
-import { Button, Pressable, Slider } from './glass/kit';
+import { Button, Pressable, Slider } from './kit/kit';
 
 const clock = (s: number) => fmtDuration(s);
 

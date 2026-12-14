@@ -9,7 +9,7 @@ import { fmtBytes } from '../core/files';
 import { extractStrings } from '../core/inspect';
 import { fmtNum } from '../core/util';
 import { tr } from '../i18n';
-import { Checkbox, Select, Slider, TextField, Button, Pressable } from './glass/kit';
+import { Checkbox, Select, Slider, TextField, Button, Pressable } from './kit/kit';
 import { Icon } from './icons';
 import './filestages.css';
 

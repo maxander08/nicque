@@ -5,7 +5,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { Icon } from '../icons';
 import './viewer.css';
-import { Button, Pressable } from '../glass/kit';
+import { Button, Pressable } from '../kit/kit';
 
 /** The toolbar of a viewer. Groups are separated with <VSep/>; items marked `narrow="hide"` on VBtn drop out on small frames. */
 export function ViewerBar({ label, children }: { label: string; children: ReactNode }) {

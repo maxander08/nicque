@@ -11,7 +11,7 @@ import type { Row } from '../nes/model';
 import { tr } from '../i18n';
 import { Stepper } from './EngineSteps';
 import { commitItems, withNewItem } from './laItems';
-import { TextField, Button } from './glass/kit';
+import { TextField, Button } from './kit/kit';
 
 function NesCell({ row, onChange, label }: { row: Row; onChange: (r: Row) => void; label: string }) {
   const ref = useRef<{ ed: NesEditor; sent: string } | null>(null);

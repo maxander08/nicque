@@ -35,7 +35,7 @@ import CodeViewer from './viewer/CodeViewer';
 import { NoticeBtn, ViewerNotice } from './viewer/parts';
 import { useAudioTags } from './viewer/useAudioTags';
 import { useSniff } from './viewer/useSniff';
-import { Button, Pressable } from './glass/kit';
+import { Button, Pressable } from './kit/kit';
 
 // The PDF engine is the one heavy dependency of the viewers: it is only requested when a PDF is actually opened.
 const PdfViewer = lazy(() => import('./viewer/PdfViewer'));

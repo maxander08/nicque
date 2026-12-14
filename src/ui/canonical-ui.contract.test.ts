@@ -12,7 +12,7 @@ const SRC = join(__dirname, '..');
 const walk = (d: string): string[] => readdirSync(d).flatMap((f) => { const p = join(d, f); return statSync(p).isDirectory() ? walk(p) : [p]; });
 const files = walk(SRC).map((p) => relative(SRC, p).replace(/\\/g, '/'));
 const text = (f: string) => readFileSync(join(SRC, f), 'utf8');
-const tsx = files.filter((f) => f.endsWith('.tsx') && !f.includes('.test.') && !f.startsWith('components/ui/') && f !== 'ui/glass/kit.tsx' && f !== 'qa.tsx');
+const tsx = files.filter((f) => f.endsWith('.tsx') && !f.includes('.test.') && f !== 'ui/kit/kit.tsx' && f !== 'qa.tsx');
 // The only specialised exception: the in-face controls of node bodies keep the node world's own established geometry and identity.
 const NODE_FACE = new Set(['ui/NodeView.tsx']);
 
@@ -43,7 +43,7 @@ describe('one canonical component layer', () => {
     for (const f of files.filter((x) => x.endsWith('.css'))) expect(text(f), f).not.toMatch(retired);
   });
   it('gives every canonical component a motion contract with a reduced-motion rule', () => {
-    const names = [...text('ui/glass/kit.tsx').matchAll(/^export function ([A-Z]\w*)/gm)].map((m) => m[1]);
+    const names = [...text('ui/kit/kit.tsx').matchAll(/^export function ([A-Z]\w*)/gm)].map((m) => m[1]);
     expect(names.length).toBeGreaterThan(10);
     for (const n of names) {
       expect(MOTION_CONTRACT[n], n).toBeTruthy();
@@ -52,35 +52,65 @@ describe('one canonical component layer', () => {
   });
 });
 
-describe('global appearance settings', () => {
-  it('defaults to Liquid Glass on and Reduce Motion off', () => {
-    expect(DEFAULT_SETTINGS.glass).toBe(true);
+describe('global appearance setting (Reduce Motion)', () => {
+  it('defaults to Reduce Motion off', () => {
     expect(DEFAULT_SETTINGS.reduceMotion).toBe(false);
+    expect('glass' in DEFAULT_SETTINGS).toBe(false);
   });
   it('sanitises stored values and migrates the old three-way motion choice', () => {
-    expect(sanitizeSettings({ glass: false }).glass).toBe(false);
-    expect(sanitizeSettings({ glass: 'no' }).glass).toBe(true);
     expect(sanitizeSettings({ motion: 'reduced' }).reduceMotion).toBe(true);
     expect(sanitizeSettings({ motion: 'full' }).reduceMotion).toBe(false);
     expect(sanitizeSettings({ reduceMotion: true, motion: 'full' }).reduceMotion).toBe(true);
+    expect(sanitizeSettings({ reduceMotion: 'yes' }).reduceMotion).toBe(false);
+  });
+  it('migrates a legacy record that still carries the removed glass switch without losing any other preference', () => {
+    const legacy = { snap: false, glass: false, reduceMotion: true, minimap: false, pinLabels: true, thirdParty: false, tickMs: 100, speed: 2, language: 'zh-Hant' };
+    const out = sanitizeSettings(legacy);
+    expect('glass' in out).toBe(false);
+    expect(out).toMatchObject({ snap: false, reduceMotion: true, minimap: false, pinLabels: true, thirdParty: false, tickMs: 100, speed: 2 });
+    expect(sanitizeSettings({ glass: true })).toEqual(sanitizeSettings({}));
+    expect(() => sanitizeSettings({ glass: { nested: 1 }, snap: false })).not.toThrow();
   });
   it('honours either source of reduced motion', () => {
     expect(effectiveReducedMotion(false, false)).toBe(false);
     expect(effectiveReducedMotion(true, false)).toBe(true);
     expect(effectiveReducedMotion(false, true)).toBe(true);
   });
-  it('writes both settings onto <html> so portals and late-mounted parts inherit them', () => {
-    applyAppearance({ glass: false, reduceMotion: true }, false);
-    expect(document.documentElement.dataset.glass).toBe('off');
+  it('writes the motion policy onto <html> so portals and late-mounted parts inherit it, and never a material attribute', () => {
+    applyAppearance({ reduceMotion: true }, false);
     expect(document.documentElement.dataset.motion).toBe('reduced');
-    applyAppearance({ glass: true, reduceMotion: false }, false);
-    expect(document.documentElement.dataset.glass).toBe('on');
+    expect(document.documentElement.classList.contains('rm')).toBe(true);
+    applyAppearance({ reduceMotion: false }, false);
     expect(document.documentElement.dataset.motion).toBe('full');
+    expect(document.documentElement.classList.contains('rm')).toBe(false);
+    expect(document.documentElement.hasAttribute('data-glass')).toBe(false);
+    applyAppearance({ reduceMotion: false }, true); // system preference alone is enough
+    expect(document.documentElement.dataset.motion).toBe('reduced');
+    applyAppearance({ reduceMotion: false }, false);
   });
-  it('applies the saved appearance before first paint', () => {
+  it('applies the saved motion preference before first paint and no material', () => {
     const html = readFileSync(join(SRC, '..', 'index.html'), 'utf8');
-    expect(html).toMatch(/data-glass="on"/);
-    expect(html).toMatch(/setAttribute\('data-glass'/);
+    expect(html).toMatch(/data-motion="full"/);
+    expect(html).toMatch(/setAttribute\('data-motion'/);
+    expect(html).toMatch(/prefers-reduced-motion: reduce/);
+    expect(html).not.toMatch(/data-glass/);
+  });
+});
+
+describe('Liquid Glass is gone from the active application', () => {
+  const active = files.filter((f) => /\.(tsx?|css)$/.test(f) && !f.includes('.test.') && !f.startsWith('i18n/') && !/core\/(data|pantonenames)/.test(f));
+  it('has no glass provider, glass attribute, liquid component or glass setting in any source or stylesheet', () => {
+    for (const f of active) expect(text(f), f).not.toMatch(/liquid|data-glass|LiquidGlass|\bsettings\.glass\b|\bs\.glass\b/i);
+  });
+  it('declares no backdrop-filter anywhere (surfaces are opaque)', () => {
+    for (const f of files.filter((x) => x.endsWith('.css'))) expect(text(f), f).not.toMatch(/backdrop-filter/);
+  });
+  it('removed the vendored library directories', () => {
+    expect(files.some((f) => f.startsWith('components/ui/') || f.startsWith('glass/') || f.startsWith('ui/glass/'))).toBe(false);
+  });
+  it('keeps the Tailwind entry exactly once', () => {
+    const imports = files.filter((f) => f.endsWith('.css')).flatMap((f) => [...text(f).matchAll(/@import\s+["']tailwindcss["']/g)].map(() => f));
+    expect(imports).toEqual(['index.css']);
   });
 });
 

@@ -11,7 +11,7 @@ import { compoundModuleDef } from '../core/registry';
 import { fmtNum } from '../core/util';
 import { tr } from '../i18n';
 import { GoslingButton } from '../gosling/Gosling';
-import { Button, IconButton, Tip, TextField, Pressable } from './glass/kit';
+import { Button, IconButton, Tip, TextField, Pressable } from './kit/kit';
 import { goHome } from './welcome/home';
 
 /** Below this width the full ribbon cannot fit even icon-only, so the toolbar uses its phone / tablet layout. The ribbon never scrolls. */
@@ -33,7 +33,7 @@ function IconBtn({ icon, label, onClick, disabled, on, text, tone }: { icon: str
   const go = tone === 'go';
   return (
     <Tip label={label}>
-      <Button variant={go ? 'default' : 'ghost'} className={`gl-tb gl-text ${go ? 'gl-run' : ''}`} data-on={on ? 'true' : undefined} aria-label={label} aria-pressed={on === undefined ? undefined : on} onClick={onClick} disabled={disabled}>
+      <Button variant={go ? 'default' : 'ghost'} className={`k-tb k-tb-text ${go ? 'k-tb-run' : ''}`} data-on={on ? 'true' : undefined} aria-label={label} aria-pressed={on === undefined ? undefined : on} onClick={onClick} disabled={disabled}>
         <Icon name={icon} size={16} /><span className="tb-text">{text}</span>
       </Button>
     </Tip>
@@ -81,7 +81,7 @@ function Menu({ label, icon, text, children }: { label: string; icon: string; te
   }, [open]);
   return (
     <div className="menu" ref={ref}>
-      <Button ref={btnRef} variant="ghost" className="gl-tb gl-text" data-on={open ? 'true' : undefined} aria-haspopup="menu" aria-expanded={open} aria-label={label} onClick={toggle}>
+      <Button ref={btnRef} variant="ghost" className="k-tb k-tb-text" data-on={open ? 'true' : undefined} aria-haspopup="menu" aria-expanded={open} aria-label={label} onClick={toggle}>
         <Icon name={icon} size={16} />{text && <span className="tb-text">{text}</span>}
       </Button>
       {open && <div className="menu-pop" role="menu" style={pos ? { position: 'fixed', left: pos.left, top: pos.top } : undefined}>{children(() => setOpen(false))}</div>}
@@ -94,7 +94,7 @@ const MI = ({ onClick, children, kbd, danger }: { onClick: () => void; children:
 
 function Zoom() {
   const pct = useSyncExternalStore(subscribeView, viewZoomPct);
-  return <Tip label={tr("Reset zoom to 100%")}><Button variant="ghost" className="gl-tb zoom-pct" aria-label={tr('Zoom {pct}%. Click to reset to 100%', { pct })} onClick={() => bridge.resetView?.()}>{pct}%</Button></Tip>;
+  return <Tip label={tr("Reset zoom to 100%")}><Button variant="ghost" className="k-tb zoom-pct" aria-label={tr('Zoom {pct}%. Click to reset to 100%', { pct })} onClick={() => bridge.resetView?.()}>{pct}%</Button></Tip>;
 }
 
 export function Toolbar() {
@@ -114,7 +114,7 @@ export function Toolbar() {
     // in a single grouped menu (Hick–Hyman), with 44 px targets and no horizontal scrolling.
     return (
       <header className="toolbar toolbar-m" role="toolbar" aria-label={tr("Main toolbar")}>
-        <IconButton icon="home" label={tr("All programs")} onClick={goHome} className="gl-home" />
+        <IconButton icon="home" label={tr("All programs")} onClick={goHome} className="k-tb-home" />
         <div className="tb-group run-group" role="group" aria-label={tr("Execution")}>
           {run === 'running'
             ? <IconBtn icon="pause" label={tr("Pause (Space)")} onClick={pause} on tone="live" text={tr("Pause")} />
@@ -154,7 +154,7 @@ export function Toolbar() {
   return (
     <header className="toolbar" role="toolbar" aria-label={tr("Main toolbar")}>
       <div className="tb-group brand">
-        <Tip label={tr("All programs")}><Button variant="ghost" size="icon" className="gl-tb gl-home" aria-label={tr("All programs")} onClick={goHome}><svg className="logo" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="3.5" width="19" height="17" rx="5" fill="none" stroke="#2fd9cf" strokeWidth="1.5" /><circle cx="8.5" cy="12" r="1.7" fill="#ff2a2a" /><path d="M11 12h4.5M15.5 12v4" stroke="#fff" strokeWidth="1.4" fill="none" /></svg></Button></Tip>
+        <Tip label={tr("All programs")}><Button variant="ghost" size="icon" className="k-tb k-tb-home" aria-label={tr("All programs")} onClick={goHome}><svg className="logo" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="3.5" width="19" height="17" rx="5" fill="none" stroke="#2fd9cf" strokeWidth="1.5" /><circle cx="8.5" cy="12" r="1.7" fill="#ff2a2a" /><path d="M11 12h4.5M15.5 12v4" stroke="#fff" strokeWidth="1.4" fill="none" /></svg></Button></Tip>
         <span className="wordmark" aria-label="Nicque">Nic<i>que</i></span>
         <TextField className="prog-name" value={draft ?? name} aria-label={tr("Program name")} maxLength={80} spellCheck={false} title={name}
           onChange={(e) => setDraft(e.target.value)} onBlur={() => { if (draft !== null) rename(draft); setDraft(null); }} onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') { setDraft(null); (e.target as HTMLInputElement).blur(); } }} />

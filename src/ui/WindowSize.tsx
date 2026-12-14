@@ -4,7 +4,7 @@
 // Pressing Shrink while in browser full screen leaves full screen AND shrinks, so the control always does what its label says.
 import { useCallback, useEffect, useState } from 'react';
 import { Maximize2, Minimize2, Expand, Shrink } from 'lucide-react';
-import { Button, Tip } from './glass/kit';
+import { Button, Tip } from './kit/kit';
 import { useStore } from '../state/store';
 import { tr } from '../i18n';
 
@@ -40,12 +40,12 @@ export function WindowSizeButtons({ w }: { w: ReturnType<typeof useWindowSize> }
   return (
     <>
       <Tip label={shrinkLabel}>
-        <Button variant="ghost" size="icon" className="gl-tb" aria-label={shrinkLabel} data-testid="window-size" onClick={w.toggleSize}>
+        <Button variant="ghost" size="icon" className="k-tb" aria-label={shrinkLabel} data-testid="window-size" onClick={w.toggleSize}>
           {!w.fs && w.compact ? <Maximize2 /> : <Minimize2 />}
         </Button>
       </Tip>
       <Tip label={fsLabel}>
-        <Button variant="ghost" size="icon" className="gl-tb" aria-label={fsLabel} aria-pressed={w.fs} data-testid="window-fullscreen" onClick={w.toggleFullscreen}>
+        <Button variant="ghost" size="icon" className="k-tb" aria-label={fsLabel} aria-pressed={w.fs} data-testid="window-fullscreen" onClick={w.toggleFullscreen}>
           {w.fs ? <Shrink /> : <Expand />}
         </Button>
       </Tip>

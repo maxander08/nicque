@@ -1,4 +1,4 @@
-import { Select, Button, TextField, TextArea, Pressable, Switch } from './glass/kit';
+import { Select, Button, TextField, TextArea, Pressable, Switch } from './kit/kit';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import qrcode from 'qrcode-generator';
 import { TEMPLATES } from '../core/library';
@@ -174,7 +174,6 @@ function Settings({ onClose }: { onClose: () => void }) {
       <div className="field inline"><label htmlFor="s-pins">{tr("Setting pin names")}</label><Switch id="s-pins" checked={s.pinLabels} onChange={(v) => set({ pinLabels: v })} label={tr("Setting pin names")} /><p className="doc">{tr("While a module is highlighted (pointed at, or selected with a tap), each of its setting pins shows what it’s for.")}</p></div>
       <div className="field inline"><label htmlFor="s-tp">{tr("Connected services")}</label><Switch id="s-tp" checked={s.thirdParty} onChange={(v) => set({ thirdParty: v })} label={tr("Connected services")} /><p className="doc">{tr("Shows or hides the Connected services section in the library. While it is off, connected services on the workspace stay in place but don’t run.")}</p></div>
       <h3 className="sec">{tr("Appearance")}</h3>
-      <div className="field inline"><label htmlFor="s-glass">{tr("Liquid Glass")}</label><Switch id="s-glass" checked={s.glass} onChange={(v) => set({ glass: v })} label={tr("Liquid Glass")} /><p className="doc">{tr("Translucent glass surfaces throughout the interface. Turn it off for solid, opaque surfaces.")}</p></div>
       <div className="field inline"><label htmlFor="s-motion">{tr("Reduce Motion")}</label><Switch id="s-motion" checked={s.reduceMotion || systemReduced} disabled={systemReduced && !s.reduceMotion} onChange={(v) => set({ reduceMotion: v })} label={tr("Reduce Motion")} /><p className="doc">{systemReduced ? tr("Your system already asks for reduced motion, so it is on. Camera moves, settling, springs and fades are off; state changes stay visible.") : tr("Turns off camera moves, settling, springs and fades everywhere. State changes stay visible. Your system's own Reduce Motion setting is always honoured too.")}</p></div>
       <h3 className="sec">{tr("Simulation")}</h3>
       <div className="field"><label htmlFor="s-tick">{tr("Simulation tick")}</label>

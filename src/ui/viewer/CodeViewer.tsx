@@ -9,7 +9,7 @@ import { HIGHLIGHT_MAX_CHARS, LineHighlighter, langName, langOfExt, type Tok } f
 import { tr } from '../../i18n';
 import { Icon } from '../icons';
 import { VSpacer, ViewerBar, useElementSize } from './parts';
-import { TextField, Button } from '../glass/kit';
+import { TextField, Button } from '../kit/kit';
 
 const ROW = 20, WINDOW_FROM = 2000, OVERSCAN = 24;
 

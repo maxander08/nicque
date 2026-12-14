@@ -1,5 +1,5 @@
 /* ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-   Standardization layer (loaded after glass-shell.css; never touches fonts, nodes, pins, wires or the canvas).
+   Standardization layer (loaded after chrome.css; never touches fonts, nodes, pins, wires or the canvas).
    Owns: panel grabbers, the fixed toolbar, windowed Display sizes, selected-segment treatment.
    Motion uses the shared tokens from index.css (--dur-instant / --dur-micro / --dur-panel, --ease, --ease-io), which the OS and in-app
    Reduce Motion settings already collapse (geometry.css, ui/motion.ts). Nothing here introduces a second timing scale.
@@ -84,11 +84,11 @@ html.is-resizing .side { animation: none !important; }
 @media (max-width: 1400px) {
   .toolbar .tb-group:not(.run-group) .tb-text, .toolbar .g-tb-text { display: none; }
   .toolbar .g-tb-short { display: inline; }
-  .toolbar .gl-text:not(.gl-run) { padding-inline: 0; }
+  .toolbar .k-tb-text:not(.k-tb-run) { padding-inline: 0; }
 }
 @media (max-width: 1180px) {
   .toolbar .run-group .tb-text { display: none; }
-  .toolbar .run-group .gl-run { padding-inline: 0; }
+  .toolbar .run-group .k-tb-run { padding-inline: 0; }
   .toolbar .wordmark { display: none; }
 }
 

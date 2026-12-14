@@ -10,7 +10,7 @@ import { getLang, tr } from '../i18n';
 import { useStore } from '../state/store';
 import { VectorMap } from './VectorMap';
 import { Icon } from './icons';
-import { Button } from './glass/kit';
+import { Button } from './kit/kit';
 
 function useSize() {
   const ref = useRef<HTMLDivElement>(null);

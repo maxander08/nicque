@@ -23,7 +23,7 @@ import { ImageCanvas } from './NodeView';
 import { GlobeView, MapView } from './PlaceViews';
 import { SeriesPlot, seriesFacts } from './SeriesPlot';
 import type { FileSeries } from '../core/meterseries';
-import { Button } from './glass/kit';
+import { Button } from './kit/kit';
 
 const toast = (m: string, k: 'ok' | 'info' | 'error' = 'ok') => useStore.getState().toast(m, k);
 

@@ -17,7 +17,7 @@ import { Blocks, Callout, DocLink, Rich, TypeChip } from './Rich';
 import { tr } from '../../i18n';
 import { catTag } from '../../core/lexicon';
 import { NavCtx, routeKey, type Article, type Route } from './types';
-import { TextField, Pressable, Button } from '../glass/kit';
+import { TextField, Pressable, Button } from '../kit/kit';
 
 /* ───────────────────────── shared bits ───────────────────────── */
 

@@ -10,7 +10,7 @@ import { normalizeTime } from './timeunits';
 import { MATH_FONT_FAMILY, typeset, type Box, type PathStep, type Stop } from './typeset';
 import { SYM_ARROWS, SYM_LOGIC, SYM_MARKS, SYM_RELATIONS, SYM_SETS } from './symbols';
 import { big, cases, cst, deriv, frac, fn, group, id, lim, matrix, num, op, over, pow, root, sub, unit, type Row } from './model';
-import { Button, Pressable } from '../ui/glass/kit';
+import { Button, Pressable } from '../ui/kit/kit';
 
 void MATH_FONT_FAMILY;
 

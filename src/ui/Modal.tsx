@@ -1,7 +1,7 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { Icon } from './icons';
 import { tr } from '../i18n';
-import { Button } from './glass/kit';
+import { Button } from './kit/kit';
 
 export function Modal({ title, onClose, children, wide, full, label, actions, compact }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean; /** Nearly the whole window, for content that needs room. */ full?: boolean; label?: string; /** Buttons placed in the header, left of the close button. */ actions?: ReactNode; /** Windowed compact size for a `full` dialog (the large size is the default). */ compact?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);

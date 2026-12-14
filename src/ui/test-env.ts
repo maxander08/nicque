@@ -1,4 +1,4 @@
-// jsdom lacks a few browser APIs the Liquid Glass library reads when a component mounts (reduced-motion query, element observers).
+// jsdom lacks a few browser APIs the canonical components (base-ui) read when they mount (reduced-motion query, element observers).
 // UI tests import this first so the real components render, instead of being replaced by mocks.
 const w = window as any;
 if (typeof w.matchMedia !== 'function') {

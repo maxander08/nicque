@@ -11,7 +11,7 @@ import { calcExprCount, calcParamCount, laItems } from '../core/modules/engines'
 import { useStore } from '../state/store';
 import { tr } from '../i18n';
 import { commitItems, lastOfKind, withNewItem } from './laItems';
-import { Button } from './glass/kit';
+import { Button } from './kit/kit';
 
 export function Stepper({ glyph, n, min, max, label, less, more, onChange }: { glyph: string; n: number; min: number; max: number; label: string; less: string; more: string; onChange: (n: number) => void }) {
   const stop = (e: React.SyntheticEvent) => e.stopPropagation();

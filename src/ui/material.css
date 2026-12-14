@@ -1,85 +1,18 @@
 /* ==========================================================================
-   MATERIAL — the one place the appearance of the canonical component system is decided.
+   MATERIAL — what the canonical components share beyond kit.css: the Reduce Motion policy for CSS, and the number-setting / disclosure
+   layouts of the Inspector. (The retired translucent on / off material no longer exists: surfaces are opaque graphite, see kit.css.)
 
-   Two global settings drive it (appearance.tsx writes them on <html>, so portals and late-mounted components inherit them):
-     html[data-glass='on' | 'off']        Liquid Glass material (default on) / solid graphite material
-     html[data-motion='full' | 'reduced'] effective motion policy (user switch OR system preference)
-
-   The library components (src/components/ui/*) read the same switch through React context and render their own glass or solid
-   variant. This file supplies what the library does not: tokens shared by every canonical part, the interaction contract of
-   <Pressable>, the suggestion list, the solid-material tokens of hand-made surfaces, and the Reduce Motion policy for CSS.
+   html[data-motion='full' | 'reduced']   effective motion policy (user switch OR system preference), written by appearance.tsx
    Nothing here targets nodes, pins, wires or the canvas.
    ========================================================================== */
 
-/* ---- tokens ---------------------------------------------------------------------------------------------------------------------------------- */
-:root {
-  --mat-radius-field: 9999px;
-  --mat-radius-box: 9px;
-  --mat-ring: 0 0 0 2px rgb(255 255 255 / 0.55);   /* focus indicator for non-library targets; library parts draw their own ring */
-  --mat-hover: rgb(255 255 255 / 0.07);
-  --mat-press: rgb(255 255 255 / 0.12);
-  --mat-dur-hover: 120ms;
-  --mat-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
-  --mat-z-pop: 2000;
-}
-html[data-glass='on'] {
-  --mat-pop-bg: rgb(28 28 30 / 0.72);
-  --mat-pop-blur: blur(24px) saturate(1.5);
-  --mat-pop-edge: rgb(255 255 255 / 0.16);
-  --mat-pop-shadow: 0 12px 32px rgb(0 0 0 / 0.45), inset 0 1px 0 rgb(255 255 255 / 0.12);
-}
-html[data-glass='off'] {
-  --mat-pop-bg: #1c1c1f;
-  --mat-pop-blur: none;
-  --mat-pop-edge: rgb(255 255 255 / 0.14);
-  --mat-pop-shadow: 0 8px 24px rgb(0 0 0 / 0.5);
-}
-
-/* ---- Pressable: the interaction contract of row / card / link-style press targets ------------------------------------------------------------------ */
-/* :where() keeps the reset at zero specificity, so the feature's own layout and surface classes always win over it. */
-:where(.k-press) {
-  appearance: none; background: none; border: 0; padding: 0; margin: 0; font: inherit; color: inherit; text-align: start;
-  cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent;
-  transition: background-color var(--mat-dur-hover) var(--mat-ease), color var(--mat-dur-hover) var(--mat-ease), border-color var(--mat-dur-hover) var(--mat-ease);
-}
-.k-press:focus-visible { outline: 2px solid rgb(255 255 255 / 0.7); outline-offset: 2px; }
-.k-press:disabled, .k-press[aria-disabled='true'] { opacity: 0.45; cursor: not-allowed; }
-@media (hover: hover) { :where(.k-press:not(:disabled):hover) { background-color: var(--mat-hover); } }
-:where(.k-press:not(:disabled):active) { background-color: var(--mat-press); }
-
-/* ---- suggestion list (Combo) — same popup material as the library's menus ------------------------------------------------------------------- */
-.k-pop {
-  position: fixed; z-index: var(--mat-z-pop); max-height: 240px; overflow: auto; padding: 4px;
-  background: var(--mat-pop-bg); -webkit-backdrop-filter: var(--mat-pop-blur); backdrop-filter: var(--mat-pop-blur);
-  border: 1px solid var(--mat-pop-edge); border-radius: 14px; box-shadow: var(--mat-pop-shadow);
-  animation: matPopIn 140ms var(--mat-ease);
-}
-.k-pop-opt { display: flex; align-items: center; min-height: var(--menu-row, 28px); padding: 4px 10px; border-radius: 10px; cursor: pointer; color: var(--k-ink-2, #ccc); }
-.k-pop-opt[data-active='true'] { background: var(--mat-hover); color: var(--k-ink, #fff); }
-@keyframes matPopIn { from { opacity: 0; transform: translateY(-2px) scale(0.98); } to { opacity: 1; transform: none; } }
-
-/* ---- field geometry shared by the library's text parts ---------------------------------------------------------------------------------------- */
-/* The library draws its own focus ring on the field. A global :focus-visible outline from an earlier layer would draw a second,
-   rectangular box inside the pill, so library parts opt out of it here (once, by their documented data-slot contract). */
-[data-slot='input']:focus-visible, [data-slot='textarea']:focus-visible, [data-slot='select-trigger']:focus-visible { outline: none; }
-[data-slot='input'] { font-family: inherit; }
-[data-slot='textarea'] { font-family: inherit; resize: vertical; }
-
-/* ---- Liquid Glass OFF: the same components, solid graphite, same geometry ------------------------------------------------------------------ */
-html[data-glass='off'] [data-slot='input'],
-html[data-glass='off'] [data-slot='textarea'] { background-color: #1c1c1f; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.14); }
-html[data-glass='off'] [data-slot='input']:hover,
-html[data-glass='off'] [data-slot='textarea']:hover { background-color: #232327; }
-
 /* ---- Reduce Motion (CSS side) ------------------------------------------------------------------------------------------------------------------- */
-/* Direct feedback stays: state changes are applied at once (1 ms), nothing travels, scales, fades in or loops. Specificity (0,2,0) beats the
-   library's utility transitions and the feature stylesheets without !important. JavaScript animation is switched separately
-   (motion.ts, MotionConfig, the library's motion context), all from the same setting. */
+/* Direct feedback stays: state changes are applied at once (1 ms), nothing travels, scales, fades in or loops. Specificity (0,2,0) beats kit.css
+   and the feature stylesheets without !important. JavaScript animation is switched separately
+   (motion.ts, MotionConfig), all from the same setting. */
 html[data-motion='reduced'] *, html[data-motion='reduced'] *::before, html[data-motion='reduced'] *::after {
   transition-duration: 1ms; transition-delay: 0s; animation-duration: 1ms; animation-delay: 0s; animation-iteration-count: 1; scroll-behavior: auto;
 }
-/* A loading indicator must keep signalling work: it turns slowly instead of stopping. */
-html[data-motion='reduced'] [data-slot='spinner'], html[data-motion='reduced'] [data-slot='spinner'] * { animation-duration: 2.4s; animation-iteration-count: infinite; }
 
 /* ---- number setting: the slider on its own line, then one row  [ value | unit | − + ]  --------------------------------------------------------- */
 .num-field { display: flex; flex-direction: column; align-items: stretch; gap: var(--gap-stack, 6px); min-width: 0; }

@@ -10,7 +10,7 @@ import { localizeDuration } from '../core/duration';
 import { Icon } from './icons';
 import { saveBlob } from './saveBlob';
 import { swapSettings } from '../core/modules/combinedkit';
-import { Button } from './glass/kit';
+import { Button } from './kit/kit';
 
 const toast = (m: string, k: 'ok' | 'info' | 'error' = 'ok') => useStore.getState().toast(m, k);
 

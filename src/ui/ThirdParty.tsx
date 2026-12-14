@@ -9,7 +9,7 @@ import { getDeveloperToken, setDeveloperToken, signInAppleMusic, signOutAppleMus
 import { tr } from '../i18n';
 import { Icon } from './icons';
 import './thirdparty.css';
-import { TextField, Button } from './glass/kit';
+import { TextField, Button } from './kit/kit';
 
 const useMusic = () => useSyncExternalStore(subscribeMusic, musicVersion);
 

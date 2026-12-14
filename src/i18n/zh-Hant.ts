@@ -5681,10 +5681,8 @@ export const zhHant: Record<string, string> = {
  "Requesting…": "正在請求…",
  "More": "更多",
  "Nothing saved yet. Press Ctrl/⌘+S inside a workspace to keep a copy here.": "尚未儲存任何內容。在工作區內按 Ctrl/⌘+S，可在此處儲存一份副本。",
- "Liquid Glass": "液態玻璃",
  "Reduce Motion": "減少動效",
  "Simulation": "仿真",
- "Translucent glass surfaces throughout the interface. Turn it off for solid, opaque surfaces.": "介面全程使用半透明玻璃材質。關閉後改為不透明的實心表面。",
  "Turns off camera moves, settling, springs and fades everywhere. State changes stay visible. Your system's own Reduce Motion setting is always honoured too.": "關閉各處的鏡頭移動、沉降、彈簧與淡入淡出。狀態變化仍清晰可見。系統自身的「減少動效」設定也始終生效。",
  "Your system already asks for reduced motion, so it is on. Camera moves, settling, springs and fades are off; state changes stay visible.": "系統已要求減少動效，因此該項已開啟。鏡頭移動、沉降、彈簧與淡入淡出均已關閉；狀態變化仍清晰可見。"
 };

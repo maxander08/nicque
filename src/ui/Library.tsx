@@ -9,7 +9,7 @@ import { bridge, useStore } from '../state/store';
 import { openTemplate } from '../state/actions';
 import { PreviewNode, previewSize } from './NodeView';
 import { tr } from '../i18n';
-import { SearchField, Pressable } from './glass/kit';
+import { SearchField, Pressable } from './kit/kit';
 
 type Payload = { kind: 'module'; def: ModuleDef; params?: Record<string, unknown> } | { kind: 'compound'; cdef: CompoundDef; def: ModuleDef };
 

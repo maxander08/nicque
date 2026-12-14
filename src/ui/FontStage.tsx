@@ -1,6 +1,6 @@
 // The Display's view of a font file: type your own text in it, see it at every size, and browse the characters it can draw.
 // The font is installed into this page under a private name (runtime/fonts.ts) — nothing is uploaded or installed on the computer.
-import { Select, Slider, Button, TextArea, Pressable } from './glass/kit';
+import { Select, Slider, Button, TextArea, Pressable } from './kit/kit';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { SPECIMEN } from '../core/fontinfo';
 import type { FileDescriptor, FileInfo } from '../core/files';

@@ -11,7 +11,7 @@ import { mediaProblem } from '../core/viewer';
 import { Icon } from './icons';
 import './viewer/viewer.css'; // shared keyframes and the loading ring
 import './mediaplayer.css';
-import { Button, Pressable, Slider } from './glass/kit';
+import { Button, Pressable, Slider } from './kit/kit';
 
 export interface MediaPlayerProps {
   kind: 'audio' | 'video';

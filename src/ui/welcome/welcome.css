@@ -1,6 +1,6 @@
-/* Welcome page + program manager. Same tokens, radii and button vocabulary as the workspace chrome (glass-shell.css).
+/* Welcome page + program manager. Same tokens, radii and button vocabulary as the workspace chrome (chrome.css).
    Composition rules: one 1120px column, one gutter (--wl-gutter) for header, hero and list so every left edge lines up;
-   glass is reserved for the "continue" card and floating layers — the rest sits on quiet surfaces so the page can breathe. */
+   the "continue" card is the only raised surface — the rest sits on quiet surfaces so the page can breathe. */
 .wl {
   --wl-gutter: clamp(16px, 5vw, 56px);
   flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; font-family: var(--ui); color: var(--g-ink);
@@ -26,13 +26,12 @@
 .wl-privacy { margin: var(--s-5) 0 0; font-size: 13px; color: var(--g-ink-3); }
 
 .wl-continue {
-  padding: var(--s-5); border-radius: 28px; border: 1px solid var(--glass-edge);
-  background: linear-gradient(180deg, rgb(255 255 255 / 0.07), rgb(255 255 255 / 0.03));
-  -webkit-backdrop-filter: blur(24px) saturate(1.2); backdrop-filter: blur(24px) saturate(1.2);
-  box-shadow: var(--g-shadow), var(--g-hi);
+  padding: var(--s-5); border-radius: var(--r-surface); border: 1px solid var(--g-line-2);
+  background: var(--g-1);
+  box-shadow: var(--g-shadow);
 }
 
-.wl-preview { aspect-ratio: 16 / 10; border-radius: 16px; /* 28 − 20 pad − 1 border, floored to the field step */ border: 1px solid var(--g-line); background: rgb(0 0 0 / 0.55); display: grid; place-items: center; padding: var(--s-3); overflow: hidden; }
+.wl-preview { aspect-ratio: 16 / 10; border-radius: var(--r-m); /* 16 − 20 pad − 1 border has no room left: floored to the control step */ border: 1px solid var(--g-line); background: rgb(0 0 0 / 0.55); display: grid; place-items: center; padding: var(--s-3); overflow: hidden; }
 .wl-preview svg { width: 100%; height: 100%; }
 .wl-continue-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--s-4); margin-top: var(--s-4); }
 .wl-continue-meta { min-width: 0; }

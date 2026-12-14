@@ -7,7 +7,7 @@ import { clearFile, connectToProjector, loadFile, openFilePreview } from '../run
 import { useStore } from '../state/store';
 import { Icon } from './icons';
 import { tr } from '../i18n';
-import { Button, Pressable } from './glass/kit';
+import { Button, Pressable } from './kit/kit';
 
 /** Re-render when any file finishes loading, is found, or turns out to be missing. */
 const useFiles = () => useSyncExternalStore(subscribeFiles, filesVersion);

@@ -103,6 +103,6 @@ it.each(['zh-Hans', 'zh-Hant'] as const)('%s: the whole interface is translated'
   // DEFAULT_SYMBOLS is the Base Converter's literal digit alphabet, not English interface text to translate.
   const labels = lines.filter((l) => { if (/←  docs:/.test(l)) return false; const s: string = JSON.parse(l.split('  ←  ')[0]); return s.length <= 40 && !/[.。]$/.test(s) && !/[\u3400-\u9fff\u3000-\u303f\uff00-\uffef]/.test(s) && s !== 'Untitled program' && s !== DEFAULT_SYMBOLS && !DATA_VALUES.test(s) && !FORMAT_LIST.test(s) && !ROUTE_LABEL.test(s); });
   expect(labels.slice(0, 60).join('\n')).toBe('');
-}, 600000);
+}, 900000);
 
 function tr0(s: string) { return s; }

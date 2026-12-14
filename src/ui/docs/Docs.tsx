@@ -11,7 +11,7 @@ import { KIND_ORDER, search, snippet, tokenize, type Hit, type Kind } from './se
 import { ArticlePage, FinderPage, Home, NodePage, NodesIndex, PackagesPage, RecipePage, RecipesPage, SettingsIndex, Star } from './pages';
 import { NavCtx, routeKey, type Nav, type Route } from './types';
 import './docs.css';
-import { TextField, Pressable, Button } from '../glass/kit';
+import { TextField, Pressable, Button } from '../kit/kit';
 
 /* ───────────── persistence (bookmarks and recent pages) ───────────── */
 

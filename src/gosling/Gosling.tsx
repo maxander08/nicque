@@ -2,7 +2,7 @@ import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type R
 import { tr } from '../i18n';
 import { bridge, useStore } from '../state/store';
 import { Icon } from '../ui/icons';
-import { Checkbox, Select, Slider, TextField, TextArea, Pressable, Button, Tip } from '../ui/glass/kit';
+import { Checkbox, Select, Slider, TextField, TextArea, Pressable, Button, Tip } from '../ui/kit/kit';
 import { useGosling, type Msg } from './store';
 import { loadVoices, speechLang, synthesisSupported, voicesFor } from './voice';
 import { speakMessage, useGoslingVoice, voiceErrorText, type VoicePhase } from './useVoice';
@@ -17,7 +17,7 @@ export function GoslingButton() {
   const tip = tr('Gosling, your copilot (Ctrl/⌘+J)');
   return (
     <Tip label={tip}>
-      <Button type="button" variant="ghost" className="gl-tb gl-text g-tb" data-on={open ? 'true' : undefined} onClick={toggle} aria-pressed={open} aria-label={tip}>
+      <Button type="button" variant="ghost" className="k-tb k-tb-text g-tb" data-on={open ? 'true' : undefined} onClick={toggle} aria-pressed={open} aria-label={tip}>
         <span className="tb-text g-tb-text">Gosling</span>
         <span className="g-tb-short" aria-hidden="true">G</span>
       </Button>

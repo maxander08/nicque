@@ -14,7 +14,7 @@ import { fmtBytes } from '../../core/files';
 import { tr } from '../../i18n';
 import { createPdfWorker, pdfjs, type PDFDocumentProxy, type RenderTask, type TextLayer } from './pdfEngine';
 import { NoticeBtn, VBtn, VSep, VSpacer, ViewerBar, ViewerNotice, useElementSize, useFullscreen, useGestureZoom } from './parts';
-import { TextField } from '../glass/kit';
+import { TextField } from '../kit/kit';
 
 const GAP = 12, PAD = 12, MIN = 0.25, MAX = 6;
 

@@ -8,7 +8,7 @@ import { listZip, readXlsx } from '../core/formats';
 import { gzipOriginalSize, hexRows, isTar, listTar, textIfText } from '../core/inspect';
 import { tr } from '../i18n';
 import { Icon } from './icons';
-import { TextField, Button } from './glass/kit';
+import { TextField, Button } from './kit/kit';
 
 /** Archives and workbooks are read whole; past this size they are left alone so the tab stays responsive. */
 const READ_WHOLE_MAX = 128 * 1024 * 1024;

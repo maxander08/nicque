@@ -1,70 +1,70 @@
 // THE canonical component layer of Nicque. Every button, field, switch, slider, select, stepper, segmented control, checkbox and
-// tooltip in the application comes from this file; nothing outside `src/components/ui/*` (the Liquid Glass library, installed
-// with the shadcn registry) and this file may render a raw <button>, <input>, <select> or <textarea>. `canonical-ui.contract.test.ts`
-// enforces that, so the correct implementation is also the only one that compiles into the build.
+// tooltip in the application comes from this file (plus the dialog / tabs surfaces in ./overlay.tsx); nothing else may render a raw
+// <button>, <input>, <select> or <textarea>. `canonical-ui.contract.test.ts` enforces that, so the correct implementation is also the
+// only one that compiles into the build.
 //
-// Material: components never decide glass vs. opaque themselves. They leave the library's `glass` prop unset, so it is inherited from
-// the global Liquid Glass setting (appearance.tsx → LiquidGlassProvider) and flips live, in portals and in components mounted later.
-// Dialogs, popovers and menus are glass surfaces; fields inside them automatically use the library's flat "over-glass" fill.
+// Implementation: accessible behaviour comes from `@base-ui/react` (switch, checkbox, slider, select, toggle-group, tooltip); every
+// pixel comes from ./kit.css, one stylesheet driven by the shared tokens (tokens.css spacing, chrome.css palette and radii). The
+// documented styling contract is the `data-slot` attribute of each part and the `data-variant` / `data-size` / `data-on` states.
+// There is no material switch: surfaces are opaque graphite, and nested radii are derived (inner = outer − padding − border).
 //
 // Vocabulary (variants are fixed here, not at call sites):
 //   Button        primary → variant="default"   secondary → "secondary" (default)   ghost / tertiary → "ghost"   destructive → "destructive"
-//                 sizes: sm (28 px desktop · 36 px touch)  ·  default (32 · 46)
+//                 sizes: sm (28 px desktop · 36 px touch) · default (32 · 44) · lg (40 · 48) · icon-xs / icon-sm / icon
 //   IconButton    icon-only ghost button, 32 px (44 px touch) with tooltip + accessible name, `on` = pressed state
-//   TextField / TextArea / SearchField / Combo    one text-entry anatomy: 28 px, pill (single line) or 9 px corners (multi-line)
+//   TextField / TextArea / SearchField / Combo    one text-entry anatomy: 28 px, 8 px corners (single line and multi-line alike)
 //   Switch · Checkbox · Segmented · Select · Slider · Stepper · FilePick
 //
 // MOTION CONTRACT (see MOTION_CONTRACT in ../motion.ts; each row is pinned by a test). All motion is subject to Reduce Motion, which is
-// read from the global appearance state (data-motion on <html>, LiquidGlassMotionContext, MotionConfig, motion.ts):
-//   Button        hover 120 ms colour, press = library spring scale, release springs back; focus ring instant; disabled has no motion
-//   TextField     border/ring colour 180 ms on focus and validation; never animates typing or the caret
-//   Switch        track and thumb move together (library spring); reduced: thumb jumps, the state is still shown by position and colour
-//   Checkbox      tick pops in (library spring); reduced: tick appears at once
-//   Segmented     selected segment changes fill (140 ms); no content movement
-//   Select        menu fades/scales from its anchor (origin-aware); reduced: appears at once, still anchored
-//   Slider        thumb tracks the pointer 1:1 with no easing; the lens/press effect is decorative and drops when reduced
-//   Stepper       the value changes immediately on press; holding repeats after 420 ms, then every 70 ms; no easing on repeat
-//   Tooltip       delayed fade, no flicker when moving between triggers; reduced: no fade
-import { useCallback, useEffect, useId, useRef, useState, type CSSProperties, type ReactElement, type ReactNode } from 'react';
+// read from the global appearance state (data-motion on <html>, MotionConfig, motion.ts): kit.css and material.css collapse every
+// transition and animation to 1 ms when data-motion="reduced".
+import { useCallback, useEffect, useId, useRef, useState, type CSSProperties, type ComponentProps, type ReactElement, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { cn } from 'cn';
-import { Button as LibButton, type ButtonProps } from '@/components/ui/button';
-import { Input, type InputProps } from '@/components/ui/input';
-import { Textarea, type TextareaProps } from '@/components/ui/textarea';
-import { Switch as LibSwitch } from '@/components/ui/switch';
-import { Checkbox as LibCheckbox } from '@/components/ui/checkbox';
-import { Slider as LibSlider } from '@/components/ui/slider';
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
-import { Select as LibSelect, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { Switch as SwitchPrimitive } from '@base-ui/react/switch';
+import { Checkbox as CheckboxPrimitive } from '@base-ui/react/checkbox';
+import { Slider as SliderPrimitive } from '@base-ui/react/slider';
+import { Select as SelectPrimitive } from '@base-ui/react/select';
+import { ToggleGroup as ToggleGroupPrimitive } from '@base-ui/react/toggle-group';
+import { Toggle as TogglePrimitive } from '@base-ui/react/toggle';
+import { Tooltip as TooltipPrimitive } from '@base-ui/react/tooltip';
 import { Icon } from '../icons';
 import { tr } from '../../i18n';
 
-export type { ButtonProps };
-
 // ---- Tooltip -----------------------------------------------------------------------------------------------------------------------------------
+
+/** Mounted once at the root. No open delay (a label should appear when it is asked for), but it never flickers between neighbours. */
+export const TooltipProvider = ({ children }: { children: ReactNode }) => (
+  <TooltipPrimitive.Provider delay={0} closeDelay={0} timeout={300}>{children}</TooltipPrimitive.Provider>
+);
 
 export function Tip({ label, side = 'bottom', children }: { label: ReactNode; side?: 'top' | 'bottom' | 'left' | 'right'; children: ReactElement }) {
   return (
-    <Tooltip>
-      <TooltipTrigger render={children} />
-      <TooltipContent side={side} sideOffset={8}>{label}</TooltipContent>
-    </Tooltip>
+    <TooltipPrimitive.Root>
+      <TooltipPrimitive.Trigger render={children} />
+      <TooltipPrimitive.Portal>
+        <TooltipPrimitive.Positioner side={side} sideOffset={8} className="k-layer">
+          <TooltipPrimitive.Popup data-slot="tooltip-content" className="k-tip">{label}</TooltipPrimitive.Popup>
+        </TooltipPrimitive.Positioner>
+      </TooltipPrimitive.Portal>
+    </TooltipPrimitive.Root>
   );
 }
 
 // ---- Buttons -----------------------------------------------------------------------------------------------------------------------------------
 
-/** Material rule: secondary / destructive = clear glass; primary (solid light capsule) and ghost (flat) are NOT glass: the library's
- *  prominent glass adds an accent-coloured drop shadow, which has no place in a neutral black/grey interface. */
-export function Button({ variant = 'secondary', className, glass, ...p }: ButtonProps) {
-  return <LibButton type="button" variant={variant} glass={glass ?? (variant === 'default' || variant === 'ghost' || variant === 'link' ? false : undefined)} className={cn('shrink-0', variant === 'default' && 'text-black!', className)} {...p} />;
+export type ButtonVariant = 'default' | 'secondary' | 'ghost' | 'destructive' | 'link';
+export type ButtonSize = 'xs' | 'sm' | 'default' | 'lg' | 'icon-xs' | 'icon-sm' | 'icon' | 'icon-lg';
+export interface ButtonProps extends Omit<ComponentProps<'button'>, 'size'> { variant?: ButtonVariant; size?: ButtonSize }
+
+export function Button({ variant = 'secondary', size = 'default', className, type = 'button', ...p }: ButtonProps) {
+  return <button type={type} data-slot="button" data-variant={variant} data-size={size} className={cn('k-btn', className)} {...p} />;
 }
 
 /** Row / card / link-style press target (library rows, docs cards, saved programs, menu items, tabs-as-text). It is not a capsule: the feature
  *  supplies the layout and surface, the system supplies semantics and the interaction contract (focus ring, hover, press, disabled; see
  *  `.k-press` in material.css) so every such target responds the same way. */
-export function Pressable({ className, type = 'button', ...p }: React.ComponentProps<'button'>) {
+export function Pressable({ className, type = 'button', ...p }: ComponentProps<'button'>) {
   return <button type={type} className={cn('k-press', className)} {...p} />;
 }
 
@@ -81,10 +81,10 @@ export interface IconButtonProps extends Omit<ButtonProps, 'children'> {
   noTip?: boolean;
 }
 
-/** Icon-only button: 32 px on desktop, 44 px on touch (library `icon` size), tooltip + accessible name always present. */
+/** Icon-only button: 32 px on desktop, 44 px on touch (`icon` size), tooltip + accessible name always present. */
 export function IconButton({ icon, label, tip, on, iconSize = 16, className, variant = 'ghost', side, noTip, size = 'icon', ...p }: IconButtonProps) {
   const btn = (
-    <Button variant={variant} size={size} aria-label={label} aria-pressed={on === undefined ? undefined : on} data-on={on ? 'true' : undefined} className={cn('gl-tb', className)} {...p}>
+    <Button variant={variant} size={size} aria-label={label} aria-pressed={on === undefined ? undefined : on} data-on={on ? 'true' : undefined} className={cn('k-tb', className)} {...p}>
       <Icon name={icon} size={iconSize} />
     </Button>
   );
@@ -93,28 +93,28 @@ export function IconButton({ icon, label, tip, on, iconSize = 16, className, var
 
 // ---- Text entry --------------------------------------------------------------------------------------------------------------------------------
 
-export type TextFieldProps = InputProps & { invalid?: boolean };
+export type TextFieldProps = Omit<ComponentProps<'input'>, 'size'> & { invalid?: boolean; size?: 'sm' | 'default' };
 
 /** The one single-line text field (text, number-as-text, password, expression…). 28 px on desktop, 44 px on touch. */
 export function TextField({ invalid, size = 'sm', className, ...p }: TextFieldProps) {
-  return <Input size={size} aria-invalid={invalid || p['aria-invalid']} className={className} {...p} />;
+  return <input data-slot="input" data-size={size} aria-invalid={invalid || p['aria-invalid']} className={cn('k-field', className)} {...p} />;
 }
 
-export type TextAreaProps = TextareaProps & { invalid?: boolean };
+export type TextAreaProps = Omit<ComponentProps<'textarea'>, 'size'> & { invalid?: boolean; size?: 'sm' | 'default' };
 
 /** The one multi-line field. */
 export function TextArea({ invalid, size = 'sm', className, ...p }: TextAreaProps) {
-  return <Textarea size={size} aria-invalid={invalid || p['aria-invalid']} className={className} {...p} />;
+  return <textarea data-slot="textarea" data-size={size} aria-invalid={invalid || p['aria-invalid']} className={cn('k-field', className)} {...p} />;
 }
 
 /** Search field: leading magnifier, trailing clear button. The icon sits in the field's optical centre (14 px box, 10 px inset). */
 export function SearchField({ value, onValueChange, onClear, className, wrapClassName, ref, ...p }: Omit<TextFieldProps, 'value' | 'type'> & { value: string; onValueChange: (v: string) => void; onClear?: () => void; wrapClassName?: string }) {
   return (
-    <div className={cn('relative flex w-full items-center', wrapClassName)} data-slot="search-field">
-      <Icon name="search" size={14} className="pointer-events-none absolute start-3 z-10 text-muted-foreground" />
-      <TextField ref={ref} type="search" value={value} onChange={(e) => onValueChange(e.target.value)} className={cn('ps-8 pe-8 md:ps-8 md:pe-8 [&::-webkit-search-cancel-button]:hidden', className)} {...p} />
+    <div className={cn('k-search', wrapClassName)} data-slot="search-field">
+      <Icon name="search" size={14} className="k-search-icon" />
+      <TextField ref={ref} type="search" value={value} onChange={(e) => onValueChange(e.target.value)} className={className} {...p} />
       {value && (
-        <IconButton icon="close" iconSize={12} size="icon-xs" label={tr('Clear search')} className="absolute end-1 z-10" onClick={() => { onValueChange(''); onClear?.(); }} />
+        <IconButton icon="close" iconSize={12} size="icon-xs" label={tr('Clear search')} className="k-search-clear" onClick={() => { onValueChange(''); onClear?.(); }} />
       )}
     </div>
   );
@@ -123,28 +123,34 @@ export function SearchField({ value, onValueChange, onClear, className, wrapClas
 // ---- Switch · checkbox · segmented ------------------------------------------------------------------------------------------------------------------
 
 export function Switch({ checked, onChange, label, id, disabled, className }: { checked: boolean; onChange: (v: boolean) => void; label: string; id?: string; disabled?: boolean; className?: string }) {
-  return <LibSwitch id={id} checked={checked} onCheckedChange={(v) => onChange(!!v)} aria-label={label} disabled={disabled} className={className} />;
+  return (
+    <SwitchPrimitive.Root id={id} data-slot="switch" checked={checked} onCheckedChange={(v) => onChange(!!v)} aria-label={label} disabled={disabled} className={cn('k-switch', className)}>
+      <SwitchPrimitive.Thumb data-slot="switch-thumb" className="k-switch-thumb" />
+    </SwitchPrimitive.Root>
+  );
 }
 
 export function Checkbox({ checked, onChange, children, disabled, id, className, label }: { checked: boolean; onChange: (v: boolean) => void; children?: ReactNode; disabled?: boolean; id?: string; className?: string; label?: string }) {
   const uid = useId();
   const cid = id ?? uid;
   return (
-    <span className={cn('inline-flex items-center gap-2', className)}>
-      <LibCheckbox id={cid} checked={checked} onCheckedChange={(v) => onChange(!!v)} disabled={disabled} aria-label={label} />
-      {children !== undefined && <label htmlFor={cid} className="text-[length:var(--fs-input)] leading-[var(--lh-ui)]">{children}</label>}
+    <span className={cn('k-check-row', className)}>
+      <CheckboxPrimitive.Root id={cid} data-slot="checkbox" checked={checked} onCheckedChange={(v) => onChange(!!v)} disabled={disabled} aria-label={label} className="k-check">
+        <CheckboxPrimitive.Indicator data-slot="checkbox-indicator" className="k-check-mark"><Icon name="check" size={12} /></CheckboxPrimitive.Indicator>
+      </CheckboxPrimitive.Root>
+      {children !== undefined && <label htmlFor={cid} className="k-check-label">{children}</label>}
     </span>
   );
 }
 
 export interface Opt { value: string; label: string; disabled?: boolean }
 
-/** Exclusive choice among a few short options, drawn as one segmented capsule. */
+/** Exclusive choice among a few short options, drawn as one segmented control. */
 export function Segmented({ value, options, onChange, label, disabled, id, className }: { value: string; options: Opt[]; onChange: (v: string) => void; label: string; name?: string; disabled?: boolean; id?: string; className?: string }) {
   return (
-    <ToggleGroup id={id} value={[value]} onValueChange={(v) => { const n = v[0]; if (n !== undefined && n !== value) onChange(n); }} aria-label={label} disabled={disabled} size="sm" className={cn('w-full', className)}>
-      {options.map((o) => <ToggleGroupItem key={o.value} value={o.value} disabled={o.disabled} title={o.label} className="min-w-0 flex-1 truncate">{o.label}</ToggleGroupItem>)}
-    </ToggleGroup>
+    <ToggleGroupPrimitive id={id} data-slot="segmented" value={[value]} onValueChange={(v) => { const n = v[0]; if (n !== undefined && n !== value) onChange(n); }} aria-label={label} disabled={disabled} className={cn('k-seg', className)}>
+      {options.map((o) => <TogglePrimitive key={o.value} data-slot="segment" value={o.value} disabled={o.disabled} title={o.label} className="k-seg-item">{o.label}</TogglePrimitive>)}
+    </ToggleGroupPrimitive>
   );
 }
 
@@ -153,12 +159,28 @@ export function Segmented({ value, options, onChange, label, disabled, id, class
 export function Select({ value, options, onChange, id, label, disabled, className }: { value: string; options: Opt[]; onChange: (v: string) => void; id?: string; label?: string; disabled?: boolean; className?: string }) {
   const items = Object.fromEntries(options.map((o) => [o.value, o.label]));
   return (
-    <LibSelect value={value} items={items} disabled={disabled} onValueChange={(v) => { if (v != null && v !== value) onChange(v); }}>
-      <SelectTrigger id={id} aria-label={label} size="sm" className={cn('w-full', className)}><SelectValue /></SelectTrigger>
-      <SelectContent>
-        {options.map((o) => <SelectItem key={o.value} value={o.value} disabled={o.disabled}>{o.label}</SelectItem>)}
-      </SelectContent>
-    </LibSelect>
+    <SelectPrimitive.Root value={value} items={items} disabled={disabled} onValueChange={(v) => { if (v != null && v !== value) onChange(v as string); }}>
+      <SelectPrimitive.Trigger id={id} data-slot="select-trigger" aria-label={label} className={cn('k-select', className)}>
+        <SelectPrimitive.Value className="k-select-value" />
+        <SelectPrimitive.Icon className="k-select-chev">
+          <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><path d="M2 3.75 5 6.75l3-3" /></svg>
+        </SelectPrimitive.Icon>
+      </SelectPrimitive.Trigger>
+      <SelectPrimitive.Portal>
+        <SelectPrimitive.Positioner className="k-layer" sideOffset={4} alignItemWithTrigger={false}>
+          <SelectPrimitive.Popup data-slot="select-content" className="k-menu">
+            <SelectPrimitive.List className="k-menu-list">
+              {options.map((o) => (
+                <SelectPrimitive.Item key={o.value} value={o.value} disabled={o.disabled} data-slot="select-item" className="k-menu-item">
+                  <SelectPrimitive.ItemText className="k-menu-text">{o.label}</SelectPrimitive.ItemText>
+                  <SelectPrimitive.ItemIndicator className="k-menu-mark"><Icon name="check" size={12} /></SelectPrimitive.ItemIndicator>
+                </SelectPrimitive.Item>
+              ))}
+            </SelectPrimitive.List>
+          </SelectPrimitive.Popup>
+        </SelectPrimitive.Positioner>
+      </SelectPrimitive.Portal>
+    </SelectPrimitive.Root>
   );
 }
 
@@ -171,8 +193,15 @@ export interface SliderProps {
 
 export function Slider({ value, min, max, step = 1, onChange, label, valueText, disabled, id, className, onKeyDown }: SliderProps) {
   return (
-    <LibSlider id={id} value={value} min={min} max={max} step={step} disabled={disabled} aria-label={label} aria-valuetext={valueText} onKeyDown={onKeyDown} className={cn('flex-1', className)}
-      onValueChange={(v) => { const n = Array.isArray(v) ? v[0] : v; if (typeof n === 'number' && n !== value) onChange(n); }} />
+    <SliderPrimitive.Root id={id} data-slot="slider" value={value} min={min} max={max} step={step} disabled={disabled} thumbAlignment="edge" onKeyDown={onKeyDown} className={cn('k-slider', className)}
+      onValueChange={(v) => { const n = Array.isArray(v) ? v[0] : v; if (typeof n === 'number' && n !== value) onChange(n); }}>
+      <SliderPrimitive.Control data-slot="slider-control" className="k-slider-control">
+        <SliderPrimitive.Track data-slot="slider-track" className="k-slider-track">
+          <SliderPrimitive.Indicator data-slot="slider-range" className="k-slider-range" />
+        </SliderPrimitive.Track>
+        <SliderPrimitive.Thumb data-slot="slider-thumb" aria-label={label} getAriaValueText={valueText ? () => valueText : undefined} className="k-slider-thumb" />
+      </SliderPrimitive.Control>
+    </SliderPrimitive.Root>
   );
 }
 
@@ -197,7 +226,7 @@ export function Stepper({ onStep, canDec = true, canInc = true, label, disabled 
       <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true" focusable="false">{dir > 0 ? <path d="M5 1.5v7M1.5 5h7" /> : <path d="M1.5 5h7" />}</svg>
     </Button>
   );
-  return <div className="inline-flex shrink-0 items-center gap-1" role="group" aria-label={tr('Step {label}', { label })}>{seg(-1, canDec)}{seg(1, canInc)}</div>;
+  return <div className="k-stepper" role="group" aria-label={tr('Step {label}', { label })}>{seg(-1, canDec)}{seg(1, canInc)}</div>;
 }
 
 // ---- File chooser ------------------------------------------------------------------------------------------------------------------------------
@@ -206,9 +235,9 @@ export function FilePick({ accept, onFile, id, label }: { accept?: string; onFil
   const input = useRef<HTMLInputElement>(null);
   const [name, setName] = useState('');
   return (
-    <div className="flex min-w-0 items-center gap-2">
+    <div className="k-filepick">
       <Button id={id} size="sm" onClick={() => input.current?.click()}>{label ?? tr('Choose file…')}</Button>
-      <span className="min-w-0 flex-1 truncate text-muted-foreground" title={name}>{name || tr('No file chosen')}</span>
+      <span className="k-filepick-name" title={name}>{name || tr('No file chosen')}</span>
       <input ref={input} type="file" accept={accept} hidden tabIndex={-1} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) { setName(f.name); onFile(f); } }} />
     </div>
   );

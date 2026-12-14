@@ -2,9 +2,8 @@
 // new, open, continue, rename, export, delete (with confirmation), import, examples, language. Nothing is mocked.
 import { useMemo, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, Download, FolderOpen, LayoutGrid, Pencil, Plus, Search, Trash2, Upload } from 'lucide-react';
-import { Button, SearchField, Tip, TextField, Pressable } from '../glass/kit';
-import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Button, SearchField, Tip, TextField, Pressable } from '../kit/kit';
+import { Dialog, DialogBody, DialogContent, DialogFooter, DialogHeader, DialogTitle, Tabs, TabsList, TabsTrigger } from '../kit/overlay';
 import { LANGS, tr, type Lang } from '../../i18n';
 import { useStore } from '../../state/store';
 import { projects, storageAvailable, type SavedInfo } from '../../state/storage';
@@ -65,7 +64,7 @@ function LangTabs() {
 function AccountDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!o) onClose(); }}>
-      <DialogContent showMaximizeButton={false}>
+      <DialogContent>
         <DialogHeader><DialogTitle>{tr('Sign in')}</DialogTitle></DialogHeader>
         <DialogBody>
           <div className="wl-account">
@@ -93,7 +92,7 @@ function RenameDialog({ item, onClose, onDone }: { item: SavedInfo | null; onClo
   };
   return (
     <Dialog open={!!item} onOpenChange={(o) => { if (!o) onClose(); }}>
-      <DialogContent showMaximizeButton={false}>
+      <DialogContent>
         <DialogHeader><DialogTitle>{tr('Rename program')}</DialogTitle></DialogHeader>
         <DialogBody>
           <label className="wl-label" htmlFor="wl-rename">{tr('Name')}</label>

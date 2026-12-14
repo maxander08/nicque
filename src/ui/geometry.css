@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Geometry layer — concentric radii for every shell surface, plus the selective glass material.
+   Geometry layer — concentric radii for every shell surface.
 
    Loaded after views.css and before typography.css (see main.tsx). Geometry and material only: no colours, no fonts, no layout, and never
    a node face (those are derived in ui/tokens.css: --n-r → --n-r-in → --n-r-fine), pins, wires or the canvas.
@@ -27,10 +27,6 @@
   --k-r: var(--r-m);
   --stage-r: var(--r-m);
 
-  /* material (glass): used only by floating overlays, never by nodes, the canvas or any surface that holds content being edited */
-  --glass-bg: rgb(22 22 25 / 0.78);
-  --glass-edge: rgb(255 255 255 / 0.1);
-  --glass-blur: blur(20px) saturate(1.4);
 }
 
 /* ── Floating surfaces ───────────────────────────────────────────────────── */
@@ -54,17 +50,6 @@
 .fs-cell { border-radius: max(var(--r-min), calc(var(--r-m) - 10px - 1px)); }
 
 @media (max-width: 900px) { .dx-shell { border-radius: 0; border: 0; } }   /* the Docs window is edge-to-edge on small screens */
-
-/* ── Glass: floating overlays only, with an opaque fallback ──────────────── */
-@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .menu-pop, .diag-pop, .port-tip {
-    background: var(--glass-bg); border-color: var(--glass-edge);
-    -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur);
-  }
-}
-@media (prefers-reduced-transparency: reduce) {
-  .menu-pop, .diag-pop, .port-tip, .toast, .minimap { background: #141416; -webkit-backdrop-filter: none; backdrop-filter: none; }
-}
 
 /* ── Motion: the OS reduce-motion preference collapses the same tokens as the in-app Reduce Motion setting ── */
 @media (prefers-reduced-motion: reduce) {

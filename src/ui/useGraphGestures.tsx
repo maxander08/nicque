@@ -9,7 +9,7 @@ import { createContext, useContext, useEffect, useRef, type RefObject } from 're
 import { createPortal } from 'react-dom';
 import { Icon } from './icons';
 import { tr } from '../i18n';
-import { Button } from './glass/kit';
+import { Button } from './kit/kit';
 
 export interface GestureHandlers {
   /** Turns the graph (3D only): pixels dragged. Without it a drag pans. */

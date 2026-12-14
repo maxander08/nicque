@@ -13,7 +13,7 @@
              hairline #1f1f22 · strong hairline #2c2c30
    · Radius  4 (tags, keys) · 6 (controls) · 10 (popovers, dialogs)
    · Accent  teal, used for focus, the Run action and live state only.
-   · Glass   transient floating layers only: menus, toasts, minimap.
+   · Floating  transient layers only (opaque graphite): menus, toasts, minimap.
    ========================================================================== */
 
 @font-face { font-family: "Instrument Sans"; src: url("../../node_modules/@fontsource/instrument-sans/files/instrument-sans-latin-400-normal.woff2") format("woff2"); font-weight: 400; font-display: swap; }
@@ -75,16 +75,15 @@
 .zoom-pct { height: 28px; width: 46px; min-width: 46px; padding: 0; border-radius: var(--r-m); font-family: var(--code); font-size: 11px; color: var(--ink2); text-align: center; }
 .zoom-pct:hover { background: var(--hover); color: var(--ink); }
 
-/* ---------- menus (transient, floating: glass) ---------- */
+/* ---------- menus (transient, floating: opaque graphite) ---------- */
 .menu-pop { min-width: 224px; padding: 4px; border-radius: var(--r-l); font-size: 12px;
-  background: rgb(30 30 33 / 0.74); -webkit-backdrop-filter: blur(24px) saturate(1.5); backdrop-filter: blur(24px) saturate(1.5);
+  background: #151515;
   border: 1px solid rgb(255 255 255 / 0.09); box-shadow: 0 10px 28px rgb(0 0 0 / 0.5); }
 .menu-pop button { padding: 6px 10px; border-radius: var(--r-s); gap: 24px; color: var(--ink); }
 .menu-pop button:hover, .menu-pop button:focus-visible { background: rgb(255 255 255 / 0.1); outline: none; }
 .menu-pop button.danger { color: #ff8f80; }
 .menu-pop kbd { border: 0; padding: 0; font-family: var(--ui); font-size: 11px; color: var(--ink3); }
 .menu-pop .sep { background: rgb(255 255 255 / 0.09); margin: 4px 6px; }
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .menu-pop, .toast, .minimap { background: #1b1b1e; } }
 
 /* ---------- panels ---------- */
 .panel { background: var(--chrome); }
@@ -157,10 +156,10 @@
 .diag-pop { background: #101012; border-color: var(--hair2); border-radius: var(--r-l); box-shadow: 0 10px 28px rgb(0 0 0 / 0.5); font-size: 12px; }
 .diag-head { border-bottom-color: var(--hair); }
 
-/* ---------- floating over the workspace (glass) ---------- */
-.minimap { background: rgb(14 14 16 / 0.7); -webkit-backdrop-filter: blur(16px) saturate(1.3); backdrop-filter: blur(16px) saturate(1.3); border: 1px solid rgb(255 255 255 / 0.09); border-radius: var(--r-m); }
+/* ---------- floating over the workspace (opaque) ---------- */
+.minimap { background: #0e0e10; border: 1px solid rgb(255 255 255 / 0.09); border-radius: var(--r-m); }
 .toasts { bottom: 36px; }
-.toast { background: rgb(30 30 33 / 0.78); -webkit-backdrop-filter: blur(24px) saturate(1.5); backdrop-filter: blur(24px) saturate(1.5); border: 1px solid rgb(255 255 255 / 0.09); border-radius: var(--r-l); box-shadow: 0 10px 28px rgb(0 0 0 / 0.5); font-size: 12px; color: var(--ink); }
+.toast { background: #151515; border: 1px solid rgb(255 255 255 / 0.09); border-radius: var(--r-l); box-shadow: 0 10px 28px rgb(0 0 0 / 0.5); font-size: 12px; color: var(--ink); }
 .toast.error { border-color: rgb(255 77 61 / 0.5); } .toast.ok { border-color: rgb(61 220 151 / 0.4); }
 .port-tip { background: #141416; border-color: var(--hair2); border-radius: var(--r-m); font-size: 11px; }
 .port-tip .v { font-family: var(--code); }

@@ -512,10 +512,8 @@ export const ui: Record<string, string> = {
   'Requesting…': '正在请求…',
   'More': '更多',
   'Nothing saved yet. Press Ctrl/⌘+S inside a workspace to keep a copy here.': '尚未保存任何内容。在工作区内按 Ctrl/⌘+S，可在此处保存一份副本。',
-  'Liquid Glass': '液态玻璃',
   'Reduce Motion': '减少动效',
   'Simulation': '仿真',
-  'Translucent glass surfaces throughout the interface. Turn it off for solid, opaque surfaces.': '界面全程使用半透明玻璃材质。关闭后改为不透明的实心表面。',
   'Turns off camera moves, settling, springs and fades everywhere. State changes stay visible. Your system\'s own Reduce Motion setting is always honoured too.': '关闭各处的镜头移动、沉降、弹簧与淡入淡出。状态变化仍清晰可见。系统自身的“减少动效”设置也始终生效。',
   'Your system already asks for reduced motion, so it is on. Camera moves, settling, springs and fades are off; state changes stay visible.': '系统已要求减少动效，因此该项已开启。镜头移动、沉降、弹簧与淡入淡出均已关闭；状态变化仍清晰可见。'
 };

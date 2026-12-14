@@ -1,5 +1,24 @@
-/* Liquid Glass UI (shadcn registry) — pulls in Tailwind once; its tokens live in glass/glass.css */
-@import "./glass/glass.css";
+/* Tailwind is loaded exactly once, here. The neutral theme tokens below back the few utilities (text-foreground, text-muted-foreground …) the
+   feature components use; the canonical components themselves are styled by ui/kit/kit.css. */
+@import "tailwindcss";
+
+@custom-variant dark (&:is(.dark *));
+
+:root, .dark {
+  --background: #0a0a0a;
+  --foreground: #f3f3f3;
+  --border: rgb(255 255 255 / 0.16);
+  --muted-foreground: #9a9a9a;
+  --destructive: #f08a80;
+}
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-border: var(--border);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-destructive: var(--destructive);
+}
+
 
 /* Typeface: "TT Autonomous" is commercially licensed and cannot be embedded. It is requested first (used if installed
    on the device); JetBrains Mono (SIL OFL 1.1) is bundled as the fallback. */
