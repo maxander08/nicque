@@ -104,7 +104,7 @@ describe('the Equation node', () => {
     expect(isDec(y) && toPlain(y)).toBe('1.4142135623730950488016887242096980785696718753769');
   });
   it('takes an X with any number of digits', () => {
-    const e = run([['c', 'constant', { value: '0.1234567890123456789' }], ['q', 'equation', { expr: 'x + 1' }]], [['c', 'out', 'q', 'x']]);
+    const e = run([['c', 'constant', { value: '0.1234567890123456789' }], ['q', 'equation', { expr: 'x + 1' }]], [['c', 'out', 'q', 'p:var.x']]);
     const y = e.out('q', 'y');
     expect(isDec(y) && toPlain(y)).toBe('1.1234567890123456789');
   });

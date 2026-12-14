@@ -170,7 +170,7 @@ x = 0 and y = 0. Click the expand icon on the Meter for a full-size view with ti
   plus `tan asin acos atan atan2 sinh cosh ln log10 log2 cbrt sign trunc fract hypot clamp step saw tri sqr`.
 - Constants are `pi e tau phi`, operators are `+ - * / ^ %`, and implicit products like `2x` and `3sin(x)` work too.
 - `t` is simulation time in seconds, so `sin(x - 2t)` animates.
-- The optional **X** input and the **y(x)** output evaluate the first equation at a point, so an Equation can also act like a Math-style node.
+- Every variable of the equation (found as you type, like the Algebra Engine) has a setting pin named after it that takes a number or an NES object, and the **y(…)** output (y(x), y(a,b) …) is the value of the first equation for them, so an Equation can also act like a Math-style node.
 - A small hand-written evaluator does the parsing, with no `eval` and no `Function`. Errors name the problem.
 
 #### Graph types

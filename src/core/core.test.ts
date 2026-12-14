@@ -438,8 +438,8 @@ describe('equations', () => {
     expect(e.out('q', 'y')).toBe(10);
     expect(e.nodes.get('q')!.status.level).toBe('ok');
   });
-  it('Equation node takes x from its input', () => {
-    const { e } = build({ nodes: [['c', 'constant', { value: '2' }], ['q', 'equation', { expr: 'sin(pi * x / 4)' }]], wires: [['c', 'out', 'q', 'x']] });
+  it('Equation node takes x from its variable’s setting pin', () => {
+    const { e } = build({ nodes: [['c', 'constant', { value: '2' }], ['q', 'equation', { expr: 'sin(pi * x / 4)' }]], wires: [['c', 'out', 'q', 'p:var.x']] });
     e.step();
     expect(e.out('q', 'y')).toBe(1);
   });

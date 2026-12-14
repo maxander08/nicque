@@ -2,7 +2,7 @@
 import { graphModesHans, graphModesHant } from './graphmodes';
 const graphsHansBase: Record<string, string> = {
   '2D Graph': '二维图', '3D Graph': '三维图', 'Own window': '自定义窗口',
-  'Quantity (NES)': '数量（NES）', 'y(x) (NES)': 'y(x)（NES）',
+  'Quantity (NES)': '数量（NES）', 'y(x) (NES)': 'y(x)（NES）', '{y} (NES)': '{y}（NES）',
   'The Equation input needs an NES object from an Equation node or a Calculus Engine.': '“方程”输入需要来自方程节点或微积分引擎的 NES 对象。',
   'A matrix or a vector is not a curve. Show it with a Display.': '矩阵或向量不是曲线，请用显示器显示。',
   'A matrix or a vector is not a surface. Show it with a Display.': '矩阵或向量不是曲面，请用显示器显示。',
@@ -17,7 +17,7 @@ const graphsHansBase: Record<string, string> = {
 };
 const graphsHantBase: Record<string, string> = {
   '2D Graph': '二維圖', '3D Graph': '三維圖', 'Own window': '自訂視窗',
-  'Quantity (NES)': '數量（NES）', 'y(x) (NES)': 'y(x)（NES）',
+  'Quantity (NES)': '數量（NES）', 'y(x) (NES)': 'y(x)（NES）', '{y} (NES)': '{y}（NES）',
   'The Equation input needs an NES object from an Equation node or a Calculus Engine.': '「方程」輸入需要來自方程節點或微積分引擎的 NES 物件。',
   'A matrix or a vector is not a curve. Show it with a Display.': '矩陣或向量不是曲線，請用投影儀顯示。',
   'A matrix or a vector is not a surface. Show it with a Display.': '矩陣或向量不是曲面，請用投影儀顯示。',

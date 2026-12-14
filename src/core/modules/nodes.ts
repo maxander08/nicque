@@ -1,4 +1,4 @@
-import type { Ctx, ModuleDef, ParamDef } from '../types';
+import type { Ctx, ModuleDef, ParamDef, Params } from '../types';
 import { clamp, fmtNum, toBool, toNum, toText } from '../util';
 import { exactText, leadExp, packDec, sameValue, toPlain, type Dec } from '../decimal';
 import * as D from '../decmath';
@@ -7,6 +7,9 @@ import { unresolvedName } from '../ident';
 import { FUNCTION_NAMES, analyseRow, splitEquations, type EquationData, type RowInfo } from '../equation';
 import { fromPlain, toPlain as nesPlain } from '../../nes/convert';
 import { isObjectRow, nesObject, objectText } from '../nesobject';
+import { eqVarKey, eqVarName, equationVariables, isEqVarKey, outputName, variableValue } from '../equationvars';
+import { REF_KEY, refsOf } from '../globals';
+import { tr } from '../../i18n';
 import { decodeRows } from '../../nes/store';
 import { readNumber } from '../basedata';
 import { bol, dnum, infinity, inp, limit, num, out, sel, txt } from './kit';
@@ -49,6 +52,70 @@ const IN_ANY = (doc = 'Incoming signal.') => inp('in', 'Input', 'any', doc);
 const MATH_BINARY: ReadonlySet<string> = new Set(['min', 'max', 'pow', 'mod']);
 
 const chipBase = { category: 'Node' as const, family: 'node' as const, size: 'chip' as const };
+
+const EQUATION_PARAMS: ParamDef[] = [
+      { ...(txt('expr', 'Equation', 'sin(x)', `Any expression in x (and t, the simulation time in seconds). Put one equation on each line, or split them with “;”, to graph several curves. A leading “y =” is fine. Functions: ${FUNCTION_NAMES.join(', ')}. Constants: pi, e, tau, phi. Any other name (y, ax, velocity, theta …) is a variable of your own, and a name is read whole: ax is one variable, not a×x. Operators: + − * / ^ %. Always write multiplication: a*x, x*(x+1). Only a number may sit directly in front of a name, function or bracket (2x, 3sin(x)).`, { multiline: true, maxLength: 6000, placeholder: 'y = sin(x)' })), noVars: ['x', 't'], nesKey: 'nes', nesMulti: true, pinType: 'nes' } as ParamDef,
+      { ...txt('nes', 'Equation structure', '', 'The structured form (NES) of the equations, kept next to the text so a saved project remembers fractions, powers and roots exactly. Only used while it agrees with the text.', { maxLength: 400000 }), hidden: true },
+      num('xMin', 'x min', -10, -1e6, 1e6, 0.1, 'The left edge of the graph.'),
+      num('xMax', 'x max', 10, -1e6, 1e6, 0.1, 'The right edge of the graph. It has to be greater than x min.'),
+      bol('yAuto', 'Auto y range', true, 'Fits the vertical range to the curves (ignoring asymptotes). Off uses y min and y max instead.'),
+      num('yMin', 'y min', -1, -1e6, 1e6, 0.1, 'The bottom edge of the graph when Auto y range is off.'),
+      num('yMax', 'y max', 1, -1e6, 1e6, 0.1, 'The top edge of the graph when Auto y range is off.'),
+      num('samples', 'Samples', 200, 20, 2000, 10, 'How many points to work out for each curve. More points make smoother curves.'),
+];
+
+// ---- the Equation's variables: one setting pin each (see equationvars.ts), found in the equation like the Algebra Engine finds its own ----
+const EQ_DEFAULT = 'sin(x)';
+const eqAnalysisCache = new Map<string, ReturnType<typeof equationVariables>>();
+function equationAnalysis(p: Params) {
+  const text = p.expr === undefined ? EQ_DEFAULT : String(p.expr);
+  // A reference that names the equation's own x or t never leaves the expression (expr keeps noVars), so that name still gets its pin;
+  // only names filled in from outside Variables nodes are skipped.
+  const skip = refsOf(p, 'expr').filter((n) => n !== 'x' && n !== 't');
+  const key = [text, typeof p.nes === 'string' ? p.nes : JSON.stringify(p.nes ?? ''), skip.join(',')].join('\u0000');
+  let r = eqAnalysisCache.get(key);
+  if (!r) {
+    r = equationVariables(decodeRows(text, p.nes).filter((x) => x.length > 0), skip);
+    if (eqAnalysisCache.size > 300) eqAnalysisCache.clear();
+    eqAnalysisCache.set(key, r);
+  }
+  return r;
+}
+const equationFirst = (p: Params): string[] => equationAnalysis(p).first;
+const MAX_STALE_EQ = 32;
+/** One setting (and setting pin) for each variable of the equation, then, hidden and without a pin, the values kept for names that went away. */
+function equationVariableParams(p: Params): ParamDef[] {
+  const names = equationAnalysis(p).names;
+  const live = new Set(names.map(eqVarKey));
+  const list: ParamDef[] = names.map((n) => ({
+    ...txt(eqVarKey(n), n, n === 'x' ? '0' : '', n === 'x'
+      ? tr('The x where y is worked out: a number, a fraction, an exact decimal or a calculation with numbers (3/4, 0.1, 2pi), or an NES object on the setting pin. The graph still runs along x.')
+      : tr('The value of {name}: a number, a fraction, an exact decimal or a calculation with numbers (3/4, 0.1, 2pi), or an NES object on the setting pin. It is used for y and for the graph. Empty keeps {name} as a symbol.', { name: n }), { maxLength: 400, placeholder: n === 'x' ? '0' : tr('no value: stays a symbol') }),
+    pinType: 'any', group: 'variables',
+  } as ParamDef));
+  let stale = 0;
+  for (const k of Object.keys(p)) {
+    if (!isEqVarKey(k) || live.has(k) || stale >= MAX_STALE_EQ) continue;
+    if (typeof p[k] !== 'string' || !String(p[k]).trim()) continue;
+    stale++;
+    list.push({ ...txt(k, eqVarName(k), '', tr('The value kept for {name}, which is not in the equation now. It is not used; it comes back if {name} is written again.', { name: eqVarName(k) }), { hidden: true, maxLength: 400 }), group: 'variables' } as ParamDef);
+  }
+  return list;
+}
+/** Programs saved before the variables were detected had one “Evaluate at x” setting (and an X input): it is now the setting of the variable x. */
+function migrateEquation(raw: Params): Params {
+  if (!('x' in raw)) return raw;
+  const { x, ...rest } = raw;
+  const out: Params = { ...rest };
+  if (out[eqVarKey('x')] === undefined && x !== undefined && x !== null) out[eqVarKey('x')] = typeof x === 'number' || typeof x === 'string' ? String(x) : isDecLike(x) ? toPlain(x as Dec) : '0';
+  const refs = raw[REF_KEY] as Record<string, string[]> | undefined;
+  if (refs && typeof refs === 'object' && Array.isArray(refs.x)) {
+    const { x: rx, ...others } = refs;
+    out[REF_KEY] = { ...others, [eqVarKey('x')]: rx };
+  }
+  return out;
+}
+const isDecLike = (v: unknown): boolean => !!v && typeof v === 'object' && 'digits' in (v as object);
 
 export const nodes: ModuleDef[] = [
   {
@@ -517,19 +584,12 @@ export const nodes: ModuleDef[] = [
   },
   {
     category: 'Node', family: 'node', type: 'equation', name: 'Equation', caption: 'Equation', glyph: 'f(x)', size: 'small', source: true, keywords: 'formula function graph plot curve expression sin cos math store',
-    inputs: [inp('x', 'X', 'num', 'Evaluate the first equation at this x for the y(x) output. Optional: the “Evaluate at x” setting is used when it isn’t connected.', 'top', true)],
-    outputs: [out('eq', 'Equation', 'nes', 'The equation as an NES object: fractions, powers, roots, matrices and vectors are kept as structure, with the plot range and time. Route it to a Meter to see its graph, to a Calculus Engine to work on it, or to a Display to read it.'), out('text', 'Equation text', 'text', 'The equation as text: the expressions as typed, one per line.'), out('y', 'y(x)', 'num', 'Value of the first equation at x.', 'right'), out('yn', 'y(x) (NES)', 'nes', 'The value of the first equation at x as an NES object: the number itself, every digit kept, set as mathematics. It is a value, not the function: use the Equation output for the function. It can feed any pin that takes NES (an Equation, a Quantities module, a Display).', 'right')],
-    params: [
-      { ...(txt('expr', 'Equation', 'sin(x)', `Any expression in x (and t, the simulation time in seconds). Put one equation on each line, or split them with “;”, to graph several curves. A leading “y =” is fine. Functions: ${FUNCTION_NAMES.join(', ')}. Constants: pi, e, tau, phi. Any other name (y, ax, velocity, theta …) is a variable of your own, and a name is read whole: ax is one variable, not a×x. Operators: + − * / ^ %. Always write multiplication: a*x, x*(x+1). Only a number may sit directly in front of a name, function or bracket (2x, 3sin(x)).`, { multiline: true, maxLength: 6000, placeholder: 'y = sin(x)' })), noVars: ['x', 't'], nesKey: 'nes', nesMulti: true, pinType: 'nes' } as ParamDef,
-      { ...txt('nes', 'Equation structure', '', 'The structured form (NES) of the equations, kept next to the text so a saved project remembers fractions, powers and roots exactly. Only used while it agrees with the text.', { maxLength: 400000 }), hidden: true },
-      num('xMin', 'x min', -10, -1e6, 1e6, 0.1, 'The left edge of the graph.'),
-      num('xMax', 'x max', 10, -1e6, 1e6, 0.1, 'The right edge of the graph. It has to be greater than x min.'),
-      bol('yAuto', 'Auto y range', true, 'Fits the vertical range to the curves (ignoring asymptotes). Off uses y min and y max instead.'),
-      num('yMin', 'y min', -1, -1e6, 1e6, 0.1, 'The bottom edge of the graph when Auto y range is off.'),
-      num('yMax', 'y max', 1, -1e6, 1e6, 0.1, 'The top edge of the graph when Auto y range is off.'),
-      num('samples', 'Samples', 200, 20, 2000, 10, 'How many points to work out for each curve. More points make smoother curves.'),
-      dnum('x', 'Evaluate at x', 0, -1e6, 1e6, 0.1, 'The x used for the y(x) output when X isn’t connected.'),
-    ],
+    inputs: [],
+    outputs: [out('eq', 'Equation', 'nes', 'The equation as an NES object: fractions, powers, roots, matrices and vectors are kept as structure, with the plot range and time. Route it to a Meter to see its graph, to a Calculus Engine to work on it, or to a Display to read it.'), out('text', 'Equation text', 'text', 'The equation as text: the expressions as typed, one per line.'), out('y', 'y(x)', 'num', 'The value of the first equation for the values of its variables (the setting pins named after them). The pin is named after the variables: y(x), y(a,b) …', 'right'), out('yn', 'y(x) (NES)', 'nes', 'The value of the first equation for the values of its variables as an NES object: the number itself, every digit kept, set as mathematics. It is a value, not the function: use the Equation output for the function. It can feed any pin that takes NES (an Equation, a Quantities module, a Display).', 'right')],
+    params: EQUATION_PARAMS,
+    dynamicParams: (p) => [...EQUATION_PARAMS, ...equationVariableParams(p)],
+    dynamicPorts: (p) => { const f = equationFirst(p); return { labels: { y: outputName(f), yn: tr('{y} (NES)', { y: outputName(f) }) } }; },
+    migrate: migrateEquation,
     run(c) {
       // The structure (NES) is the truth when the text still agrees with it; otherwise the text is read into structure.
       const whole = decodeRows(c.str('expr'), c.str('nes')).filter((r) => r.length > 0);
@@ -549,19 +609,36 @@ export const nodes: ModuleDef[] = [
       const fns = infos.map((r) => (r.kind === 'curve' ? r.compiled : undefined));
       const usesT = fns.some((f) => f?.usesT);
       const t = usesT ? c.time / 1000 : 0;
-      const data: EquationData = { kind: 'nes', exprs, nes, xMin: c.num('xMin'), xMax: c.num('xMax'), yMin: c.num('yMin'), yMax: c.num('yMax'), yAuto: c.bool('yAuto'), samples: c.num('samples'), t };
+      // The value of each variable: a signal on its setting pin, else what is typed in the inspector. x is where y(x) is evaluated (0 when it has no value);
+      // another variable with no value stays a symbol (the equation is kept, only the number waits for it).
+      const eqv = equationVariables(nes);
+      const envDec: Record<string, Dec> = {};
+      let xd: Dec = D.ZERO;
+      for (const name of eqv.names) {
+        const pin = `p:${eqVarKey(name)}`;
+        const raw = c.has(pin) ? c.get(pin) : c.str(eqVarKey(name)).trim();
+        if (raw === undefined || raw === null || raw === '') continue;
+        let d: Dec;
+        try { d = variableValue(raw); } catch (e) {
+          if (e instanceof DecError) return c.fail(`The value of “${name}” ${e.message}`);
+          throw e;
+        }
+        if (name === 'x') xd = d; else envDec[name] = d;
+      }
+      const env: Record<string, number> = {};
+      for (const [k, v] of Object.entries(envDec)) { const f = D.toNumber(v); if (Number.isFinite(f)) env[k] = f; }
+      const data: EquationData = { kind: 'nes', exprs, nes, xMin: c.num('xMin'), xMax: c.num('xMax'), yMin: c.num('yMin'), yMax: c.num('yMax'), yAuto: c.bool('yAuto'), samples: c.num('samples'), t, ...(Object.keys(env).length ? { env } : {}) };
       c.emit('eq', data);
       c.emit('text', objects.some(Boolean) ? objectText(nes).join('\n') : exprs.join('\n'));
       // A name with no value is an unresolved symbol, not a mistake: the equation is kept and sent on as it is; only the number waits for a value.
-      const unresolved = [...new Set(fns.flatMap((f) => f?.free ?? []))];
+      const unresolved = [...new Set(fns.flatMap((f) => f?.free ?? []))].filter((n) => !(n in envDec));
       if (unresolved.length) c.warn(unresolvedName(unresolved));
       const first = unresolved.length ? -1 : fns.findIndex(Boolean);
       if (first < 0) { c.emit('y', undefined); c.emit('yn', undefined); c.view({ count: exprs.length }); return; }
       // y(x) is worked out on exact decimals (every digit of x and of the answer is kept); the plot is sampled in doubles.
-      const xd = c.has('x') ? toDec(c.get('x')) ?? D.ZERO : c.dec('x');
       const x = D.toNumber(xd);
       let y: Dec | undefined;
-      try { y = fns[first]!.exact({ x: xd, t: usesT ? D.div(toDec(c.time) ?? D.ZERO, D.fromInt(1000)) : D.ZERO }); } catch (e) {
+      try { y = fns[first]!.exact({ x: xd, t: usesT ? D.div(toDec(c.time) ?? D.ZERO, D.fromInt(1000)) : D.ZERO, env: envDec }); } catch (e) {
         if (!(e instanceof DecError || e instanceof RangeError)) throw e;
       }
       if (y) { c.emit('y', packDec(y)); const yt = toPlain(y); c.emit('yn', nesObject([fromPlain(yt).row], [yt])); }
@@ -570,10 +647,10 @@ export const nodes: ModuleDef[] = [
       if (usesT) c.wake(c.tickMs);
     },
     doc: {
-      summary: 'Stores one or more equations as data. Route its Equation output to a Meter to draw the graph.',
-      runtime: 'The equation is edited only in the right sidebar (inspector); the node just displays it. Parses the expressions with a built-in safe evaluator (no scripts are run) and sends out them with the plot range. Meter samples them over x min…x max and draws the curves on dimmed gray axes. The y(x) output evaluates the first equation at the X input. Equations that use t re-evaluate every tick, so graphs animate in simulation time.',
-      errors: ['A syntax error, unknown name, wrong number of arguments or empty equation gives an error that names the problem.', 'x max not greater than x min gives an error.', 'y(x) not being a finite number (for example sqrt of a negative) gives a warning and clears the y output; the graph shows a gap there.'],
-      examples: ['sin(x)', 'y = x^2 - 3x + 1', 'sin(x); cos(x) (two curves)', 'sin(x - 2t) (a travelling wave)', 'exp(-x^2/4) * cos(3*x)', 'a*x + b'],
+      summary: 'Stores one or more equations as data. Route its Equation output to a Meter to draw the graph. Every variable of the equation has a setting pin of its own, and y(…) is the value of the first equation for them.',
+      runtime: 'The equation is edited only in the right sidebar (inspector); the node just displays it. Parses the expressions with a built-in safe evaluator (no scripts are run) and sends out them with the plot range. Meter samples them over x min…x max and draws the curves on dimmed gray axes. The variables are found in the equation, in order of appearance (a·x + b has a, x and b): each has a setting with its own setting pin, named after it, that takes a number or an NES object, and the y output is named after them (y(a,x,b)). x is where y is worked out (0 until it has a value); another variable with no value stays a symbol, and the graph waits for it. Equations that use t re-evaluate every tick, so graphs animate in simulation time.',
+      errors: ['A syntax error, unknown name, wrong number of arguments or empty equation gives an error that names the problem.', 'x max not greater than x min gives an error.', 'A value on a variable’s pin that is not a single number (a matrix, a vector, text) gives an error that names the variable.', 'y not being a finite number (for example sqrt of a negative) gives a warning and clears the y output; the graph shows a gap there.'],
+      examples: ['sin(x)', 'y = x^2 - 3x + 1', 'sin(x); cos(x) (two curves)', 'sin(x - 2t) (a travelling wave)', 'exp(-x^2/4) * cos(3*x)', 'a*x + b (pins a, x and b; y(a,x,b))', 'a^2 + b^2 (pins a and b; y(a,b))'],
     },
   },
   {

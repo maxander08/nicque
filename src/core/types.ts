@@ -277,7 +277,7 @@ export interface ModuleDef {
    * Pins that depend on the settings (one per variable, one per branch…). They follow the fixed `inputs` and `outputs`.
    * `without` names fixed pins (inputs or outputs) that the module doesn't have for these settings, like the B pin of a Math function of one operand.
    */
-  dynamicPorts?: (p: Params) => { inputs?: PortDef[]; outputs?: PortDef[]; without?: string[] };
+  dynamicPorts?: (p: Params) => { inputs?: PortDef[]; outputs?: PortDef[]; without?: string[]; /** New labels for fixed pins, by pin id (the Equation's y(x) output is named after its variables: y(a,b)). The pins keep their place and their id. */ labels?: Record<string, string> };
   /** “+ / −” buttons drawn on the module's face: each one changes a count setting, and with it the pins. */
   steppers?: ListStepper[];
   /** Rewrites settings saved by an older version of the module into the current ones, before they are validated. */

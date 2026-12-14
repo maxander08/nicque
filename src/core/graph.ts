@@ -6,6 +6,7 @@ import { compatibility, isSafeId, isSafeKey } from './util';
 import { REF_KEY, declaredVars, legacyRefs, pruneRefs, syncDeclared } from './globals';
 import { LEGACY_GROUPS, upgradeLegacyNode } from './modules/combinedkit';
 import { legacyAlgebraInputs } from './modules/algebra';
+import { eqVarKey } from './equationvars';
 import { varKey } from './algebra/vars';
 import type { ModuleDef } from './types';
 
@@ -355,6 +356,8 @@ export function sanitizeGraph(raw: Graph, compounds: Record<string, CompoundDef>
       const name = legacyAlgebraInputs(oldTarget.params ?? {})[Number(e.toPort.slice(1)) - 1];
       if (name) e = { ...e, toPort: SETTING_PREFIX + varKey(name) };
     }
+    // Programs saved before the Equation detected its variables had an X input and an “Evaluate at x” setting pin: the wire now goes to the setting pin of x.
+    if (oldTarget?.type === 'equation' && (e.toPort === 'x' || e.toPort === SETTING_PREFIX + 'x')) e = { ...e, toPort: SETTING_PREFIX + eqVarKey('x') };
     // Programs saved before the Color module's H, S and V pins became its setting pins keep their wires.
     if (g.nodes[e.to]?.type === 'color' && (e.toPort === 'h' || e.toPort === 's' || e.toPort === 'v')) e = { ...e, toPort: SETTING_PREFIX + e.toPort };
     const key = `${e.to}:${e.toPort}`;

@@ -314,6 +314,8 @@ export interface EquationData {
   samples: number;
   /** Simulation time in seconds, for equations that use t. */
   t: number;
+  /** The values the equation's other variables were given (setting pins), by name, for the plot. A name that is not here is an unresolved symbol. */
+  env?: Record<string, number>;
 }
 
 export function isEquation(v: unknown): v is EquationData {
@@ -380,11 +382,12 @@ export function samplePlot(eq: EquationData): { ok: true; plot: Plot } | { ok: f
     } else c = compileExpr(expr);
     if (!c.ok) return { ok: false, error: `“${expr}”: ${c.error}` };
     // An unresolved symbol is not a mistake, but there is nothing to draw until it has a value.
-    if (c.free.length) return { ok: false, error: `“${expr}”: ${unresolvedName(c.free)}` };
+    const open = c.free.filter((n) => !(eq.env && Number.isFinite(eq.env[n])));
+    if (open.length) return { ok: false, error: `“${expr}”: ${unresolvedName(open)}` };
     usesT ||= c.usesT;
     const ys: (number | null)[] = [];
     for (let i = 0; i < n; i++) {
-      const y = c.fn({ x: eq.xMin + ((eq.xMax - eq.xMin) * i) / (n - 1), t: eq.t });
+      const y = c.fn({ x: eq.xMin + ((eq.xMax - eq.xMin) * i) / (n - 1), t: eq.t, env: eq.env });
       ys.push(Number.isFinite(y) ? y : null);
     }
     curves.push({ expr, ys });

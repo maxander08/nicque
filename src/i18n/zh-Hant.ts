@@ -28,6 +28,7 @@ export const zhHant: Record<string, string> = {
  "Own window": "自定義視窗",
  "Quantity (NES)": "數量（NES）",
  "y(x) (NES)": "y(x)（NES）",
+ "{y} (NES)": "{y}（NES）",
  "The Equation input needs an NES object from an Equation node or a Calculus Engine.": "“方程”輸入需要來自方程節點或微積分引擎的 NES 物件。",
  "A matrix or a vector is not a curve. Show it with a Display.": "矩陣或向量不是曲線，請用顯示器顯示。",
  "A matrix or a vector is not a surface. Show it with a Display.": "矩陣或向量不是曲面，請用顯示器顯示。",
@@ -5647,5 +5648,16 @@ export const zhHant: Record<string, string> = {
  "{n} digits": "{n} 位數字",
  "Models": "模型",
  "Connected service": "已連線服務",
- "Display style": "顯示方式"
+ "Display style": "顯示方式",
+ "The x where y is worked out: a number, a fraction, an exact decimal or a calculation with numbers (3/4, 0.1, 2pi), or an NES object on the setting pin. The graph still runs along x.": "計算 y 時所用的 x：數字、分數、精確小數或由數字組成的算式（3/4、0.1、2pi），或設定接腳上的 NES 物件。圖形仍沿 x 繪製。",
+ "The value of {name}: a number, a fraction, an exact decimal or a calculation with numbers (3/4, 0.1, 2pi), or an NES object on the setting pin. It is used for y and for the graph. Empty keeps {name} as a symbol.": "{name} 的值：數字、分數、精確小數或由數字組成的算式（3/4、0.1、2pi），或設定接腳上的 NES 物件。它用於 y 和圖形。留空則 {name} 保持為符號。",
+ "The value kept for {name}, which is not in the equation now. It is not used; it comes back if {name} is written again.": "為 {name} 保留的值，它現在不在方程中，不會被使用；再次寫出 {name} 時會恢復。",
+ "The value of the first equation for the values of its variables (the setting pins named after them). The pin is named after the variables: y(x), y(a,b) …": "第一個方程在其變數取值（以變數命名的設定接腳）下的值。接腳以變數命名：y(x)、y(a,b) ……",
+ "The value of the first equation for the values of its variables as an NES object: the number itself, every digit kept, set as mathematics. It is a value, not the function: use the Equation output for the function. It can feed any pin that takes NES (an Equation, a Quantities module, a Display).": "第一個方程在其變數取值下的值，以 NES 物件表示：就是這個數本身，保留每一位數字，按數學格式排版。它是一個值，不是函數：函數請用方程輸出。可接入任何接受 NES 的接腳（方程、數量模組、顯示器）。",
+ "Stores one or more equations as data. Route its Equation output to a Meter to draw the graph. Every variable of the equation has a setting pin of its own, and y(…) is the value of the first equation for them.": "把一個或多個方程存為資料。把它的方程輸出接到儀表即可繪製圖形。方程的每個變數都有自己的設定接腳，y(…) 是第一個方程在這些取值下的值。",
+ "A value on a variable’s pin that is not a single number (a matrix, a vector, text) gives an error that names the variable.": "變數接腳上的值如果不是單一數字（矩陣、向量、文字），會給出指明該變數的錯誤。",
+ "y not being a finite number (for example sqrt of a negative) gives a warning and clears the y output; the graph shows a gap there.": "y 不是有限數（例如負數的平方根）會給出警告並清空 y 輸出；圖形在該處顯示為斷開。",
+ "a*x + b (pins a, x and b; y(a,x,b))": "a*x + b（接腳 a、x 和 b；y(a,x,b)）",
+ "a^2 + b^2 (pins a and b; y(a,b))": "a^2 + b^2（接腳 a 和 b；y(a,b)）",
+ "The value of “{name}” {reason}": "「{name}」的值{reason}"
 };
