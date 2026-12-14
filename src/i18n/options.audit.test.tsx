@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-import '../ui/test-env';
 // Audit: one node per (module × setting × option), engine running. For each batch the language is switched *after* the
 // nodes exist and the faces are scanned for Latin leftovers. Set AUDIT_LANG=zh-Hant to audit Traditional.
 import { it, expect } from 'vitest';

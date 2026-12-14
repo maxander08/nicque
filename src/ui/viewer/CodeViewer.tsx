@@ -9,7 +9,6 @@ import { HIGHLIGHT_MAX_CHARS, LineHighlighter, langName, langOfExt, type Tok } f
 import { tr } from '../../i18n';
 import { Icon } from '../icons';
 import { VSpacer, ViewerBar, useElementSize } from './parts';
-import { TextField, Button } from '../kit/kit';
 
 const ROW = 20, WINDOW_FROM = 2000, OVERSCAN = 24;
 
@@ -64,10 +63,10 @@ export default function CodeViewer({ text, name, ext, cut, label, onCopy }: { te
         <VSpacer />
         <label className="vw-goto">
           <span className="vw-opt">{tr('Line')}</span>
-          <TextField className="mono w-16 shrink-0" inputMode="numeric" aria-label={tr('Go to line')} placeholder={tr('Line')} value={jump}
+          <input className="vw-field mono" inputMode="numeric" size={6} aria-label={tr('Go to line')} placeholder={tr('Line')} value={jump}
             onChange={(e) => setJump(e.target.value.replace(/\D/g, ''))} onKeyDown={(e) => { if (e.key === 'Enter') goto(); }} />
         </label>
-        <Button type="button" size="sm" onClick={() => onCopy(text)}><Icon name="copy" size={13} />{tr('Copy')}</Button>
+        <button type="button" className="btn sm" onClick={() => onCopy(text)}><Icon name="copy" size={13} />{tr('Copy')}</button>
       </ViewerBar>
       {cut && <p className="callout warn vw-note"><Icon name="alert" size={14} />{tr('This file is longer than the viewer can hold, so only the first part is shown.')}</p>}
       {text.length > HIGHLIGHT_MAX_CHARS && !!langOfExt(ext) && <p className="callout info vw-note"><Icon name="alert" size={14} />{tr('Colouring is off for very large files.')}</p>}

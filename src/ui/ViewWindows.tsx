@@ -18,20 +18,23 @@ import { fromPlain } from '../nes/convert';
 import type { SurfaceSet } from '../core/multivar';
 import { Icon } from './icons';
 import { Modal } from './Modal';
-import { useWindowSize, WindowSizeButtons } from './WindowSize';
 import { ImageCanvas } from './NodeView';
 import { GlobeView, MapView } from './PlaceViews';
 import { SeriesPlot, seriesFacts } from './SeriesPlot';
 import type { FileSeries } from '../core/meterseries';
-import { Button } from './kit/kit';
 
 const toast = (m: string, k: 'ok' | 'info' | 'error' = 'ok') => useStore.getState().toast(m, k);
 
 /** A big window with the Display's full-screen button. */
 export function FullWindow({ title, label, onClose, children, actions }: { title: string; label: string; onClose: () => void; children: ReactNode; actions?: ReactNode }) {
-  const win = useWindowSize();
+  const fullscreen = () => {
+    const el = document.querySelector<HTMLElement>('.modal.full');
+    if (document.fullscreenElement) void document.exitFullscreen();
+    else void el?.requestFullscreen?.().catch(() => toast(tr('This browser wouldn’t go full screen.'), 'info'));
+  };
   return (
-    <Modal title={title} onClose={onClose} full compact={win.compact} label={label} actions={<>{actions}<WindowSizeButtons w={win} /></>}>
+    <Modal title={title} onClose={onClose} full label={label}
+      actions={<>{actions}<button type="button" className="icon-btn" aria-label={tr('Toggle full screen')} title={tr('Toggle full screen')} onClick={fullscreen}><Icon name="fit" size={16} /></button></>}>
       {children}
     </Modal>
   );
@@ -173,7 +176,7 @@ export function PlaceWindow({ kind, onClose }: { kind: 'map' | 'globe'; onClose:
         <div className="pw-bar">
           <span className="pw-meta" aria-live="polite">{place ? `${placeLabel(place, getLang())} · ${fmtCoords(place.lat, place.lon)}` : view.state === 'loading' ? tr('Looking up the place…') : running ? tr('No place to show yet.') : tr('Press Run to show a place.')}</span>
           <span className="pw-spacer" />
-          {place && <Button type="button" size="sm" onClick={copy}><Icon name="copy" size={13} />{tr('Copy coordinates')}</Button>}
+          {place && <button type="button" className="btn sm" onClick={copy}><Icon name="copy" size={13} />{tr('Copy coordinates')}</button>}
         </div>
         <div className="pw-stage place-stage">
           {kind === 'map'

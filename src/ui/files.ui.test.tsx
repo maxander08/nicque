@@ -1,11 +1,9 @@
 // @vitest-environment jsdom
-import './test-env';
 // Drag-and-drop and click behaviour of the Files nodes, driven through the real editor.
 import { expect, it } from 'vitest';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from '../App';
-import { enterWorkspace } from './welcome/home';
 import { useStore } from '../state/store';
 import { play, stop, engine } from '../runtime/session';
 import { getFileInfo } from '../core/files';
@@ -35,8 +33,6 @@ it('files can be dropped on a node, on empty workspace, and clicked', async () =
   await act(async () => { st().setSettings({ language: 'en' }); st().newBlank(); });
   const root = createRoot(host);
   await act(async () => { root.render(<App />); });
-  // The welcome screen is the default now: enter the workspace explicitly.
-  await act(async () => { enterWorkspace(); });
 
   let id = '';
   await act(async () => { id = st().addNodeAt('file-text', 120, 120)!; });

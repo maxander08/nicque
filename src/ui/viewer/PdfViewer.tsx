@@ -14,7 +14,6 @@ import { fmtBytes } from '../../core/files';
 import { tr } from '../../i18n';
 import { createPdfWorker, pdfjs, type PDFDocumentProxy, type RenderTask, type TextLayer } from './pdfEngine';
 import { NoticeBtn, VBtn, VSep, VSpacer, ViewerBar, ViewerNotice, useElementSize, useFullscreen, useGestureZoom } from './parts';
-import { TextField } from '../kit/kit';
 
 const GAP = 12, PAD = 12, MIN = 0.25, MAX = 6;
 
@@ -286,8 +285,8 @@ export default function PdfViewer({ blob, name, actions }: { blob: Blob; name: s
     <div ref={root} className={`vw vw-pdf${fs ? ' fs' : ''}`} role="group" aria-label={tr('PDF viewer')} onKeyDown={onKeyDown}>
       <ViewerBar label={tr('PDF tools')}>
         <VBtn icon="prev" label={tr('Previous page')} disabled={win.cur <= 0} onClick={() => goTo(win.cur)} />
-        <TextField
-          className="vw-page-in mono w-16 shrink-0" inputMode="numeric" aria-label={tr('Page')} value={pageValue}
+        <input
+          className="vw-field vw-page-in mono" inputMode="numeric" aria-label={tr('Page')} value={pageValue} size={Math.max(2, String(numPages).length)}
           onFocus={(e) => e.currentTarget.select()} onChange={(e) => setEditing(e.target.value.replace(/\D/g, ''))} onBlur={commitPage}
           onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); (e.target as HTMLInputElement).blur(); } }}
         />
@@ -305,7 +304,7 @@ export default function PdfViewer({ blob, name, actions }: { blob: Blob; name: s
       </ViewerBar>
       {searchOpen && (
         <div className="vw-bar vw-find" role="search">
-          <TextField
+          <input
             ref={searchBox} className="vw-field vw-find-in" type="search" value={q} placeholder={tr('Find in document')} aria-label={tr('Find in document')} spellCheck={false}
             onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); moveMatch(e.shiftKey ? -1 : 1); } }}
           />

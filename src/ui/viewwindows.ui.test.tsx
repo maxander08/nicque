@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-import './test-env';
 import { describe, expect, it } from 'vitest';
 import { historyGeometry } from './ViewWindows';
 

@@ -22,6 +22,6 @@ Only items that cannot be settled by code inspection. Nothing here was done on t
 
 ## Qualified professional review
 13. **Trademark clearance of “Nicque”** (also “Younicque”, “Thinknicque”) in every intended market. No search was performed (A-21).
-14. **Copyright review** of the interface, wording and behaviour (A-15).
+14. **Copyright / derivative-work review** of the interface, wording and behaviour reproduced from NEURO by THIX (A-15).
 15. **Third-party marks and platform terms** for the eleven connected services (A-19).
 16. **Licence compliance** for redistributed npm packages in the single-file bundle (MIT/BSD/Apache notices) and for the font subsets.

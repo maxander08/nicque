@@ -8,12 +8,12 @@ import { autosave, settingsStore, storageAvailable, userLibrary } from './storag
 import { detectLang, langInfo, normalizeLang, setActiveLang, tr, type Lang } from '../i18n';
 
 export interface Snapshot { graph: Graph; compounds: Record<string, CompoundDef>; name: string }
-export interface Settings { snap: boolean; /** Reduce Motion (default off); the effective policy also honours the system preference. */ reduceMotion: boolean; minimap: boolean; /** Show the name of every setting pin while its module is highlighted. */ pinLabels: boolean; thirdParty: boolean; tickMs: number; speed: number; language: Lang }
+export interface Settings { snap: boolean; motion: 'system' | 'reduced' | 'full'; minimap: boolean; /** Show the name of every setting pin while its module is highlighted. */ pinLabels: boolean; thirdParty: boolean; tickMs: number; speed: number; language: Lang }
 export type DialogKind = null | 'templates' | 'projects' | 'share' | 'docs' | 'settings' | 'compound' | 'meter' | 'projector' | 'image' | 'map' | 'globe' | 'confirm' | 'group';
 export interface Toast { id: number; msg: string; kind: 'info' | 'error' | 'ok' }
 export interface ConfirmArg { title: string; body: string; confirm: string; danger?: boolean; onConfirm: () => void }
 
-export const DEFAULT_SETTINGS: Settings = { snap: true, reduceMotion: false, minimap: true, pinLabels: false, thirdParty: true, tickMs: 50, speed: 1, language: detectLang() };
+export const DEFAULT_SETTINGS: Settings = { snap: true, motion: 'system', minimap: true, pinLabels: false, thirdParty: true, tickMs: 50, speed: 1, language: detectLang() };
 
 export const TICK_CHOICES = [10, 20, 25, 50, 100, 200] as const;
 export const SPEED_CHOICES = [0.25, 0.5, 1, 2, 4] as const;
@@ -26,9 +26,7 @@ export function sanitizeSettings(raw: unknown, d: Settings = DEFAULT_SETTINGS): 
   const pick = <T extends number>(k: keyof Settings, choices: readonly T[], def: number) => (choices.includes(r[k] as T) ? (r[k] as T) : def);
   return {
     snap: bool('snap', d.snap),
-    // A legacy `glass` key (the removed translucent-material switch) is simply not copied: every other preference survives untouched.
-    // `motion` was a three-way choice before the Reduce Motion switch: 'reduced' maps to on, anything else to off.
-    reduceMotion: typeof r.reduceMotion === 'boolean' ? r.reduceMotion : r.motion === 'reduced' ? true : d.reduceMotion,
+    motion: r.motion === 'system' || r.motion === 'reduced' || r.motion === 'full' ? r.motion : d.motion,
     minimap: bool('minimap', d.minimap),
     pinLabels: bool('pinLabels', d.pinLabels),
     thirdParty: bool('thirdParty', d.thirdParty),
@@ -110,7 +108,7 @@ export const useStore = create<State>((set, get) => ({
   run: 'stopped',
   settings: sanitizeSettings(settingsStore.read(DEFAULT_SETTINGS)),
   userCompounds: userLibrary.read(),
-  ui: { lib: typeof window === 'undefined' || window.innerWidth > 900, insp: typeof window === 'undefined' || window.innerWidth > 1100, libW: 272, inspW: 316, libTab: 'modules', dialog: null, status: false },
+  ui: { lib: typeof window === 'undefined' || window.innerWidth > 900, insp: typeof window === 'undefined' || window.innerWidth > 1100, libW: 268, inspW: 316, libTab: 'modules', dialog: null, status: false },
   toasts: [],
   saveState: storageAvailable() ? 'saved' : 'unavailable',
 

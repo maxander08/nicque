@@ -11,7 +11,6 @@ import type { Row } from '../nes/model';
 import { tr } from '../i18n';
 import { Stepper } from './EngineSteps';
 import { commitItems, withNewItem } from './laItems';
-import { TextField, Button } from './kit/kit';
 
 function NesCell({ row, onChange, label }: { row: Row; onChange: (r: Row) => void; label: string }) {
   const ref = useRef<{ ed: NesEditor; sent: string } | null>(null);
@@ -40,12 +39,12 @@ export function LinAlgPanel({ node }: { node: NodeInst }) {
         <fieldset key={k} className="la-item">
           <legend className="sr">{it.name}</legend>
           <div className="la-head">
-            <TextField className="la-name" type="text" value={it.name} maxLength={12} spellCheck={false} aria-label={tr('Name')} onChange={(e) => { const v = e.target.value.trim(); if (v && !taken.some((n, i) => n === v && i !== k)) edit(k, { ...it, name: v }); }} />
+            <input className="la-name" type="text" value={it.name} maxLength={12} spellCheck={false} aria-label={tr('Name')} onChange={(e) => { const v = e.target.value.trim(); if (v && !taken.some((n, i) => n === v && i !== k)) edit(k, { ...it, name: v }); }} />
             <div className="la-dims">
               <Stepper glyph="↕" n={it.rows} min={1} max={Math.max(1, Math.floor(MAX_CELLS / it.cols))} label={tr('Rows')} less={tr('Remove a row')} more={tr('Add a row')} onChange={(n) => edit(k, resize(it, n, it.cols))} />
               {!it.vec && <Stepper glyph="↔" n={it.cols} min={1} max={Math.max(1, Math.floor(MAX_CELLS / it.rows))} label={tr('Columns')} less={tr('Remove a column')} more={tr('Add a column')} onChange={(n) => edit(k, resize(it, it.rows, n))} />}
             </div>
-            <Button type="button" variant="destructive" size="sm" disabled={items.length <= 1} aria-label={tr('Remove {name}', { name: it.name })} title={tr('Remove {name}', { name: it.name })} onClick={() => set(items.filter((_, i) => i !== k))}>−</Button>
+            <button type="button" className="btn sm danger" disabled={items.length <= 1} aria-label={tr('Remove {name}', { name: it.name })} title={tr('Remove {name}', { name: it.name })} onClick={() => set(items.filter((_, i) => i !== k))}>−</button>
           </div>
           <div className="la-grid" style={{ gridTemplateColumns: `repeat(${it.cols}, minmax(54px, 1fr))` }} role="group" aria-label={tr('Entries of {name}', { name: it.name })}>
             {it.cells.map((c, i) => <NesCell key={i} row={c} label={`${it.name} ${Math.floor(i / it.cols) + 1},${(i % it.cols) + 1}`} onChange={(r) => edit(k, { ...it, cells: it.cells.map((x, j) => (j === i ? r : x)) })} />)}
@@ -53,8 +52,8 @@ export function LinAlgPanel({ node }: { node: NodeInst }) {
         </fieldset>
       ))}
       <div className="btn-row">
-        <Button type="button" size="sm" onClick={() => add(false)}>{tr('Add a matrix')}</Button>
-        <Button type="button" size="sm" onClick={() => add(true)}>{tr('Add a vector')}</Button>
+        <button type="button" className="btn sm" onClick={() => add(false)}>{tr('Add a matrix')}</button>
+        <button type="button" className="btn sm" onClick={() => add(true)}>{tr('Add a vector')}</button>
       </div>
       <NesKeyboard />
     </div>

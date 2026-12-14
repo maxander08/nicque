@@ -16,6 +16,9 @@
 .dx-hist { display: flex; flex: none; }
 .dx-search { position: relative; flex: 1; min-width: 0; max-width: 720px; margin: 0 auto 0 4px; display: flex; align-items: center; height: 38px; padding: 0 10px 0 12px; gap: 9px; background: #0c0c0c; border: 1px solid var(--line2); border-radius: 10px; color: var(--dim); transition: border-color var(--dur-micro), box-shadow var(--dur-micro); }
 .dx-search:focus-within { border-color: var(--acc); box-shadow: 0 0 0 3px #2fd9cf22; color: var(--acc); }
+.dx-search input { flex: 1; min-width: 0; height: 100%; background: none; border: 0; outline: none; color: var(--text); font-size: 13.5px; }
+.dx-search input::placeholder { color: #6f6f6f; }
+.dx-search input::-webkit-search-cancel-button { display: none; }
 .dx-search kbd { font-size: 11px; color: var(--dim); border: 1px solid var(--line2); border-radius: 5px; padding: 0 6px; }
 .dx-clear { flex: none; width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 6px; background: #1a1a1a; color: #ccc; }
 .dx-clear:hover { background: #262626; color: #fff; }
@@ -109,7 +112,7 @@ mark { background: #2fd9cf33; color: #b8fff8; border-radius: 3px; padding: 0 1px
 .dx-nodechip:hover { border-color: #444; background: #111; color: #fff; }
 .dx-pairs { display: flex; flex-wrap: wrap; gap: 18px 32px; margin: 14px 0; }
 .dx-pairs > div > .dx-dim { display: block; font-size: 10.5px; letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 3px; }
-.dx-when { margin: 6px 0 12px; padding: 10px 14px; border: 1px solid var(--line); background: #08100f; border-radius: 8px; color: #dcdcdc; line-height: 1.6; max-width: 74ch; }
+.dx-when { margin: 6px 0 12px; padding: 10px 14px; border-left: 3px solid var(--acc); background: #08100f; border-radius: 0 8px 8px 0; color: #dcdcdc; line-height: 1.6; max-width: 74ch; }
 .dx-when b { color: var(--acc); font-weight: 500; margin-right: 6px; }
 .dx-linkrow { display: inline-flex; margin-top: 10px; padding: 0; border: 0; background: none; color: var(--acc); font-size: 12px; }
 .dx-linkrow:hover { text-decoration: underline; text-underline-offset: 3px; }
@@ -235,6 +238,7 @@ mark { background: #2fd9cf33; color: #b8fff8; border-radius: 3px; padding: 0 1px
 .dx-filterbar { display: flex; flex-direction: column; gap: 6px; margin: 8px 0 4px; position: sticky; top: 0; z-index: 3; margin-top: -8px; padding: 10px 0 8px; background: linear-gradient(#070707 88%, #0700); }
 .dx-input { display: flex; align-items: center; gap: 9px; height: 38px; padding: 0 12px; border: 1px solid var(--line2); border-radius: 10px; background: #0c0c0c; color: var(--dim); }
 .dx-input:focus-within { border-color: var(--acc); color: var(--acc); }
+.dx-input input { flex: 1; min-width: 0; height: 100%; border: 0; outline: 0; background: none; color: var(--text); font-size: 13px; }
 .dx-input button { width: 22px; height: 22px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 5px; background: #1a1a1a; color: #ccc; }
 .dx-sgroup .dx-h2 { font-size: 15.5px; margin-top: 26px; }
 .dx-goals { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; margin-top: 8px; }

@@ -7,7 +7,6 @@ import { clearFile, connectToProjector, loadFile, openFilePreview } from '../run
 import { useStore } from '../state/store';
 import { Icon } from './icons';
 import { tr } from '../i18n';
-import { Button, Pressable } from './kit/kit';
 
 /** Re-render when any file finishes loading, is found, or turns out to be missing. */
 const useFiles = () => useSyncExternalStore(subscribeFiles, filesVersion);
@@ -104,11 +103,11 @@ export function FileFace({ node, kind, ro, more = false }: { node: NodeInst; kin
   }
   return (
     <>
-      <Pressable type="button" className={`file-face ${id ? 'full' : ''} ${missing ? 'missing' : ''}`} data-interactive disabled={ro} aria-label={label} title={label}
+      <button type="button" className={`file-face ${id ? 'full' : ''} ${missing ? 'missing' : ''}`} data-interactive disabled={ro} aria-label={label} title={label}
         onClick={() => { useStore.getState().select([node.id]); picker.open(); }}
         onKeyDown={(e) => { if (e.key === 'Escape') e.currentTarget.blur(); e.stopPropagation(); }}>
         {inner}
-      </Pressable>
+      </button>
       {picker.el}
     </>
   );
@@ -167,14 +166,14 @@ export function FileInspector({ node, kind }: { node: NodeInst; kind: FileKind }
           : tr('Takes any file that no other Files node accepts.')}
       </p>
       <div className="btn-row">
-        <Button type="button" size="sm" onClick={picker.open}>{id ? tr('Replace file…') : tr('Choose file…')}</Button>
-        {id && <Button type="button" variant="destructive" size="sm" onClick={() => clearFile(node.id)}>{tr('Remove file')}</Button>}
+        <button type="button" className="btn sm" onClick={picker.open}>{id ? tr('Replace file…') : tr('Choose file…')}</button>
+        {id && <button type="button" className="btn sm danger" onClick={() => clearFile(node.id)}>{tr('Remove file')}</button>}
       </div>
       {picker.el}
       {id && (
         <div className="btn-row">
-          <Button type="button" size="sm" variant="default" disabled={!info} onClick={() => openFilePreview(node.id)}><Icon name="expand" size={13} />{tr('Preview')}</Button>
-          <Button type="button" size="sm" onClick={() => connectToProjector(node.id)}>{tr('Connect to a Display')}</Button>
+          <button type="button" className="btn sm primary" disabled={!info} onClick={() => openFilePreview(node.id)}><Icon name="expand" size={13} />{tr('Preview')}</button>
+          <button type="button" className="btn sm" onClick={() => connectToProjector(node.id)}>{tr('Connect to a Display')}</button>
         </div>
       )}
       {id && <p className="doc">{tr('Preview opens the file in the Display window, shown by its content whatever its kind. Connect to a Display adds one to the workspace and wires this node’s File output to it.')}</p>}

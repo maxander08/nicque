@@ -11,8 +11,7 @@ const UI = __dirname;
 const read = (f: string) => readFileSync(join(UI, f), 'utf8');
 const tokens = read('tokens.css');
 const system = read('system.css');
-const material = read('material.css');
-const kit = read('kit/kit.tsx');
+const controls = read('controls.css');
 const nes = readFileSync(join(UI, '..', 'nes', 'nes.css'), 'utf8');
 
 const rule = (css: string, selector: string) => {
@@ -58,18 +57,23 @@ describe('helper text ownership', () => {
 });
 
 describe('shared field geometry', () => {
-  it('draws every single-line field from the one canonical TextField (28 px, --field-h on desktop)', () => {
-    expect(kit).toMatch(/export function TextField\(\{ invalid, size = 'sm'/);
-    expect(kit).toMatch(/export function TextArea\(\{ invalid, size = 'sm'/);
+  it('sizes every single-line field from --field-h', () => {
+    expect(system).toMatch(/\.field input\[type="text"\]:not\(\.num-box input\), \.field select, \.field input\[type="file"\] \{ height: var\(--field-h\)/);
+    expect(rule(controls, '.kselect')).toContain('min-height: var(--field-h)');
+    expect(controls).toMatch(/\.num-field:not\(\.dur-field\) \.num-box \{[^}]*height: var\(--field-h\)/);
+    expect(system).toMatch(/\.dur-field \.num-box \{ height: var\(--field-h\); \}/);
+    expect(rule(nes, '.la-name')).toContain('var(--field-h');
   });
-  it('lays a number setting out as slider, then one row of field · unit · stepper, from the material layer', () => {
-    expect(material).toMatch(/\.num-field \{[^}]*flex-direction: column[^}]*gap: var\(--gap-stack/);
-    expect(material).toMatch(/\.num-box > \[data-slot='input'\] \{[^}]*min-width: 0/);
+  it('derives slider, checkbox, radio and stepper sizes from tokens, not pixels', () => {
+    expect(rule(controls, '.ks')).toContain('height: var(--field-h)');
+    expect(rule(controls, '.ks')).toContain('var(--slider-thumb-w)');
+    expect(controls).toMatch(/\.kc-box \{[^}]*width: var\(--box-size\)/);
+    expect(controls).toMatch(/\.kst button \{[^}]*width: var\(--stepper-w\)/);
+    expect(controls).toMatch(/\.kr-opt span \{[^}]*calc\(var\(--field-h\) - 6px\)/);
   });
-  it('builds slider, checkbox, segmented and stepper from the library, not from pixel rules', () => {
-    // The kit consumes @base-ui primitives directly (the vendored Lib* wrappers were removed with Liquid Glass).
-    for (const part of ['SliderPrimitive', 'CheckboxPrimitive', 'ToggleGroupPrimitive', 'SwitchPrimitive', 'SelectPrimitive']) expect(kit).toContain(part);
-    expect(kit).toMatch(/export function Stepper[\s\S]*size="icon-xs"/);
+  it('spaces a slider from the field under it with --gap-stack', () => {
+    expect(controls).toMatch(/\.num-field:not\(\.dur-field\) \{[^}]*gap: var\(--gap-stack\)/);
+    expect(system).toContain('.dur-field { gap: var(--gap-stack); }');
   });
 });
 
@@ -96,8 +100,6 @@ describe('Linear Algebra matrix header', () => {
 
 describe('fonts stay out of the layout layers', () => {
   it('declares no font-family in the token, system or control stylesheets', () => {
-    // `font-family: inherit` is not a font declaration: form controls do not inherit the UI font by default, so the material layer
-    // must propagate it explicitly. Anything that names a font still belongs to typography.css alone.
-    for (const css of [tokens, system, material]) expect(css.replace(/font-family:\s*inherit;?/g, '')).not.toMatch(/font-family\s*:/);
+    for (const css of [tokens, system, controls]) expect(css).not.toMatch(/font-family\s*:/);
   });
 });

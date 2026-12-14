@@ -11,16 +11,15 @@ import { calcExprCount, calcParamCount, laItems } from '../core/modules/engines'
 import { useStore } from '../state/store';
 import { tr } from '../i18n';
 import { commitItems, lastOfKind, withNewItem } from './laItems';
-import { Button } from './kit/kit';
 
 export function Stepper({ glyph, n, min, max, label, less, more, onChange }: { glyph: string; n: number; min: number; max: number; label: string; less: string; more: string; onChange: (n: number) => void }) {
   const stop = (e: React.SyntheticEvent) => e.stopPropagation();
   return (
     <span className="eng-step" role="group" aria-label={label} onKeyDown={stop}>
       <i className="eng-g" aria-hidden="true">{glyph}</i>
-      <Button type="button" size="sm" className="eng-b" disabled={n <= min} aria-label={less} title={less} onClick={() => onChange(n - 1)}>−</Button>
+      <button type="button" className="eng-b" disabled={n <= min} aria-label={less} title={less} onClick={() => onChange(n - 1)}>−</button>
       <output className="eng-n" aria-live="polite">{n}</output>
-      <Button type="button" size="sm" className="eng-b" disabled={n >= max} aria-label={more} title={more} onClick={() => onChange(n + 1)}>+</Button>
+      <button type="button" className="eng-b" disabled={n >= max} aria-label={more} title={more} onClick={() => onChange(n + 1)}>+</button>
     </span>
   );
 }

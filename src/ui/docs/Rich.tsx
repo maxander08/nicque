@@ -5,7 +5,7 @@ import { Icon } from '../icons';
 
 export function DocLink({ route, anchor, children, className }: { route: Route; anchor?: string; children: ReactNode; className?: string }) {
   const nav = useContext(NavCtx);
-  return <Pressable type="button" className={`dx-link ${className ?? ''}`} onClick={() => nav.go(route, anchor)}>{children}</Pressable>;
+  return <button type="button" className={`dx-link ${className ?? ''}`} onClick={() => nav.go(route, anchor)}>{children}</button>;
 }
 
 /** Inline markup: **bold**, `code` and [[links]]. Newlines inside text are kept. */
@@ -26,7 +26,6 @@ export function Rich({ x: en }: { x: string }) {
 export const TYPE_COLOR: Record<string, string> = { num: '#6fd3ee', bool: '#3ddc97', text: '#f7c52b', image: '#ff8a50', data: '#c08bff', equation: '#c08bff', any: '#a8a8a8' };
 
 import { tr, trFace } from '../../i18n';
-import { Pressable } from '../kit/kit';
 
 export function TypeChip({ type }: { type: string }) {
   return <span className="dx-type" style={{ ['--tc' as string]: TYPE_COLOR[type] ?? '#aaa' }}>{trFace(type)}</span>;

@@ -4,6 +4,10 @@
    reading typography (em / cqw), which is content, not interface. */
 
 /* ---- spreadsheet ---- */
+.sh-search { width: min(calc(var(--s) * 55), 100%); height: var(--field-h); padding: 0 var(--pad-field-x); background: var(--k-2); border: 1px solid var(--k-rule-2); border-radius: var(--k-r); color: var(--k-ink); font-size: var(--fs-input); }
+.sh-search::placeholder { color: var(--k-ink-3); }
+.sh-search:hover { border-color: var(--k-ink-3); }
+.sh-search:focus { outline: 0; border-color: var(--k-accent); box-shadow: 0 0 0 1px var(--k-accent); }
 .sh-wrap { background: var(--k-0); border: 1px solid var(--k-rule-2); border-radius: var(--k-r); }
 .sh { border-collapse: separate; border-spacing: 0; font-size: var(--fs-sm); line-height: var(--lh-ui); font-variant-numeric: tabular-nums; min-width: 100%; }
 .sh th, .sh td { padding: var(--s-1) var(--s-3); border-right: 1px solid var(--k-rule); border-bottom: 1px solid var(--k-rule); max-width: calc(var(--s) * 80); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; color: var(--k-ink-2); }
@@ -65,6 +69,7 @@
   .sl-rail li { flex: none; width: calc(var(--s) * 38); border-bottom: 0; border-right: 1px solid var(--k-rule); }
   .sl-slide { width: 100%; }
   .rd.paper { padding: 28px 18px; }
+  .sh-search { width: 100%; }
 }
 
 /* ---- archive contents ---- */

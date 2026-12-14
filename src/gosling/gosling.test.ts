@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-import '../ui/test-env';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { useStore } from '../state/store';
 import { engine } from '../runtime/session';

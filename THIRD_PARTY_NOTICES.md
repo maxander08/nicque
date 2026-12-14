@@ -151,6 +151,6 @@ Several modules refer to other companies' services (see `docs/redesign/third-par
 which service a module embeds or links to. Nicque is not affiliated with, sponsored by or endorsed by any of them. All
 trademarks belong to their owners. Branding and platform-terms questions are listed in the owner action list.
 
-## 5. Origin
+## 5. Inspiration, not a dependency
 
-Nicque is an independent project released under the MIT licence. Every bundled dependency, font and data set is listed in the sections above.
+Nicque was heavily inspired by NEURO by THIX, as stated by the project owner. See `docs/redesign/originality-audit.md`.

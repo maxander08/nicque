@@ -20,7 +20,6 @@ import type { Row } from '../nes/model';
 import { ImageCanvas } from './NodeView';
 import { Icon } from './icons';
 import { Modal } from './Modal';
-import { useWindowSize, WindowSizeButtons } from './WindowSize';
 import { FontStage } from './FontStage';
 import { MediaPlayer } from './MediaPlayer';
 import { MusicStage } from './MusicStage';
@@ -35,7 +34,6 @@ import CodeViewer from './viewer/CodeViewer';
 import { NoticeBtn, ViewerNotice } from './viewer/parts';
 import { useAudioTags } from './viewer/useAudioTags';
 import { useSniff } from './viewer/useSniff';
-import { Button, Pressable } from './kit/kit';
 
 // The PDF engine is the one heavy dependency of the viewers: it is only requested when a PDF is actually opened.
 const PdfViewer = lazy(() => import('./viewer/PdfViewer'));
@@ -78,9 +76,9 @@ function TextStage({ text, cut, name, label, fontSize }: { text: string; cut?: b
       <div className="pw-bar">
         <span className="pw-meta">{label ? label + ' · ' : ''}{tr('{n} characters · {l} lines', { n: text.length.toLocaleString('en-US'), l: lines.toLocaleString('en-US') })}</span>
         <span className="pw-spacer" />
-        <Button type="button" size="sm" aria-pressed={wrap} onClick={() => setWrap(!wrap)}>{tr('Wrap lines')}</Button>
-        <Button type="button" size="sm" onClick={() => copy(text)}><Icon name="copy" size={13} />{tr('Copy')}</Button>
-        <Button type="button" size="sm" onClick={() => saveBlob(new Blob([text], { type: 'text/plain;charset=utf-8' }), `${name || 'projector'}.txt`)}><Icon name="save" size={13} />{tr('Download')}</Button>
+        <button type="button" className="btn sm" aria-pressed={wrap} onClick={() => setWrap(!wrap)}>{tr('Wrap lines')}</button>
+        <button type="button" className="btn sm" onClick={() => copy(text)}><Icon name="copy" size={13} />{tr('Copy')}</button>
+        <button type="button" className="btn sm" onClick={() => saveBlob(new Blob([text], { type: 'text/plain;charset=utf-8' }), `${name || 'projector'}.txt`)}><Icon name="save" size={13} />{tr('Download')}</button>
       </div>
       {cut && <p className="callout warn"><Icon name="alert" size={14} />{tr('This text is longer than the Display can hold, so only the first part is shown.')}</p>}
       <pre className={`pw-pre ${wrap ? 'wrap' : ''}`} style={fontSize && fontSize > 0 ? { fontSize } : undefined} tabIndex={0} aria-label={tr('Text')}>{text === '' ? tr('(empty)') : text}</pre>
@@ -246,10 +244,10 @@ function FileStage({ v }: { v: View }) {
         <span className="pw-spacer" />
         {modes.length > 1 && (
           <div className="tabs pw-tabs" role="tablist" aria-label={tr('How to show the file')}>
-            {modes.map((m) => <Pressable key={m} type="button" role="tab" aria-selected={m === mode} className={m === mode ? 'on' : ''} onClick={() => setMode(m)}>{tr(modeLabel(m, file))}</Pressable>)}
+            {modes.map((m) => <button key={m} type="button" role="tab" aria-selected={m === mode} className={m === mode ? 'on' : ''} onClick={() => setMode(m)}>{tr(modeLabel(m, file))}</button>)}
           </div>
         )}
-        {blob.blob && <Button type="button" size="sm" onClick={() => saveBlob(blob.blob!, file.name)}><Icon name="save" size={13} />{tr('Download')}</Button>}
+        {blob.blob && <button type="button" className="btn sm" onClick={() => saveBlob(blob.blob!, file.name)}><Icon name="save" size={13} />{tr('Download')}</button>}
       </div>
       {mismatch && mode === 'view' && file.type !== 'pdf' && (
         <p className="callout warn"><Icon name="alert" size={14} />{tr('The extension says {a}, but the content is {b}.', { a: '.' + file.ext.toUpperCase(), b: mismatch })}</p>
@@ -271,8 +269,8 @@ function NumberStage({ text, fontSize }: { text: string; fontSize?: number }) {
       <div className="pw-bar">
         <span className="pw-meta">{tr('{n} digits', { n: digits.toLocaleString('en-US') })}</span>
         <span className="pw-spacer" />
-        <Button type="button" size="sm" onClick={() => copy(text)}><Icon name="copy" size={13} />{tr('Copy')}</Button>
-        <Button type="button" size="sm" onClick={() => saveBlob(new Blob([text], { type: 'text/plain;charset=utf-8' }), 'number.txt')}><Icon name="save" size={13} />{tr('Download')}</Button>
+        <button type="button" className="btn sm" onClick={() => copy(text)}><Icon name="copy" size={13} />{tr('Copy')}</button>
+        <button type="button" className="btn sm" onClick={() => saveBlob(new Blob([text], { type: 'text/plain;charset=utf-8' }), 'number.txt')}><Icon name="save" size={13} />{tr('Download')}</button>
       </div>
       <div className={cls} style={fs} tabIndex={0} aria-live="polite">{text}</div>
     </div>
@@ -305,9 +303,14 @@ export function ProjectorWindow({ onClose }: { onClose: () => void }) {
   const given = useMemo(() => (arg && typeof arg === 'object' ? projectView(arg.value) : undefined), [arg]);
   const v = typeof arg === 'string' ? (engine.nodes.get(arg)?.viewData as View | undefined) : given;
   const title = typeof arg === 'object' && arg?.title ? arg.title : tr('Display');
-  const win = useWindowSize();
+  const fullscreen = () => {
+    const el = document.querySelector<HTMLElement>('.modal.full');
+    if (document.fullscreenElement) void document.exitFullscreen();
+    else void el?.requestFullscreen?.().catch(() => toast(tr('This browser wouldn’t go full screen.'), 'info'));
+  };
   return (
-    <Modal title={title} onClose={onClose} full compact={win.compact} label={tr('Display, full size')} actions={<WindowSizeButtons w={win} />}>
+    <Modal title={title} onClose={onClose} full label={tr('Display, full size')}
+      actions={<button type="button" className="icon-btn" aria-label={tr('Toggle full screen')} title={tr('Toggle full screen')} onClick={fullscreen}><Icon name="fit" size={16} /></button>}>
       <Stage v={v} running={running} />
     </Modal>
   );

@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-import '../ui/test-env';
 // Site-wide audit: toolbar, library, inspector and documentation for every module, and every dialog. The language is
 // switched while the panel is already open (the situation the user is in), then the visible text is scanned.
 import { it, expect } from 'vitest';
@@ -7,7 +6,6 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import fs from 'fs';
 import App from '../App';
-import { enterWorkspace } from '../ui/welcome/home';
 import { useStore } from '../state/store';
 import { MODULES } from '../core/registry';
 import { DEFAULT_SYMBOLS } from '../core/baseconv';
@@ -64,8 +62,6 @@ it.each(['zh-Hans', 'zh-Hant'] as const)('%s: the whole interface is translated'
   await act(async () => { MODULES.forEach((m, i) => { const id = st().addNodeAt(m.type, 60 + (i % 8) * 260, 60 + Math.floor(i / 8) * 220); if (id) ids.set(m.type, id); }); });
   const root = createRoot(host);
   await act(async () => { root.render(<App />); });
-  // The welcome screen is the default now: enter the workspace explicitly.
-  await act(async () => { enterWorkspace(); });
   await act(async () => { st().setUi({ lib: true, insp: true }); });
 
   // chrome + library tabs

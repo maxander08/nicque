@@ -7,9 +7,9 @@ import { PACKAGES } from '../core/packages';
 import { TEMPLATES, builtinCompounds } from '../core/library';
 import { bridge, useStore } from '../state/store';
 import { openTemplate } from '../state/actions';
+import { Icon } from './icons';
 import { PreviewNode, previewSize } from './NodeView';
 import { tr } from '../i18n';
-import { SearchField, Pressable } from './kit/kit';
 
 type Payload = { kind: 'module'; def: ModuleDef; params?: Record<string, unknown> } | { kind: 'compound'; cdef: CompoundDef; def: ModuleDef };
 
@@ -65,11 +65,11 @@ function useAddDrag() {
 
 function Item({ def, payload, onPeek, d, label, fillH }: { def: ModuleDef; payload: Payload; onPeek: (p: ModuleDef | null) => void; d: ReturnType<typeof useAddDrag>; label?: string; fillH?: number }) {
   return (
-    <Pressable className="lib-item" aria-label={tr('Add {name} module. Drag onto the workspace or press Enter.', { name: label ?? def.name })} onPointerDown={(e) => d.down(e, payload)} onKeyDown={(e) => d.key(e, payload)}
+    <button className="lib-item" aria-label={tr('Add {name} module. Drag onto the workspace or press Enter.', { name: label ?? def.name })} onPointerDown={(e) => d.down(e, payload)} onKeyDown={(e) => d.key(e, payload)}
       onMouseEnter={() => onPeek(def)} onFocus={() => onPeek(def)} onMouseLeave={() => onPeek(null)} onBlur={() => onPeek(null)}>
       <PreviewNode def={def} fillH={fillH} />
       <span className="cap">{label ?? def.caption}</span>
-    </Pressable>
+    </button>
   );
 }
 
@@ -114,12 +114,16 @@ export function Library() {
       <div className="panel-head">
         <div className="tabs" role="tablist" aria-label={tr("Library sections")}>
           {(['modules', 'presets', 'examples'] as const).map((t) => (
-            <Pressable key={t} role="tab" aria-selected={tab === t} className={tab === t ? 'on' : ''} onClick={() => setUi({ libTab: t })}>{t === 'modules' ? tr("Modules") : t === 'presets' ? tr("Presets") : tr("Examples")}</Pressable>
+            <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? 'on' : ''} onClick={() => setUi({ libTab: t })}>{t === 'modules' ? tr("Modules") : t === 'presets' ? tr("Presets") : tr("Examples")}</button>
           ))}
         </div>
       </div>
       {tab === 'modules' && (
-        <div className="px-2 pb-2"><SearchField ref={search} value={q} onValueChange={setQ} placeholder={tr("Search modules  ( / )")} aria-label={tr("Search modules")} spellCheck={false} /></div>
+        <div className="search">
+          <Icon name="search" size={14} />
+          <input ref={search} value={q} onChange={(e) => setQ(e.target.value)} placeholder={tr("Search modules  ( / )")} aria-label={tr("Search modules")} spellCheck={false} />
+          {q && <button className="icon-btn sm" aria-label={tr("Clear search")} onClick={() => setQ('')}><Icon name="close" size={12} /></button>}
+        </div>
       )}
       <div className="panel-scroll">
         {tab === 'modules' && (
@@ -174,11 +178,11 @@ export function Library() {
           <ul className="ex-list">
             {TEMPLATES.map((t) => (
               <li key={t.id}>
-                <Pressable onClick={() => openTemplate(t)} className="ex">
+                <button onClick={() => openTemplate(t)} className="ex">
                   <b>{tr(t.name)}</b>
                   <span>{tr(t.summary)}</span>
                   <i>{tr("Expected:")} {tr(t.expect)}</i>
-                </Pressable>
+                </button>
               </li>
             ))}
           </ul>

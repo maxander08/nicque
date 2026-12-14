@@ -1,18 +1,6 @@
 <!doctype html>
-<html lang="en" class="dark" data-motion="full">
+<html lang="en">
   <head>
-    <script>
-      /* Appearance before first paint: apply the saved Reduce Motion setting (or the system preference) so nothing animates before React mounts. Any obsolete keys in ns:settings are ignored. */
-      (function () {
-        try {
-          var s = JSON.parse(localStorage.getItem('ns:settings') || '{}');
-          var r = document.documentElement;
-          var reduced = s.reduceMotion === true || (s.reduceMotion === undefined && s.motion === 'reduced') || matchMedia('(prefers-reduced-motion: reduce)').matches;
-          r.setAttribute('data-motion', reduced ? 'reduced' : 'full');
-          if (reduced) r.classList.add('rm');
-        } catch (e) {}
-      })();
-    </script>
     <!--
       Nicque — third-party font notice (full inventory: THIRD_PARTY_NOTICES.md in the source repository).
       Bundled font software: Instrument Sans (Copyright 2022 The Instrument Sans Project Authors, https://github.com/Instrument/instrument-sans),

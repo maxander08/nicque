@@ -10,7 +10,6 @@ import { localizeDuration } from '../core/duration';
 import { Icon } from './icons';
 import { saveBlob } from './saveBlob';
 import { swapSettings } from '../core/modules/combinedkit';
-import { Button } from './kit/kit';
 
 const toast = (m: string, k: 'ok' | 'info' | 'error' = 'ok') => useStore.getState().toast(m, k);
 
@@ -38,8 +37,8 @@ export function FileConverterPanel({ node }: { node: NodeInst }) {
           : tr('Connect a file to the File pin and press Run.')}
       </p>
       <div className="btn-row">
-        <Button type="button" size="sm" variant="default" disabled={!file} onClick={download}><Icon name="save" size={13} />{tr('Download result')}</Button>
-        <Button type="button" size="sm" disabled={!file} onClick={() => file && useStore.getState().openDialog('projector', { value: file, title: file.name })}><Icon name="expand" size={13} />{tr('View in Display')}</Button>
+        <button type="button" className="btn sm primary" disabled={!file} onClick={download}><Icon name="save" size={13} />{tr('Download result')}</button>
+        <button type="button" className="btn sm" disabled={!file} onClick={() => file && useStore.getState().openDialog('projector', { value: file, title: file.name })}><Icon name="expand" size={13} />{tr('View in Display')}</button>
       </div>
       <p className="doc">{tr('A {from} file can become:', { from: tr(FILE_KIND_BY_ID.get(from)?.name ?? from) })}</p>
       <dl className="file-facts">{rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd title={v}>{v}</dd></div>)}</dl>
@@ -59,7 +58,7 @@ export function UnitConverterPanel({ node }: { node: NodeInst }) {
       {view.text !== undefined
         ? <p className="status-line ok"><span>{view.saidSrc ? localizeDuration(String(view.src)) : String(view.src)} = <b>{view.said ? localizeDuration(String(view.text)) : String(view.text)}</b></span></p>
         : <p className="status-line warn">{tr('Press Run to see the result.')}</p>}
-      <div className="btn-row"><Button type="button" size="sm" onClick={swap}><Icon name="redo" size={13} />{tr('Swap units')}</Button></div>
+      <div className="btn-row"><button type="button" className="btn sm" onClick={swap}><Icon name="redo" size={13} />{tr('Swap units')}</button></div>
     </div>
   );
 }
@@ -67,7 +66,7 @@ export function UnitConverterPanel({ node }: { node: NodeInst }) {
 export function ProjectorPanel({ id }: { id: string }) {
   return (
     <div className="field">
-      <div className="btn-row"><Button type="button" size="sm" variant="default" onClick={() => useStore.getState().openDialog('projector', id)}><Icon name="expand" size={13} />{tr('Open full size')}</Button></div>
+      <div className="btn-row"><button type="button" className="btn sm primary" onClick={() => useStore.getState().openDialog('projector', id)}><Icon name="expand" size={13} />{tr('Open full size')}</button></div>
       <p className="doc">{tr('Opens a large window that shows everything this Display receives: a long text in full, a picture at full size, a PDF, sound or video, or any file by its content.')}</p>
     </div>
   );
@@ -88,7 +87,7 @@ export function ExactValuePanel({ node, field, hint }: { node: NodeInst; field: 
       {v !== undefined
         ? <p className="exact-val" tabIndex={0} aria-label={hint}>{v}</p>
         : <p className="status-line warn">{tr('Press Run to see the result.')}</p>}
-      {v !== undefined && <div className="btn-row"><Button type="button" size="sm" onClick={copy}>{tr('Copy')}</Button></div>}
+      {v !== undefined && <div className="btn-row"><button type="button" className="btn sm" onClick={copy}>{tr('Copy')}</button></div>}
       <p className="doc">{hint}</p>
     </div>
   );

@@ -9,7 +9,6 @@ import { getDeveloperToken, setDeveloperToken, signInAppleMusic, signOutAppleMus
 import { tr } from '../i18n';
 import { Icon } from './icons';
 import './thirdparty.css';
-import { TextField, Button } from './kit/kit';
 
 const useMusic = () => useSyncExternalStore(subscribeMusic, musicVersion);
 
@@ -107,14 +106,14 @@ export function AppleAccount() {
       {sub.message && <p className="doc">{tr(sub.message)}</p>}
       <div className="field">
         <label htmlFor="mk-token">{tr('MusicKit developer token')}</label>
-        <TextField id="mk-token" type="password" value={token} autoComplete="off" spellCheck={false} placeholder={tr('Paste your token')} onChange={(e) => setToken(e.target.value)} />
+        <input id="mk-token" type="password" value={token} autoComplete="off" spellCheck={false} placeholder={tr('Paste your token')} onChange={(e) => setToken(e.target.value)} />
         <p className="doc">{tr('Apple only lets an app play full songs once it has a developer token (made in your Apple Developer account). It stays in this browser and is never saved in the program.')}</p>
       </div>
       <div className="btn-row">
-        <Button type="button"  disabled={token.trim() === saved} onClick={() => setDeveloperToken(token)}>{token.trim() ? tr('Save token') : tr('Remove token')}</Button>
+        <button type="button" className="btn" disabled={token.trim() === saved} onClick={() => setDeveloperToken(token)}>{token.trim() ? tr('Save token') : tr('Remove token')}</button>
         {!signedIn
-          ? <Button type="button" variant="default" disabled={!saved || sub.state === 'checking'} onClick={() => void signInAppleMusic()}>{tr('Sign in with Apple Music')}</Button>
-          : <Button type="button"  onClick={() => void signOutAppleMusic()}>{tr('Sign out')}</Button>}
+          ? <button type="button" className="btn primary" disabled={!saved || sub.state === 'checking'} onClick={() => void signInAppleMusic()}>{tr('Sign in with Apple Music')}</button>
+          : <button type="button" className="btn" onClick={() => void signOutAppleMusic()}>{tr('Sign out')}</button>}
       </div>
     </div>
   );
@@ -153,7 +152,7 @@ export function ThirdPartyPanel({ node }: { node: NodeInst }) {
         </div>
       )}
       {view.state === 'error' && (
-        <p className="callout warn"><Icon name="alert" size={14} />{tr(String(view.message ?? ''))} <Button type="button" size="sm" onClick={() => retryMusic()}>{tr('Try again')}</Button></p>
+        <p className="callout warn"><Icon name="alert" size={14} />{tr(String(view.message ?? ''))} <button type="button" className="btn sm" onClick={() => retryMusic()}>{tr('Try again')}</button></p>
       )}
       {view.state === 'loading' && <p className="doc">{tr('Looking it up…')}</p>}
       {!it && view.state === 'empty' && <p className="doc">{video ? tr('Paste a video link in “Link” above.') : tr('Paste a song or album link, or type a title, in “Link or title” above.')}</p>}

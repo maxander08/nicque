@@ -15,7 +15,7 @@
   font-family: var(--ui, "Instrument Sans", ui-sans-serif, system-ui, sans-serif); word-spacing: 0.08em; font-size: 13.5px; line-height: 1.5; color: var(--text, #ececec);
   font-synthesis: none; -webkit-font-smoothing: antialiased;
 }
-.g-panel button { font-family: inherit; }
+.g-panel button, .g-panel input, .g-panel select, .g-panel textarea { font-family: inherit; }
 @keyframes g-in { from { opacity: 0; transform: translateY(10px) scale(0.985); } }
 @media (max-width: 520px) { .g-panel { right: 8px; left: 8px !important; width: auto; bottom: 36px; top: auto !important; } }
 
@@ -75,6 +75,9 @@
 .g-chip:hover { background: #12201f; border-color: var(--acc, #2fd9cf); color: #fff; }
 
 .g-input { flex: none; display: flex; align-items: flex-end; gap: 8px; padding: 8px 10px; border-top: 1px solid var(--hair, #1f1f22); }
+.g-input textarea { flex: 1; min-width: 0; resize: none; max-height: 112px; padding: 8px 10px; background: #070707; border: 1px solid var(--hair2, #2c2c30); border-radius: 10px; font: inherit; color: inherit; line-height: 1.4; }
+.g-input textarea:focus { outline: none; border-color: var(--acc, #2fd9cf); }
+.g-input textarea::placeholder { color: #6a6a72; }
 .g-send { flex: none; width: 34px; height: 34px; display: grid; place-items: center; border-radius: 10px; border: 1px solid #1d5a55; background: #0d3d3a; color: #dffffb; }
 .g-send:hover:not(:disabled) { background: #12514d; }
 .g-send:disabled { opacity: .35; cursor: default; }
@@ -88,6 +91,10 @@
 .g-fields { display: flex; flex-direction: column; gap: 10px; transition: opacity var(--dur-micro, 140ms); }
 .g-fields.off { opacity: .45; pointer-events: none; }
 .g-fields label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--dim, #8d8d8d); }
+.g-fields input:not([type="range"]), .g-fields select { height: 32px; padding: 0 9px; background: #070707; border: 1px solid var(--hair2, #2c2c30); border-radius: 7px; color: var(--text, #ececec); font-family: inherit; font-size: 13px; }
+.g-fields select { width: 100%; }
+.g-fields input[type="range"] { accent-color: var(--acc, #2fd9cf); width: 100%; }
+.g-fields input:focus, .g-fields select:focus { outline: none; border-color: var(--acc, #2fd9cf); }
 .g-fine { font-size: 12px !important; color: var(--dim, #8d8d8d) !important; }
 .g-set-actions { display: flex; gap: 8px; margin-top: 14px; }
 .g-btn { height: 30px; padding: 0 14px; border-radius: 8px; border: 1px solid #1d5a55; background: #0d3d3a; color: #dffffb; }

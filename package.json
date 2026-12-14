@@ -1,38 +1,22 @@
 {
-  "name": "bionic-visual-programming-environment",
+  "name": "react-vite-tailwind",
   "private": true,
-  "version": "0.1.0",
-  "description": "Nicque \u2014 a visual programming environment. Wire sensors, nuclei and behaviors into a live simulation, in the browser.",
-  "license": "MIT",
+  "version": "0.0.0",
   "type": "module",
-  "homepage": "https://maxander08.github.io/bionic-visual-programming-environment/",
-  "repository": {
-    "type": "git",
-    "url": "https://github.com/maxander08/bionic-visual-programming-environment.git"
-  },
-  "engines": {
-    "node": ">=20.19"
-  },
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run",
-    "test:watch": "vitest"
+    "test": "vitest run"
   },
   "dependencies": {
-    "@base-ui/react": "^1.9.0",
     "@fontsource/commit-mono": "^5.3.1",
     "@fontsource/instrument-sans": "^5.3.1",
     "@fontsource/jetbrains-mono": "^5.3.1",
-    "class-variance-authority": "^0.7.1",
     "clsx": "2.1.1",
-    "cn": "^0.4.0",
-    "fflate": "^0.8.3",
-    "lucide-react": "^1.91.0",
-    "maplibre-gl": "^6.21.0",
-    "motion": "^15.0.2",
+    "fflate": "^0.8.4",
+    "maplibre-gl": "^6.22.0",
     "pdfjs-dist": "^4.10.38",
     "qrcode-generator": "^2.0.4",
     "react": "19.2.6",
