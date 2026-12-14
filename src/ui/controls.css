@@ -49,7 +49,7 @@
 .kr-opt input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .kr-opt span { display: block; padding: 0 var(--s-2); line-height: calc(var(--field-h) - 6px); /* one line = group height equals the field height: 2 × (2 padding + 1 border) */ text-align: center; font-size: var(--fs-input); border-radius: var(--k-r); color: var(--k-ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transition: background var(--dur-micro, 0.12s), color var(--dur-micro, 0.12s); }
 .kr-opt:hover span { color: var(--k-ink); }
-.kr-opt input:checked + span { background: var(--k-3); color: var(--k-ink); box-shadow: inset 0 -2px 0 var(--k-accent); }
+.kr-opt input:checked + span { background: var(--k-3); color: var(--k-ink); }
 .kr-opt input:focus-visible + span { outline: var(--focus-w) solid var(--k-accent); outline-offset: -2px; }
 .kr-opt input:disabled + span { opacity: 0.4; }
 

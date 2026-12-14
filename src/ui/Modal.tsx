@@ -1,9 +1,11 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Icon } from './icons';
 import { tr } from '../i18n';
 
 export function Modal({ title, onClose, children, wide, full, label, actions }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean; /** Nearly the whole window, for content that needs room. */ full?: boolean; label?: string; /** Buttons placed in the header, left of the close button. */ actions?: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
+  // A full-size view opens as a compact window; the Enlarge toggle fills the viewport and Shrink brings it back.
+  const [enlarged, setEnlarged] = useState(false);
   const prev = useRef<Element | null>(null);
   useEffect(() => {
     prev.current = document.activeElement;
@@ -25,8 +27,8 @@ export function Modal({ title, onClose, children, wide, full, label, actions }: 
   }, [onClose]);
   return (
     <div className="overlay" onPointerDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div ref={ref} className={`modal ${wide ? 'wide' : ''} ${full ? 'full' : ''}`} role="dialog" aria-modal="true" aria-label={label ?? title} tabIndex={-1}>
-        <div className="modal-head"><h2>{title}</h2><div className="modal-actions">{actions}<button className="icon-btn" aria-label={tr("Close dialog")} onClick={onClose}><Icon name="close" size={16} /></button></div></div>
+      <div ref={ref} className={`modal ${wide ? 'wide' : ''} ${full ? 'full' : ''} ${full && enlarged ? 'enlarged' : ''}`} role="dialog" aria-modal="true" aria-label={label ?? title} tabIndex={-1}>
+        <div className="modal-head"><h2>{title}</h2><div className="modal-actions">{full && <button type="button" className="icon-btn win-size" aria-pressed={enlarged} aria-label={enlarged ? tr('Shrink window') : tr('Enlarge window')} title={enlarged ? tr('Shrink window') : tr('Enlarge window')} onClick={() => setEnlarged((v) => !v)}><Icon name={enlarged ? 'shrink' : 'expand'} size={16} /></button>}{actions}<button className="icon-btn" aria-label={tr("Close dialog")} onClick={onClose}><Icon name="close" size={16} /></button></div></div>
         <div className="modal-body">{children}</div>
       </div>
     </div>

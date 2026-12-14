@@ -4361,6 +4361,8 @@ export const zhHant: Record<string, string> = {
  "An Equation (the Equation output of an Equation node): its first expression is used. Text is read as the expression itself.": "方程（方程節點的“方程”輸出）：使用它的第一個表示式。文本則按表示式本身讀取。",
  "The equation as text: the expressions as typed, one per line.": "文本形式的方程：按輸入的原樣，每行一個表示式。",
  "Close dialog": "關閉對話方塊",
+ "Enlarge window": "放大視窗",
+ "Shrink window": "縮小視窗",
  "Cancel": "取消",
  "Create compound": "建立複合體",
  "{n} module will be wrapped into one reusable compound. Connections that cross its edge become its inputs and outputs.": "{n} 個模組將被封裝為一個可複用的複合體，跨越邊界的連線會成為它的輸入和輸出。",

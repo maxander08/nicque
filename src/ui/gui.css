@@ -76,15 +76,15 @@
 .wordmark { font-size: 16px; font-weight: 500; letter-spacing: -0.015em; color: var(--k-ink); margin-right: 14px; line-height: 1; }
 .wordmark i { color: var(--k-ink-3); }
 
-.prog-name { height: var(--k-h); padding: 0 8px 0 12px; font-size: 13px; font-weight: 400; color: var(--k-ink-2); border: 1px solid transparent; border-left: 1px solid var(--k-rule-2); border-radius: 0; transition: background var(--dur-micro), color var(--dur-micro), border-color var(--dur-micro); }
+.prog-name { height: var(--k-h); padding: 0 8px 0 12px; font-size: 13px; font-weight: 400; color: var(--k-ink-2); border: 1px solid transparent; border-radius: var(--k-r); transition: background var(--dur-micro), color var(--dur-micro), border-color var(--dur-micro); }
 .prog-name:hover { background: var(--k-2); color: var(--k-ink); }
-.prog-name:focus { background: var(--k-2); color: var(--k-ink); border-color: var(--k-rule-2); border-left-color: var(--k-accent); outline: 0; }
+.prog-name:focus { background: var(--k-2); color: var(--k-ink); border-color: var(--k-rule-2); outline: 0; }
 
 .tb-btn { height: var(--k-h); min-width: var(--k-h); padding: 0 8px; border-radius: var(--k-r); color: var(--k-ink-2); font-size: 12px; }
 .tb-btn:hover:not(:disabled) { background: var(--k-2); color: var(--k-ink); }
 .tb-btn:active:not(:disabled) { background: var(--k-3); }
 .tb-btn:disabled { opacity: 0.3; }
-.tb-btn.on, .settings-group .tb-btn.on { background: var(--k-2); color: var(--k-ink); box-shadow: inset 0 -1px 0 var(--k-ink); }
+.tb-btn.on, .settings-group .tb-btn.on { background: var(--k-2); color: var(--k-ink); }
 .tb-btn.live { color: var(--k-ink); background: var(--k-2); box-shadow: inset 0 0 0 1px var(--k-rule-2); }
 .tb-btn.live svg { color: var(--k-accent); }
 .tb-btn .tb-text { font-weight: 400; letter-spacing: 0.01em; }
@@ -101,8 +101,8 @@
    Menus & popovers — opaque, ruled, only elevation that means something
    ====================================================================== */
 .menu-pop { min-width: 236px; padding: 4px 0; border-radius: var(--k-r); background: var(--k-2); -webkit-backdrop-filter: none; backdrop-filter: none; border: 1px solid var(--k-rule-2); box-shadow: var(--k-shadow-s); z-index: 120; }
-.menu-pop button { padding: 7px 14px; border-radius: 0; gap: 28px; color: var(--k-ink); font-size: 12px; box-shadow: inset 2px 0 0 transparent; transition: background var(--dur-instant), box-shadow var(--dur-instant); }
-.menu-pop button:hover, .menu-pop button:focus-visible { background: var(--k-3); box-shadow: inset 2px 0 0 var(--k-accent); outline: 0; }
+.menu-pop button { padding: 7px 14px; border-radius: 0; gap: 28px; color: var(--k-ink); font-size: 12px; transition: background var(--dur-instant); }
+.menu-pop button:hover, .menu-pop button:focus-visible { background: var(--k-3); outline: 0; }
 .menu-pop button.danger { color: var(--k-err); }
 .menu-pop kbd { color: var(--k-ink-3); font-size: 11px; letter-spacing: 0.02em; }
 .menu-pop .sep { background: var(--k-rule); margin: 4px 0; }
@@ -125,9 +125,10 @@ kbd { border-radius: var(--k-r); }
 .tabs button.on { color: var(--k-ink); font-weight: 400; border-bottom-color: var(--k-ink); box-shadow: 0 1px 0 var(--k-ink); }
 .tabs button:focus-visible { outline-offset: 2px !important; }
 
-/* search: an underlined line, not a box */
-.search { margin: 14px var(--k-pad) 4px; height: 30px; padding: 0 2px; gap: 8px; background: none; border: 0; border-bottom: 1px solid var(--k-rule-2); border-radius: 0; color: var(--k-ink-3); transition: border-color var(--dur-micro), color var(--dur-micro); }
-.search:focus-within { background: none; border-bottom-color: var(--k-accent); color: var(--k-ink); }
+/* search: a backdrop field. No partial edge: nothing is drawn on one side of a rounded shape. */
+.search { margin: 14px var(--k-pad) 4px; height: 30px; padding: 0 10px; gap: 8px; background: var(--k-2); border: 0; border-radius: var(--r-m, 8px); color: var(--k-ink-3); transition: background var(--dur-micro), box-shadow var(--dur-micro), color var(--dur-micro); }
+.search:hover { background: var(--k-3); }
+.search:focus-within { background: var(--k-2); box-shadow: inset 0 0 0 1px var(--k-ink-3); color: var(--k-ink); }
 .search input { color: var(--k-ink); }
 .search input::placeholder { color: var(--k-ink-3); }
 .search input:focus-visible { outline: 0 !important; }
@@ -351,8 +352,8 @@ html .ns-tip { background: var(--k-ink); color: #15130f; border: 0; border-radiu
 .dx-shell .dx-icon:hover:not(:disabled) { background: var(--k-2); color: var(--k-ink); }
 .dx-shell .dx-brand { color: var(--k-ink); font-size: 12.5px; font-weight: 500; letter-spacing: -0.005em; border-radius: var(--k-r); }
 .dx-shell .dx-brand:hover { background: var(--k-2); }
-.dx-shell .dx-search { height: 34px; background: none; border: 0; border-bottom: 1px solid var(--k-rule-2); border-radius: 0; color: var(--k-ink-3); }
-.dx-shell .dx-search:focus-within { background: none; border-bottom-color: var(--k-accent); box-shadow: none; color: var(--k-ink); }
+.dx-shell .dx-search { height: 34px; background: var(--k-2); border: 0; border-radius: var(--r-m, 8px); color: var(--k-ink-3); }
+.dx-shell .dx-search:focus-within { background: var(--k-2); box-shadow: inset 0 0 0 1px var(--k-ink-3); color: var(--k-ink); }
 .dx-shell .dx-search input { color: var(--k-ink); }
 .dx-shell .dx-search input::placeholder { color: var(--k-ink-3); }
 .dx-shell .dx-search input:focus-visible { outline: 0 !important; }
@@ -361,7 +362,7 @@ html .ns-tip { background: var(--k-ink); color: #15130f; border: 0; border-radiu
 .dx-shell .dx-clear:hover { background: var(--k-rule-2); color: var(--k-ink); }
 .dx-shell .dx-nav-item { border-radius: var(--k-r); color: var(--k-ink-2); }
 .dx-shell .dx-nav-item:hover { background: var(--k-2); color: var(--k-ink); }
-.dx-shell .dx-nav-item.on { background: var(--k-2); color: var(--k-ink); box-shadow: inset 2px 0 0 var(--k-accent); }
+.dx-shell .dx-nav-item.on { background: var(--k-3); color: var(--k-ink); }
 .dx-shell .dx-toc button.on { color: var(--k-ink); border-left-color: var(--k-accent); background: none; }
 .dx-shell .dx-group-head { color: var(--k-ink-2); font-weight: 500; font-size: 10.5px; letter-spacing: var(--k-track); text-transform: uppercase; border-radius: var(--k-r); }
 .dx-shell .dx-group-head:hover { background: var(--k-2); color: var(--k-ink); }
@@ -416,7 +417,7 @@ html .ns-tip { background: var(--k-ink); color: #15130f; border: 0; border-radiu
 .dx-shell .dx-prevnext button:hover { border-color: var(--k-accent); background: var(--k-2); }
 .dx-shell .dx-selected { border-color: var(--k-rule-2); background: var(--k-2); border-radius: var(--k-r); }
 .dx-shell .dx-selected span, .dx-shell .dx-selected small { color: var(--k-ink-3); }
-.dx-shell .dx-result.active { background: var(--k-2); border-color: var(--k-rule-2); box-shadow: inset 2px 0 0 var(--k-accent); }
+.dx-shell .dx-result.active { background: var(--k-2); border-color: var(--k-rule-2); }
 .dx-shell .dx-input { background: none; border-bottom-color: var(--k-rule-2); }
 .dx-shell .dx-input:focus-within { border-color: var(--k-accent); color: var(--k-ink); }
 .dx-shell .dx-input input:focus-visible { outline: 0 !important; }
@@ -442,7 +443,7 @@ html .ns-tip { background: var(--k-ink); color: #15130f; border: 0; border-radiu
 .g-dot.paused { background: var(--k-warn); }
 .g-ic { border-radius: var(--k-r); color: var(--k-ink-3); }
 .g-ic:hover { background: var(--k-3); color: var(--k-ink); }
-.g-ic.on { background: var(--k-3); color: var(--k-ink); box-shadow: inset 0 -1px 0 var(--k-accent); }
+.g-ic.on { background: var(--k-3); color: var(--k-ink); }
 .g-body { padding: 16px 14px 8px; gap: 16px; }
 .g-row:not(.user) .g-bubble { flex: 1; min-width: 0; }
 .g-bubble { border-radius: 0; background: none; border: 0; border-left: 1px solid var(--k-rule-2); padding: 1px 0 1px 12px; color: var(--k-ink); }

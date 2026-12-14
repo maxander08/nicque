@@ -253,6 +253,8 @@ export const ui: Record<string, string> = {
 
   // dialogs
   'Close dialog': '关闭对话框',
+  'Enlarge window': '放大窗口',
+  'Shrink window': '缩小窗口',
   'Cancel': '取消',
   'Create compound': '创建复合体',
   '{n} module will be wrapped into one reusable compound. Connections that cross its edge become its inputs and outputs.': '{n} 个模块将被封装为一个可复用的复合体，跨越边界的连接会成为它的输入和输出。',
