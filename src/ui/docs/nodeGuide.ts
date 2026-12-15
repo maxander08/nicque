@@ -877,6 +877,7 @@ GUIDE['actor-unitconv'] = {
     'Use a prefix for metric units: **To unit** *m* with **To prefix** *k* gives kilometres. Set **To prefix** to *auto* to let the converter choose.',
     'Units like ft, lb, psi and mph take no prefix, so the prefix setting is ignored for them.',
     '**Swap units** in the inspector turns a conversion around.',
+    '**Digits** is a stepper from 0 to ∞ and **All digits** is its ∞ switch. With **All digits** on (the default) every digit of the answer is kept, and a number that never ends repeats with an ellipsis. Turn it off to round the answer once to that many places after the point (0 gives a whole number). The **SI value** output is never rounded.',
     'Every setting is also a pin on the left. Drive **To unit** with a [[n:switch]] or a [[n:constant]] to let the program choose the unit.',
     'The **SI value** output is the same quantity in the metre, kilogram, second or kelvin: handy for comparing quantities written in different units.',
     'For anything made of several units (km/h, m/s², N·m, kg/m³) choose **Combined units**. **From units** and **To units** say how many units each side has, and every unit has its own prefix, unit and power. Any number of units is fine.',
@@ -900,6 +901,8 @@ GUIDE['actor-unitconv'] = {
     toPrefix: '*auto* keeps the result between 1 and 999 by choosing a prefix.',
     fn: 'Combined units only: how many units the From unit is made of.',
     tn: 'Combined units only: how many units the To unit is made of.',
+    digits: 'Digits: how many digits to keep after the point, from 0 to ∞ (no limit but the memory of your browser). The last one is rounded and trailing zeros are dropped. Not used while All digits is on. Its setting pin is Digits (number).',
+    unlimited: 'All digits is the ∞ switch of Digits. On (the default) every digit of the answer is kept. Off rounds the answer to Digits places. Its setting pin is All digits (true / false).',
   },
 };
 
@@ -971,6 +974,7 @@ GUIDE['actor-baseconv'] = {
     'In bases up to 36, you can type letters in either case: *ff* and *FF* are the same number.',
     'Base 1 is tally marks: 5 is 11111 (the second symbol, five times) and zero is the first symbol.',
     'Every setting is also a pin on the left, so a signal can choose the bases while the program runs.',
+    '**Digits** is a stepper from 0 to ∞. Turn **All digits** off to round the fraction to that many places (0 gives a whole number), or leave it on to keep every digit.',
   ],
   pitfalls: [
     'A digit that doesn’t exist in the From base (a 2 in binary) gives an error that lists the digits.',
@@ -986,8 +990,8 @@ GUIDE['actor-baseconv'] = {
     value: 'Used when nothing is connected to the Number pin. Written in the From base.',
     from: 'The base of the Value, 1 to 40.',
     to: 'The base to write the result in, 1 to 40.',
-    round: 'Off writes every digit, with an ellipsis after the digits of a repeating fraction. On rounds the fraction to Fraction digits places.',
-    precision: 'How many digits to keep after the point in the new base when Round the fraction is on. The last one is rounded.',
+    precision: 'Digits: how many digits to keep after the point in the new base, from 0 to ∞ (no limit but the memory of your browser). The last one is rounded. Not used while All digits is on. Its setting pin is Digits (number).',
+    unlimited: 'All digits is the ∞ switch of Digits. On (the default) every digit is written, with an ellipsis after the digits of a repeating fraction. Off rounds the fraction to Digits places. Its setting pin is All digits (true / false).',
     symbols: 'The characters used as digits, in order: the first is zero.',
   },
 };

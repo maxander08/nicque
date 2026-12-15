@@ -1,11 +1,12 @@
 // Equation support: a small, safe (no eval / no Function) expression parser, plus the data model and
 // sampler used by the Equation node and the Meter's graph view. Pure logic, testable in Node.
 
-import { exactAlgebra, type ExactFn } from './equationexact';
+import { exactAlgebra, type ExactFn, type ExactVars } from './equationexact';
+import { casAlgebra, casExactOf } from './nescas';
 import { CONST_NAMES, GREEK_TO_NAME, type Node, type Row } from '../nes/model';
 import { fromPlain, toPlain as rowToPlain } from '../nes/convert';
 import { DecError } from './decmath';
-import { parseDec } from './decimal';
+import { parseDec, type Dec } from './decimal';
 import { IDENT_AT, missingMultiply, nameRunLength, notAFunction, unresolvedName } from './ident';
 
 // ---- evaluation -----------------------------------------------------------------------------------------------
@@ -168,6 +169,16 @@ export const doubles: Algebra<EvalFn> = {
   },
 };
 
+/**
+ * The exact value of y(x): the same parse, built twice. First as a computer-algebra expression (√5·√5 is 5, (2³)⁵ is 2¹⁵, e^ln x is x: nothing is rounded
+ * until the number leaves the node), then on exact decimals for the few functions the algebra does not carry (min, max, mod, atan2 …).
+ */
+function exactViaCas(build: <U>(A: Algebra<U>) => U, precision?: number): ExactFn {
+  const dec = exactAlgebra(precision);
+  const numeric = (name: string, args: Dec[], v: ExactVars) => dec.call(name, args.map((d) => () => d))(v);
+  return casExactOf(build(casAlgebra(numeric, precision)), build(dec), precision);
+}
+
 /** Parse an expression once into whatever `A` builds. Throws an Error that names the problem. */
 function parseWith<T>(text: string, A: Algebra<T>): { value: T; usesX: boolean; usesT: boolean; free: string[] } {
   let usesX = false, usesT = false;
@@ -283,7 +294,7 @@ export function compileExpr(source: string): Compiled {
   try {
     const { value: fn, usesX, usesT, free } = parseWith(text, doubles);
     // The same expression again, worked out on exact decimals for the y(x) output (the parse cannot fail now: it just succeeded).
-    return { ok: true, fn, usesX, usesT, free, text, exact: parseWith(text, exactAlgebra()).value };
+    return { ok: true, fn, usesX, usesT, free, text, exact: exactViaCas((A) => parseWith(text, A).value) };
   } catch (err) {
     // The text reader is the narrower one: when it cannot read what the structure reader can (5!, θ, a bracketed list …), the structure decides.
     const read = fromPlain(text);
@@ -618,7 +629,7 @@ export function compileRow(row: Row, o: { vars?: boolean; precision?: number } =
   try {
     const a = st();
     const fn = buildRow(row, doubles, a, true);
-    const exact = buildRow(row, exactAlgebra(o.precision), st(), true);
+    const exact = exactViaCas((A) => buildRow(row, A, st(), true), o.precision);
     return { ok: true, fn, exact, usesX: a.usesX, usesT: a.usesT, free: a.free, text: rowToPlain(row) };
   } catch (err) {
     if (err instanceof RowError) return { ok: false, error: err.message };

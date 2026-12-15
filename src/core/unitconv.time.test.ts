@@ -68,8 +68,8 @@ describe('Unit Converter: time as you say it', () => {
   it('reads the amount the way you say it: From h · min · s takes a Duration', () => {
     const d = getDef('actor-unitconv')!;
     const keys = (p: Params) => paramDefsOf(d, p).filter((x) => !x.hidden).map((x) => x.key);
-    expect(keys({ group: 'time', from: 'hms' })).toEqual(['group', 'span', 'from', 'fromPrefix', 'to', 'toPrefix', 'details']);
-    expect(keys({ group: 'time', from: 's' })).toEqual(['group', 'amount', 'from', 'fromPrefix', 'to', 'toPrefix', 'details']);
+    expect(keys({ group: 'time', from: 'hms' })).toEqual(['group', 'span', 'from', 'fromPrefix', 'to', 'toPrefix', 'digits', 'unlimited', 'details']);
+    expect(keys({ group: 'time', from: 's' })).toEqual(['group', 'amount', 'from', 'fromPrefix', 'to', 'toPrefix', 'digits', 'unlimited', 'details']);
     const span = paramDefsOf(d, { group: 'time', from: 'hms' })[1] as any;
     expect(span).toMatchObject({ label: 'Duration', kind: 'text', duration: true, pinType: 'nes' });
     // the setting pin of the Duration is named and typed like the Time module's

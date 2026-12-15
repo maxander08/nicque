@@ -177,7 +177,7 @@ function ev(c: Ctx, e: Expr): C {
 
 /** The value of a constant expression as two rationals (real and imaginary part), accurate to about `digits` significant digits. */
 export function approxC(e: Expr, digits: number): { re: Q; im: Q } {
-  if (digits < 1 || digits > 2000) throw new AlgebraError('The precision has to be between 1 and 2000 digits.', 'invalid');
+  if (!(digits >= 1)) throw new AlgebraError('The precision has to be at least 1 digit.', 'invalid');
   let extra = 0;
   for (let round = 0; round < 4; round++) {
     const W = digits + 25 + extra;

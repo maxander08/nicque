@@ -1,6 +1,6 @@
 import type { Ctx, ModuleDef, ParamDef, Params } from '../types';
 import { toExactText, toText } from '../util';
-import { canon, decFromValue, formatDec, formatOptionsOf, isDec, packDec, parseDec, ratToDec, toPlain, type Dec } from '../decimal';
+import { canon, decFromValue, formatDec, formatOptionsOf, isDec, packDec, parseDec, ratToDec, setScale, toPlain, type Dec } from '../decimal';
 import { DecError, ZERO, cmp as decCmp, toDec, toNumber as decNumber } from '../decmath';
 import { DEFAULT_SYMBOLS, MAX_BASE, checkSymbols, countDigits, formatBased, parseBased } from '../baseconv';
 import { FILE_KIND_BY_ID, isFileDescriptor, type FileKindId } from '../files';
@@ -10,7 +10,7 @@ import { formatDuration, parseDuration } from '../duration';
 import { CONV_BY_SYM, CONV_GROUPS, CONV_GROUP_BY_ID, cFromBaseDec, cToBaseDec, ignoresPrefix, parseConv } from '../units';
 import { autoPrefixForDec, dimension, fmtCombinedDec, formatUnit, fromBaseDec as combinedFromBase, parseCombined, sameKind, siSymbol, toBaseDec as combinedToBase, type Term } from '../combined';
 import { LEGACY_GROUPS, defaultTerm, legacyTerms, readTerms, termCount, termParams, termSettings } from './combinedkit';
-import { bol, details, dnum, inp, num, out, sel, txt } from './kit';
+import { bol, details, dnum, inp, limit, num, out, sel, txt } from './kit';
 import { nesQuantityInput, quantityNes, quantityRow } from '../qtynes';
 import { amountParams, readAmount, readNesObject, readSpan, type Amount } from '../qtyamount';
 import { nesObject } from '../nesobject';
@@ -157,6 +157,28 @@ function legacyConverterParams(p: Params): ParamDef[] {
   ];
 }
 
+// ---- Digits (Unit Converter, Base Converter) ----------------------------------------------------------------------------------
+// “Digits” is a stepper from 0 to ∞ and “All digits” is the ∞ switch right under it. Both are settings, so both have a setting pin: Digits (number) and
+// All digits (true / false). On (the default), every digit of the answer is kept, as always; off, the answer is rounded once to Digits places after the point.
+const DIGITS_DOC = 'How many digits to keep after the point: 0 gives a whole number, and there is no upper limit but the memory of your browser. The last digit is rounded to the nearest and trailing zeros are dropped. Not used while All digits is on.';
+const ALL_DIGITS_DOC = 'The ∞ switch of Digits. On: every digit of the answer is kept (a number that never ends repeats and is written with an ellipsis). Off: the answer is rounded to Digits places.';
+const digitParams = (): ParamDef[] => [
+  limit(num('digits', 'Digits', 12, 0, Infinity, 1, DIGITS_DOC, 'digits'), 'unlimited'),
+  bol('unlimited', 'All digits', true, ALL_DIGITS_DOC),
+];
+/** The places to keep after the point, or null for every digit. A signal on the Digits pin counts as a number of places, a fraction is cut to a whole number. */
+function digitLimit(c: Ctx, key = 'digits'): number | null {
+  if (c.bool('unlimited')) return null;
+  const n = Math.floor(c.num(key));
+  return Number.isFinite(n) ? Math.max(0, n) : null;
+}
+/** A converted amount rounded to the Digits setting. A number that already ends within the places is left alone, so nothing is ever padded. */
+function limitDigits(c: Ctx, d: Dec): Dec {
+  const n = digitLimit(c);
+  if (n === null || (!d.tail && d.scale <= n)) return d;
+  return canon(setScale(d, n, 'nearest'));
+}
+
 function unitConverterParams(p: Params): ParamDef[] {
   if (p.group === COMBINED) {
     return [
@@ -166,6 +188,7 @@ function unitConverterParams(p: Params): ParamDef[] {
       ...termParams('f', termCount(p.fn), 'From unit', defaultTerm, false),
       { ...num('tn', 'To units', 2, 1, Infinity, 1, 'How many units the “To” unit is made of: any number, 1 or more. Each one has its own prefix, unit and power.'), pin: false, hideRange: true },
       ...termParams('t', termCount(p.tn), 'To unit', toDefault, true),
+      ...digitParams(),
       ...legacyConverterParams(p),
       details('the quantity that was converted'),
     ];
@@ -190,6 +213,7 @@ function unitConverterParams(p: Params): ParamDef[] {
     sel('fromPrefix', 'From prefix', NONE, FROM_PREFIXES, spoken ? FROM_PREFIX_DOC_TIME : FROM_PREFIX_DOC),
     sel('to', 'To unit', g.units[1] ?? g.units[0], choices, spoken ? TO_UNIT_DOC_TIME : TO_UNIT_DOC),
     sel('toPrefix', 'To prefix', NONE, TO_PREFIXES, spoken ? TO_PREFIX_DOC_TIME : TO_PREFIX_DOC),
+    ...digitParams(),
     ...legacyConverterParams(p),
     details('the quantity that was converted'),
   ];
@@ -281,7 +305,7 @@ function runCombinedExact(c: Ctx, settings?: { from: Term[]; to: Term[]; auto: b
   if (!sameKind(from, to)) return c.fail(`${formatUnit(from)} (${siSymbol(dimension(from))} in SI) and ${formatUnit(to)} (${siSymbol(dimension(to))} in SI) don’t measure the same thing, so one can’t be converted into the other. Change the units so that both measure the same.`);
   const base = combinedToBase(amount, from)!;
   const shown = auto && to.length ? [{ ...to[0], prefix: autoPrefixForDec(base, to) }, ...to.slice(1)] : to;
-  const result = canon(combinedFromBase(base, shown)!);
+  const result = limitDigits(c, canon(combinedFromBase(base, shown)!));
   const text = fmtCombinedDec(result, shown);
   c.emit('quantity', text);
   c.emit('nes', quantityNes(text));
@@ -414,7 +438,7 @@ function runStandardExact(c: Ctx, gid0: string, override?: { from: string; fromP
   }
   if (ignoresPrefix(to)) tp = '';
   else if (choice === AUTO) tp = autoPrefixDec(cFromBaseDec(base, '', to)!);
-  const result = canon(cFromBaseDec(base, tp, to)!);
+  const result = limitDigits(c, canon(cFromBaseDec(base, tp, to)!));
   const text = fmtQuantityDec(result, tp, to);
   c.emit('quantity', text);
   c.emit('nes', quantityNes(text));
@@ -463,7 +487,7 @@ const unitConverter: ModuleDef = {
   },
   doc: {
     summary: 'Converts a quantity into another unit of the same kind: kilometres into miles, °C into °F, pounds into kilograms, litres into gallons.',
-    runtime: 'Choose the kind of quantity (Length, Mass, Temperature, Combined units …), the Amount, the unit it’s written in (From, with an optional SI prefix) and the unit to convert into (To, with a prefix or “auto”). You only see units of the chosen kind, so a length can never be turned into a mass. The result comes out as text (<amount><unit>), as an amount, as the unit, and as an SI value. The Quantity pin takes text like 5280ft or 26.2mi (the unit written there replaces the From unit) or a plain number (an amount in the From unit), and replaces Amount while it’s connected. Choose Combined units for anything made of several units, like km/h, m/s² or N·m: the From and the To unit then have as many units as you need, each with a prefix, a unit and a power, and the Quantity pin takes text like 120km/h. Every setting is also a pin on the left, so signals can switch units while the program runs. It knows every unit in the Quantities section plus common everyday ones: inches, feet, yards, miles, pounds, ounces, °F, gallons, mph, psi, acres, bytes and more.',
+    runtime: 'Choose the kind of quantity (Length, Mass, Temperature, Combined units …), the Amount, the unit it’s written in (From, with an optional SI prefix) and the unit to convert into (To, with a prefix or “auto”). You only see units of the chosen kind, so a length can never be turned into a mass. The result comes out as text (<amount><unit>), as an amount, as the unit, and as an SI value. The Quantity pin takes text like 5280ft or 26.2mi (the unit written there replaces the From unit) or a plain number (an amount in the From unit), and replaces Amount while it’s connected. Choose Combined units for anything made of several units, like km/h, m/s² or N·m: the From and the To unit then have as many units as you need, each with a prefix, a unit and a power, and the Quantity pin takes text like 120km/h. Digits is a stepper from 0 to ∞ and All digits is its ∞ switch: on (the default) every digit of the answer is kept, off rounds the converted amount once to Digits places after the point. Every setting is also a pin on the left, so signals can switch units while the program runs. It knows every unit in the Quantities section plus common everyday ones: inches, feet, yards, miles, pounds, ounces, °F, gallons, mph, psi, acres, bytes and more.',
     errors: [
       'A Quantity input in a unit of another kind (5kg sent to a length converter) gives an error that names both kinds.',
       'Text that isn’t <amount><unit> (like “ft5”) gives an error.',
@@ -560,7 +584,20 @@ function digitsOf(v: unknown): string | undefined {
   return undefined;
 }
 
+/** Digits of the Base Converter: the places kept after the point in the To base. All digits (on by default) writes every digit, a repeating fraction ending in an ellipsis. */
+const baseDigitParams = (): ParamDef[] => [
+  limit(num('precision', 'Digits', 12, 0, Infinity, 1, 'How many digits to keep after the point in the To base: 0 gives a whole number, and there is no upper limit but the memory of your browser. The last digit is rounded to the nearest and trailing zeros are dropped. Not used while All digits is on.', 'digits'), 'unlimited'),
+  bol('unlimited', 'All digits', true, 'The ∞ switch of Digits. On: every digit is written out, and a fraction that never ends repeats, so its repeating digits are followed by an ellipsis (0.1 in base 2 is 0.00011001100110011...). Off: the fraction is rounded to Digits places.'),
+];
+/** Programs saved with “Round the fraction” keep working: it was the opposite of All digits. */
+function upgradeBase(raw: Params): Params {
+  if (!('round' in raw)) return raw;
+  const { round, ...rest } = raw;
+  return 'unlimited' in rest ? rest : { ...rest, unlimited: !round };
+}
+
 const baseConverter: ModuleDef = {
+  migrate: upgradeBase,
   type: 'actor-baseconv', operands: ['in'], name: 'Base Converter', caption: 'Base Converter', category: 'Actors', family: 'actor', glyph: 'BASE', size: 'square', source: true,
   keywords: 'base converter radix binary octal decimal hexadecimal hex number system numeral positional unary tally base36 base40 convert digits symbols',
   inputs: [inp('in', 'Number', 'any', 'The number to convert, written in the From base. A number is read by the digits it’s written with (101 is the digits 1, 0, 1). Text keeps every digit. Replaces Value while it’s connected.', 'top', true)],
@@ -573,8 +610,7 @@ const baseConverter: ModuleDef = {
     txt('value', 'Value', '255', 'The number to convert, written in the From base. It can have a sign, a point and any number of digits (FF.8, -101.01). Used when the Number pin has no signal.', { maxLength: 5000, placeholder: 'Digits written in the From base' }),
     num('from', 'From base', 10, 1, MAX_BASE, 1, 'The base the Value is written in, from 1 to 40. Base 1 is tally marks (111 is three), 2 is binary, 8 is octal, 10 is decimal and 16 is hexadecimal.'),
     num('to', 'To base', 16, 1, MAX_BASE, 1, 'The base to write the number in, from 1 to 40. Base 1 is tally marks, written with the second symbol, and zero with the first.'),
-    bol('round', 'Round the fraction', false, 'Off: every digit is written out. A fraction that never ends repeats, so its repeating digits are followed by an ellipsis (0.1 in base 2 is 0.00011001100110011...). On: the fraction is rounded to Fraction digits places.'),
-    num('precision', 'Fraction digits', 12, 0, Infinity, 1, 'How many digits to keep after the point in the To base when Round the fraction is on. The last digit is rounded to the nearest, and trailing zeros are dropped. 0 gives you a whole number.'),
+    ...baseDigitParams(),
     txt('symbols', 'Symbols', DEFAULT_SYMBOLS, 'The characters used as digits, in order: the first is zero, the next is one, and so on. The default is 0-9, A-Z and then a, b, c, d, which covers every base up to 40. Edit it to use your own symbols. You need at least as many different characters as the larger base, and they all have to be different. The characters - + . _ and spaces can’t be used.', { maxLength: 64, placeholder: DEFAULT_SYMBOLS }),
     details('the bases being converted'),
   ],
@@ -588,7 +624,8 @@ const baseConverter: ModuleDef = {
     if (src === undefined) { c.view({ state: 'error' }); return c.fail('This isn’t a number, so it can’t be converted.'); }
     const read = parseBased(src, from, symbols);
     if (!read.ok) { c.view({ state: 'error' }); return c.fail(read.error); }
-    const written = formatBased(read.value, to, symbols, c.bool('round') ? c.num('precision') : null);
+    const places = digitLimit(c, 'precision');
+    const written = formatBased(read.value, to, symbols, places);
     if (!written.ok) { c.view({ state: 'error' }); return c.fail(written.error); }
     if (to === 1 && written.value.rounded) c.warn('Base 1 writes whole numbers only: the fraction was rounded.');
     c.emit('text', written.value.text);
@@ -598,7 +635,7 @@ const baseConverter: ModuleDef = {
   },
   doc: {
     summary: 'Writes a number in a different base, from base 1 (tally marks) to base 40, using symbols you can choose.',
-    runtime: 'Reads the number on the Number pin (or the Value setting) as digits in the From base, and writes it out in the To base. Numbers of any size are converted exactly, before and after the point. If a fraction never ends in the To base, it repeats (0.1 in binary is 0.0001100110011...). It’s written with its repeating digits followed by an ellipsis, and you can read text written that way back in the From base. Turn on Round the fraction to round to Fraction digits places instead. The default symbols are 0-9, A-Z and a-d (40 in all). Bases up to 16 read as usual (FF), and bases up to 36 accept letters in either case. Edit Symbols to use other characters. Base 1 is tally marks: a number is that many marks (the second symbol), and zero is the first symbol. Every setting is also a pin on the left, so signals can pick the bases while the program runs.',
+    runtime: 'Reads the number on the Number pin (or the Value setting) as digits in the From base, and writes it out in the To base. Numbers of any size are converted exactly, before and after the point. If a fraction never ends in the To base, it repeats (0.1 in binary is 0.0001100110011...). It’s written with its repeating digits followed by an ellipsis, and you can read text written that way back in the From base. Digits is a stepper from 0 to ∞: turn All digits off to round the fraction to that many places after the point instead (0 gives a whole number, and the only limit is the memory of your browser). The default symbols are 0-9, A-Z and a-d (40 in all). Bases up to 16 read as usual (FF), and bases up to 36 accept letters in either case. Edit Symbols to use other characters. Base 1 is tally marks: a number is that many marks (the second symbol), and zero is the first symbol. Every setting is also a pin on the left, so signals can pick the bases while the program runs.',
     errors: [
       'A digit that doesn’t exist in the From base (like 2 in binary, or a letter beyond the base) gives an error that lists the digits.',
       'Symbols with too few characters for the larger base, a repeated symbol, or a - + . _ or space among the digits give an error.',

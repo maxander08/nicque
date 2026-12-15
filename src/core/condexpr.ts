@@ -20,7 +20,12 @@ export type CompiledExpr = { ok: true; fn: ExprFn; names: string[] } | { ok: fal
 
 type Tok = { k: 'num'; v: string } | { k: 'str'; v: string } | { k: 'id'; v: string } | { k: 'op'; v: string } | { k: 'end' };
 
-const CONSTS: Record<string, number> = { pi: Math.PI, e: Math.E, tau: Math.PI * 2, phi: (1 + Math.sqrt(5)) / 2 };
+// The constants are exact to 50 digits (the Precision default), not doubles: π, e, τ and φ come from the same decimal engine as everything else here.
+const CONST_FN: Record<string, () => Dec> = {
+  pi: () => D.pi(50), e: () => D.exp(D.ONE, 50), tau: () => D.mul(D.pi(50), toDec(2)!), phi: () => D.div(D.add(D.ONE, D.sqrt(toDec(5)!, 50)), toDec(2)!),
+};
+const CONST_CACHE: Record<string, unknown> = {};
+const CONSTS = { has: (n: string) => n in CONST_FN, get: (n: string) => (CONST_CACHE[n] ??= packDec(CONST_FN[n]())) };
 /** Words that act as operators, in any letter case: AND, OR, NOT, XOR, NAND, NOR, XNOR and the text tests. */
 const WORD_OPS = new Set(['and', 'or', 'not', 'xor', 'nand', 'nor', 'xnor', 'contains', 'startswith', 'endswith']);
 const OPS3 = ['===', '!=='];
@@ -222,7 +227,7 @@ export function compileCondition(source: string): CompiledExpr {
         return (e) => {
           const r = e.lookup(name);
           if (r.found) return r.value;
-          if (lower in CONSTS) return CONSTS[lower];
+          if (CONSTS.has(lower)) return CONSTS.get(lower);
           return undefined;
         };
       }
