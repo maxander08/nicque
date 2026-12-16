@@ -529,6 +529,9 @@ fieldset.driven { margin: 0; padding: 0; border: 0; min-width: 0; opacity: 0.5; 
 .mapv.live, .globev.live { cursor: grab; touch-action: none; user-select: none; flex: 1 1 auto; min-height: 0; height: auto; } .mapv.live:active, .globev.live:active { cursor: grabbing; }
 .mapv.dark { background: #0b0b0b; } .mapv.light { background: #e8e4dc; }
 .mapv-tiles { position: absolute; inset: 0; }
+/* the picture of a map: an interactive one is drawn bigger than its window and moved by position alone while it is dragged */
+.mapv-pan { position: absolute; contain: layout paint; will-change: transform; }
+.mapv-locator { position: absolute; width: 64px; height: 64px; pointer-events: none; }
 .mapv-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; user-select: none; }
 .mapv-over { position: absolute; inset: 0; pointer-events: none; overflow: visible; }
 .mapv-area { fill: rgba(255, 255, 255, 0.12); stroke: #fff; stroke-width: 1.6; stroke-linejoin: round; }

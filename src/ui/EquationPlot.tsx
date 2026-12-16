@@ -29,14 +29,20 @@ function pathFor(ys: (number | null)[], plot: Plot, X: (x: number) => number, Y:
   return d;
 }
 
+/** The full-size view of a graph. The frame of the curves is a square (as it is on the node), so that a unit is as long across as it is up: a circle is a circle, whatever
+ *  the shape of the window it is shown in (the picture is fitted to it, never stretched). The margins hold the tick numbers. */
+export const DETAIL_PAD = { l: 52, r: 16, t: 14, b: 30 };
+export const DETAIL_PLOT = 400;
+export const DETAIL_W = DETAIL_PAD.l + DETAIL_PLOT + DETAIL_PAD.r, DETAIL_H = DETAIL_PAD.t + DETAIL_PLOT + DETAIL_PAD.b;
+
 /**
  * The graph of one or more equations. `detail` adds ticks, tick labels and a frame for the full-size view;
  * the compact version drawn inside a node shows just the curves on dimmed gray axes.
  */
 export function EquationPlot({ plot, detail = false, className }: { plot: Plot; detail?: boolean; className?: string }) {
   // On the node the drawing is square (and fitted, never stretched: 'meet'), so a graph is the same shape whatever the shape of the node
-  const W = detail ? 720 : 100, H = detail ? 440 : 100;
-  const pad = detail ? { l: 52, r: 16, t: 14, b: 30 } : { l: 2, r: 2, t: 3, b: 3 };
+  const W = detail ? DETAIL_W : 100, H = detail ? DETAIL_H : 100;
+  const pad = detail ? DETAIL_PAD : { l: 2, r: 2, t: 3, b: 3 };
   const iw = W - pad.l - pad.r, ih = H - pad.t - pad.b;
   const X = (x: number) => pad.l + ((x - plot.xMin) / (plot.xMax - plot.xMin)) * iw;
   const Y = (y: number) => pad.t + (1 - (y - plot.yMin) / (plot.yMax - plot.yMin)) * ih;
@@ -46,7 +52,7 @@ export function EquationPlot({ plot, detail = false, className }: { plot: Plot; 
   // Tick numbers that would run into the one before are left out, so the axes never carry overlapping labels, at any width or zoom.
   const allX = detail ? niceTicks(plot.xMin, plot.xMax, 8) : [], allY = detail ? niceTicks(plot.yMin, plot.yMax, 6) : [];
   const xt = thinTicks(allX, X, Math.max(...allX.map((v) => labelWidth(fmtNum(v, 2), fs)), 0) + 10);
-  const yt = thinTicks([...allY].reverse(), (v) => -Y(v), fs * 1.7).reverse();
+  const yt = thinTicks([...allY].reverse(), Y, fs * 1.7).reverse();
   const title = `${[...plot.curves.map((c) => c.expr), ...(plot.layers ?? []).filter((l) => l.kind !== 'fill').map((l) => l.label)].join(' ; ')}  ·  x ∈ [${fmtNum(plot.xMin)}, ${fmtNum(plot.xMax)}]  ·  y ∈ [${fmtNum(plot.yMin, 2)}, ${fmtNum(plot.yMax, 2)}]`;
   const clipId = `plotclip-${detail ? 'd' : 'n'}`;
   const axisProps = { stroke: AXIS, strokeOpacity: AXIS_OPACITY, strokeWidth: 1, vectorEffect: 'non-scaling-stroke' as const };

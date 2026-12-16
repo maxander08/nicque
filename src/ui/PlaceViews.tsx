@@ -1,14 +1,17 @@
 // The pictures of the Map and the Globe modules, drawn by NMS (the Nicque Mapping System, src/nms). Both are used twice: small and still on the node,
 // and big and draggable in the full-size window (`interactive`).
-//   MapView   — the NMS map in one of four modes (Street, Night, Satellite, Terrain), with a pin on the exact spot, the outline of an area and the
-//               highlight of a road laid over it by hand (core/geo.ts has the tile arithmetic).
+//   MapView   — the NMS map in one of four modes (Street, Night, Satellite, Terrain), with the Globe's locator (and a pin) on the exact spot, the border of an
+//               administrative area in the accent colour and the line of a road laid over it (core/geo.ts has the tile arithmetic). Dragging moves the picture without
+//               drawing it again: it is drawn bigger than the window and drawn again only when the window nears its edge.
 //   GlobeView — the NMS globe in the same four modes: coastlines, borders, rivers, lakes, mountains and names, no street data.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { MAX_ZOOM, clamp, fromPixel, placeLabel, toPixel, unproject, wrapLon, zoomFor, type Place } from '../core/geo';
 import { getLang, tr } from '../i18n';
 import { useStore } from '../state/store';
 import { drawGlobe, type GlobeFacing } from '../nms/globe';
-import { renderMap, type MapStatus } from '../nms/render';
+import { renderMap, sceneOrigin, type MapStatus } from '../nms/render';
+import { drawLocator, drawPlaceLines, LOCATOR } from '../nms/overlay';
+import { isReducedMotion } from './motion';
 import { onFontLoad } from '../nms/fonts';
 import { onRasterLoad } from '../nms/raster';
 import { isMode, type Mode } from '../nms/style';
@@ -56,6 +59,15 @@ interface MapState { lat: number; lon: number; z: number }
 
 /** The font stack of the surrounding interface, for the names NMS writes on a canvas. */
 const fontOf = (el: HTMLElement | null) => (el ? getComputedStyle(el).fontFamily : '') || 'sans-serif';
+const dprNow = () => Math.min(2, (typeof window !== 'undefined' && window.devicePixelRatio) || 1);
+
+/** How far past the edge of the window the picture of an interactive map is drawn. Dragging only moves that picture (the browser does it, with no drawing at all); it is drawn
+ *  again, once, when the window is about to reach its edge. The bigger the margin, the rarer the drawing, the more it costs: a fifth of the window, kept under 12 million pixels. */
+function scenePad(w: number, h: number, dpr: number): number {
+  let pad = Math.round(Math.min(220, Math.max(48, Math.min(w, h) * 0.22)));
+  while (pad > 24 && (w + 2 * pad) * (h + 2 * pad) * dpr * dpr > 12e6) pad -= 12;
+  return pad;
+}
 
 export function MapView({ place, fit = true, zoom = 16, marker = true, style = 'dark', interactive = false, mode: modeProp = 'street', labels = true }: MapProps) {
   const [ref, size] = useSize();
@@ -72,56 +84,109 @@ export function MapView({ place, fit = true, zoom = 16, marker = true, style = '
   const [moved, setMoved] = useState<{ home: MapState | null; v: MapState } | null>(null);
   const v = moved && moved.home === home ? moved.v : home; // a new place (or setting) puts the view back on it
   const set = (n: MapState) => setMoved({ home, v: n });
-  const drag = useRef<{ x: number; y: number; px: number; py: number } | null>(null);
+  const drag = useRef<{ x: number; y: number; px: number; py: number; z: number; moved: boolean } | null>(null);
+  const pan = useRef<HTMLDivElement>(null);
   const cv = useRef<HTMLCanvasElement>(null);
+  const mk = useRef<HTMLCanvasElement>(null);
   const [status, setStatus] = useState<MapStatus>({ busy: false, failed: false, credit: '' });
 
-  // NMS draws the picture; it is drawn again when the view, the mode or the language changes and when data or imagery arrives.
-  const redraw = useRef<() => void>(() => undefined);
-  const visible = useRef<{ current: boolean }>({ current: true });
-  redraw.current = () => {
-    const c = cv.current;
-    if (!c || !v || !sized || !visible.current.current) return;
+  // The view being looked at. While a finger or the mouse drags, it runs ahead of React: nothing but the position of the picture changes, so a drag costs no render at all.
+  const cur = useRef<MapState | null>(v);
+  if (!drag.current) cur.current = v;
+  // What is painted on the canvas: its zoom and the world pixel of its top-left corner.
+  const scene = useRef<{ z: number; ox: number; oy: number } | null>(null);
+  const pad = interactive && sized ? scenePad(size.w, size.h, dprNow()) : 0;
+  const sw = size.w + 2 * pad, sh = size.h + 2 * pad;
+
+  // NMS draws the picture; it is drawn again when the view, the mode or the language changes, when data or imagery arrives, and when a drag nears the edge of the picture.
+  const visible = useVisible(ref, () => schedule());
+  const paint = useRef<() => void>(() => undefined);
+  paint.current = () => {
+    const c = cv.current, v0 = cur.current;
+    if (!c || !v0 || !sized || !visible.current) return;
+    const d = dprNow();
     let st: MapStatus;
-    try { st = renderMap(c, size.w, size.h, v, { mode, lang, labels, light: style === 'light', font: fontOf(ref.current), dpr: Math.min(2, window.devicePixelRatio || 1) }); } catch { st = { busy: false, failed: true, credit: '' }; } // a canvas that cannot draw leaves the pin and the highlight in place
+    try { st = renderMap(c, sw, sh, v0, { mode, lang, labels, light: style === 'light', font: fontOf(ref.current), dpr: d }); } catch { st = { busy: false, failed: true, credit: '' }; } // a canvas that cannot draw leaves the locator in place
+    const { W, ox, oy } = sceneOrigin(v0, sw, sh);
+    scene.current = { z: v0.z, ox, oy };
+    const g = place && !st.failed ? c.getContext('2d') : null;
+    if (g && place) { g.setTransform(d, 0, 0, d, 0, 0); try { drawPlaceLines(g, place, { W, ox, oy, w: sw, h: sh }, light); } catch { /* the map stays without its border */ } }
     setStatus((p) => (p.busy === st.busy && p.credit === st.credit && p.failed === st.failed ? p : st));
+    placeLocator();
+    shift();
+  };
+  /** The locator rests on the spot of the place, in the picture. */
+  const placeLocator = () => {
+    const m = mk.current, s = scene.current;
+    if (!m) return;
+    if (!place || !marker || !s) { m.style.display = 'none'; return; }
+    const d = dprNow();
+    if (m.width !== Math.round(LOCATOR.w * d)) { m.width = Math.round(LOCATOR.w * d); m.height = Math.round(LOCATOR.h * d); }
+    const p = toPixel(place.lat, place.lon, s.z), Wd = 256 * 2 ** s.z;
+    let x = p.x - s.ox;
+    while (x < sw / 2 - Wd / 2) x += Wd;
+    while (x > sw / 2 + Wd / 2) x -= Wd;
+    m.style.display = '';
+    m.style.left = `${x - LOCATOR.ax}px`; m.style.top = `${p.y - s.oy - LOCATOR.ay}px`;
+    drawMk(performance.now());
+  };
+  const drawMk = (t: number) => {
+    const m = mk.current, g = m?.getContext('2d');
+    if (!m || !g || m.style.display === 'none') return;
+    const d = dprNow();
+    g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, LOCATOR.w, LOCATOR.h);
+    drawLocator(g, t, LOCATOR.ax, LOCATOR.ay, { light, pin: true, still: isReducedMotion() });
+  };
+  const drawMkRef = useRef(drawMk);
+  drawMkRef.current = drawMk;
+  /** Moves the picture to where the view is now (a whole number of device pixels); returns how far from its place it is. */
+  const shift = (): number => {
+    const s = scene.current, v0 = cur.current, p = pan.current;
+    if (!s || !v0 || !p || v0.z !== s.z) return 0;
+    const C = toPixel(v0.lat, v0.lon, s.z), d = dprNow();
+    const dx = Math.round((s.ox + sw / 2 - C.x) * d) / d, dy = Math.round((s.oy + sh / 2 - C.y) * d) / d;
+    p.style.transform = dx || dy ? `translate3d(${dx}px,${dy}px,0)` : '';
+    return Math.max(Math.abs(dx), Math.abs(dy));
   };
   const frame = useRef(0);
-  const schedule = useCallback(() => { if (frame.current) return; frame.current = requestAnimationFrame(() => { frame.current = 0; redraw.current(); }); }, []);
-  visible.current = useVisible(ref, schedule);
-  useEffect(() => { schedule(); }, [schedule, v?.lat, v?.lon, v?.z, size.w, size.h, mode, lang, labels, style]);
-  useEffect(() => {
-    const a = onTileLoad(schedule), b = onRasterLoad(schedule), c = onFontLoad(schedule);
-    return () => { a(); b(); c(); if (frame.current) cancelAnimationFrame(frame.current); frame.current = 0; };
+  const lastPaint = useRef(0);
+  const schedule = useCallback(() => {
+    if (frame.current) return;
+    frame.current = requestAnimationFrame(() => { frame.current = 0; lastPaint.current = performance.now(); paint.current(); });
+  }, []);
+  /** Data that arrives while the map is being dragged does not draw it again at once: at most ten times a second. */
+  const scheduleData = useCallback(() => {
+    if (!drag.current) { schedule(); return; }
+    const wait = 100 - (performance.now() - lastPaint.current);
+    if (wait <= 0) schedule(); else window.setTimeout(() => { if (drag.current) schedule(); }, wait);
   }, [schedule]);
+  useEffect(() => { schedule(); }, [schedule, v?.lat, v?.lon, v?.z, size.w, size.h, mode, lang, labels, style, place, marker]);
+  useEffect(() => {
+    const a = onTileLoad(scheduleData), b = onRasterLoad(scheduleData), c = onFontLoad(scheduleData);
+    return () => { a(); b(); c(); if (frame.current) cancelAnimationFrame(frame.current); frame.current = 0; };
+  }, [scheduleData]);
   // While data is still on its way the picture is asked again now and then, so that a name or a street that arrives is never left out.
   useEffect(() => {
     if (!status.busy) return;
-    const t = setInterval(() => { if (visible.current.current) schedule(); }, 700);
+    const t = setInterval(() => { if (visible.current && !drag.current) schedule(); }, 700);
     return () => clearInterval(t);
-  }, [status.busy, schedule]);
-
-  let pin: { x: number; y: number } | null = null;
-  let rings: string[] = [];
-  let roads: string[] = [];
-  let ox = 0, oy = 0;
-  if (v && sized) {
-    const c = toPixel(v.lat, v.lon, v.z);
-    ox = c.x - size.w / 2; oy = c.y - size.h / 2;
-    if (place) {
-      const p = toPixel(place.lat, place.lon, v.z);
-      pin = { x: p.x - ox, y: p.y - oy };
-      const trace = (r: [number, number][]) => r.map(([lo, la]) => { const q = toPixel(la, lo, v.z); return `${(q.x - ox).toFixed(1)} ${(q.y - oy).toFixed(1)}`; }).join('L');
-      rings = (place.outline ?? []).map((r) => 'M' + trace(r) + 'Z');
-      roads = (place.lines ?? []).map((r) => 'M' + trace(r));
-    }
-  }
+  }, [status.busy, schedule, visible]);
+  // The locator spreads its ring a few times a second while the map is on screen; only its own small canvas is drawn.
+  useEffect(() => {
+    if (!sized || !place || !marker) return;
+    let raf = 0, last = 0;
+    const tick = (now: number) => { raf = requestAnimationFrame(tick); if (!visible.current || now - last < (interactive ? 50 : 90)) return; last = now; drawMkRef.current(now); };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [sized, place, marker, interactive, visible]);
 
   const zoomBy = (dz: number, cx = size.w / 2, cy = size.h / 2) => {
-    if (!v) return;
-    const z = clamp(v.z + dz, 1, MAX_ZOOM);
-    if (z === v.z) return;
-    const under = fromPixel(ox + cx, oy + cy, v.z);
+    const c0 = cur.current;
+    if (!c0) return;
+    const z = clamp(c0.z + dz, 1, MAX_ZOOM);
+    if (z === c0.z) return;
+    const C = toPixel(c0.lat, c0.lon, c0.z);
+    const under = fromPixel(C.x - size.w / 2 + cx, C.y - size.h / 2 + cy, c0.z);
     const u = toPixel(under.lat, under.lon, z);
     const c = fromPixel(u.x - (cx - size.w / 2), u.y - (cy - size.h / 2), z);
     set({ lat: clamp(c.lat, -85, 85), lon: wrapLon(c.lon), z });
@@ -144,33 +209,52 @@ export function MapView({ place, fit = true, zoom = 16, marker = true, style = '
     return () => el.removeEventListener('wheel', h);
   }, [interactive, ref]);
 
-  const credit = status.credit ? `© OpenStreetMap contributors · NMS · ${status.credit}` : '© OpenStreetMap contributors · NMS';
+  // dragging: the pointer moves the view, the picture follows it by position alone, and is drawn again only when it has moved most of the way to its margin
+  const dragTick = useRef(0);
+  const follow = () => {
+    if (dragTick.current) return;
+    dragTick.current = requestAnimationFrame(() => {
+      dragTick.current = 0;
+      if (!drag.current) return;
+      if (shift() > pad * 0.6) { lastPaint.current = performance.now(); paint.current(); }
+    });
+  };
+  useEffect(() => () => { if (dragTick.current) cancelAnimationFrame(dragTick.current); }, []);
+  const endDrag = () => {
+    const d = drag.current;
+    drag.current = null;
+    if (d?.moved && cur.current) set(cur.current); // React learns where the view ended up
+  };
+
   return (
     <div ref={ref} className={`mapv ${light ? 'light' : 'dark'} mode-${mode} ${interactive ? 'live' : ''}`}
       {...(interactive ? {
-        onPointerDown: (e: React.PointerEvent<HTMLDivElement>) => { if ((e.target as HTMLElement).closest('.place-ctl, .mapv-credit')) return; e.currentTarget.setPointerCapture(e.pointerId); if (v) drag.current = { x: e.clientX, y: e.clientY, px: toPixel(v.lat, v.lon, v.z).x, py: toPixel(v.lat, v.lon, v.z).y }; },
-        onPointerMove: (e: React.PointerEvent<HTMLDivElement>) => { const d = drag.current; if (!d || !v) return; const c = fromPixel(d.px - (e.clientX - d.x), d.py - (e.clientY - d.y), v.z); set({ lat: clamp(c.lat, -85, 85), lon: wrapLon(c.lon), z: v.z }); },
-        onPointerUp: () => { drag.current = null; }, onPointerCancel: () => { drag.current = null; },
+        onPointerDown: (e: React.PointerEvent<HTMLDivElement>) => {
+          if ((e.target as HTMLElement).closest('.place-ctl, .mapv-credit')) return;
+          e.currentTarget.setPointerCapture(e.pointerId);
+          const c0 = cur.current;
+          if (c0) { const C = toPixel(c0.lat, c0.lon, c0.z); drag.current = { x: e.clientX, y: e.clientY, px: C.x, py: C.y, z: c0.z, moved: false }; }
+        },
+        onPointerMove: (e: React.PointerEvent<HTMLDivElement>) => {
+          const d = drag.current;
+          if (!d) return;
+          if (!d.moved && Math.abs(e.clientX - d.x) + Math.abs(e.clientY - d.y) < 2) return;
+          d.moved = true;
+          const c = fromPixel(d.px - (e.clientX - d.x), d.py - (e.clientY - d.y), d.z);
+          cur.current = { lat: clamp(c.lat, -85, 85), lon: wrapLon(c.lon), z: d.z };
+          follow();
+        },
+        onPointerUp: endDrag, onPointerCancel: endDrag,
         onDoubleClick: (e: React.MouseEvent<HTMLDivElement>) => { const r = e.currentTarget.getBoundingClientRect(); zoomBy(1, e.clientX - r.left, e.clientY - r.top); },
       } : {})}>
-      <div className="mapv-tiles"><canvas ref={cv} className="mapv-canvas" role="img" aria-label={place ? placeLabel(place, getLang()) : tr('Map')} /></div>
-      {sized && (rings.length > 0 || roads.length > 0 || pin) && (
-        <svg className="mapv-over" width={size.w} height={size.h} aria-hidden="true">
-          {rings.map((d, i) => <path key={i} d={d} className="mapv-area" />)}
-          {roads.map((d, i) => <path key={`r${i}`} d={d} className="mapv-road" />)}
-          {pin && marker && (
-            <g transform={`translate(${pin.x} ${pin.y})`}>
-              <circle r="4" className="mapv-spot" />
-              <path d="M0 0C-6 -8 -8.5 -12 -8.5 -16a8.5 8.5 0 1 1 17 0c0 4 -2.5 8 -8.5 16z" className="mapv-pin" />
-              <circle cy="-16" r="3" className="mapv-pin-dot" />
-            </g>
-          )}
-        </svg>
-      )}
+      <div ref={pan} className="mapv-pan" style={{ left: -pad, top: -pad, width: sw, height: sh }}>
+        <canvas ref={cv} className="mapv-canvas" role="img" aria-label={place ? placeLabel(place, getLang()) : tr('Map')} />
+        <canvas ref={mk} className="mapv-locator" width={LOCATOR.w} height={LOCATOR.h} aria-hidden="true" style={{ display: 'none' }} />
+      </div>
       <span className="mapv-credit">
         {interactive
-          ? <><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap contributors</a> · NMS{status.credit ? ` · ${status.credit}` : ''}</>
-          : credit}
+          ? <><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" title="© OpenStreetMap contributors">OSM</a> · NMS{status.credit ? ` · ${status.credit}` : ''}</>
+          : 'OSM · NMS'}
       </span>
       {interactive && (
         <div className="place-ctls">

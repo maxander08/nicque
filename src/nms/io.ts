@@ -18,11 +18,29 @@ export function networkIo(headers: Record<string, string> = {}): NmsIo {
         if (wait > 0) await sleep(wait);
         last = Date.now();
         const p = new URLSearchParams({ format: 'jsonv2', limit: String(o?.limit ?? 1), namedetails: '1', 'accept-language': ACCEPT[lang], q });
-        if (o?.polygon) { p.set('polygon_geojson', '1'); p.set('polygon_threshold', '0.01'); }
+        if (o?.polygon) { p.set('polygon_geojson', '1'); p.set('polygon_threshold', '0.0003'); }
         const ctl = new AbortController();
         const timer = setTimeout(() => ctl.abort(), 12000);
         try {
           const r = await fetch(`https://nominatim.openstreetmap.org/search?${p}`, { signal: ctl.signal, headers: { Accept: 'application/json', ...headers } });
+          if (!r.ok) throw new Error(`Nominatim answered ${r.status}`);
+          return (await r.json()) as Hit[];
+        } finally { clearTimeout(timer); }
+      });
+      chain = turn.catch(() => undefined);
+      return turn;
+    },
+    lookup(osmType, osmId, lang) {
+      const prefix = osmType === 'relation' ? 'R' : osmType === 'way' ? 'W' : 'N';
+      const turn = chain.then(async () => {
+        const wait = last + GAP - Date.now();
+        if (wait > 0) await sleep(wait);
+        last = Date.now();
+        const p = new URLSearchParams({ format: 'jsonv2', osm_ids: `${prefix}${osmId}`, polygon_geojson: '1', polygon_threshold: '0', 'accept-language': ACCEPT[lang] });
+        const ctl = new AbortController();
+        const timer = setTimeout(() => ctl.abort(), 15000);
+        try {
+          const r = await fetch(`https://nominatim.openstreetmap.org/lookup?${p}`, { signal: ctl.signal, headers: { Accept: 'application/json', ...headers } });
           if (!r.ok) throw new Error(`Nominatim answered ${r.status}`);
           return (await r.json()) as Hit[];
         } finally { clearTimeout(timer); }

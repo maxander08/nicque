@@ -28,8 +28,10 @@ export interface Place {
   bbox: BBox;
   /** What it is: city, country, province, street, … */
   kind: string;
-  /** The outline of an area (provinces, countries), simplified. Absent for a point. */
+  /** The outline of an area (provinces, countries), in the full detail of the OpenStreetMap geometry (the map draws it at the level of detail of the zoom). Absent for a point. */
   outline?: Ring[];
+  /** The outline is an administrative border (a country, a province, a county, a city or a district): the map draws it in the accent colour. Other areas (a park, a building) are only located. */
+  admin?: boolean;
   /** The road (or the section of a road, or the lane) to highlight: every stretch of it, as lines of [lon, lat]. Present for streets only. */
   lines?: Ring[];
   source: 'coordinates' | 'builtin' | 'osm';
@@ -113,7 +115,7 @@ function simplify(pts: Ring, tol: number): Ring {
 }
 
 /**
- * The rings of a GeoJSON Polygon or MultiPolygon (outer rings only), simplified to a few hundred points, and the box of the biggest
+ * The rings of a GeoJSON Polygon or MultiPolygon (outer rings only), at the detail of the data, and the box of the biggest
  * one. A country such as France has islands on the other side of the planet: the box of the whole would show nothing useful, so the
  * view fits the main land and the outline still draws every part.
  */
@@ -126,8 +128,10 @@ export function readOutline(geo: unknown): { rings: Ring[]; main: BBox } | null 
   rings.sort((a, b) => boxArea(ringBox(b)) - boxArea(ringBox(a)));
   const main = ringBox(rings[0]);
   const span = Math.max(main[2] - main[0], main[3] - main[1], 1e-6);
-  const tol = span / 400;
-  rings = rings.slice(0, 40).filter((r, i) => i === 0 || boxArea(ringBox(r)) > boxArea(main) * 1e-4).map((r) => simplify(r, tol));
+  // Only what no zoom of the map could show is dropped (a tolerance of 1⁄50 000 of the span of the area, centimetres for a district): the outline keeps the detail of the data,
+  // and the map thins it to the level of detail of the view it is drawn in.
+  const tol = span / 50000;
+  rings = rings.slice(0, 400).filter((r, i) => i === 0 || boxArea(ringBox(r)) > boxArea(main) * 1e-7).map((r) => simplify(r, tol));
   return { rings, main };
 }
 

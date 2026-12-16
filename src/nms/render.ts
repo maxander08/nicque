@@ -6,7 +6,7 @@
 import { clamp } from '../core/geo';
 import type { Lang } from '../i18n';
 import { worldBase, worldCities, worldCountries, worldFeatures, type Line as BaseLine } from './base';
-import { fontStack, needFonts } from './fonts';
+import { fontStack, needFonts, onFontLoad } from './fonts';
 import { fold } from './script';
 import { localName, pickName, type Tags } from './names';
 import { drawRaster, rasterCredit } from './raster';
@@ -16,6 +16,12 @@ import { dataZoom, getTile, peekTile, tilePath, tileState, type LineKind, type P
 export interface MapOpts { mode: Mode; lang: Lang; labels: boolean; light: boolean; font: string; dpr: number }
 export interface MapStatus { busy: boolean; failed: boolean; credit: string }
 export interface View { lat: number; lon: number; z: number }
+/** The world pixel (at the view's zoom) of the top-left corner of a picture w × h that is centred on the view. It is a whole pixel, so the picture is crisp and a map that is only
+ *  moved (see PlaceViews.tsx) can be shifted by whole pixels without being drawn again. */
+export function sceneOrigin(view: View, w: number, h: number): { W: number; ox: number; oy: number } {
+  const W = 256 * 2 ** view.z;
+  return { W, ox: Math.round(((view.lon + 180) / 360) * W - w / 2), oy: Math.round(merc(view.lat) * W - h / 2) };
+}
 
 const merc = (lat: number) => { const s = Math.sin((clamp(lat, -85.0511, 85.0511) * Math.PI) / 180); return 0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI); };
 
@@ -197,7 +203,16 @@ function drawTiles(g: CanvasRenderingContext2D, f: Frame, tiles: Placed[], pal: 
 export interface Cand { text: string; sub: string; x: number; y: number; size: number; prio: number; color: string; angle?: number; upper?: boolean }
 
 /** The two lines of a name: in the interface language, and in the place's own script (or, for a Chinese interface, in English) when that is different. */
+const nameCache = new WeakMap<Tags, Map<string, { text: string; sub: string }>>();
 export function nameLines(t: Tags, lang: Lang): { text: string; sub: string } {
+  // the names of a feature do not change while it is on the map, and they are asked for again at every picture: they are worked out once per language
+  let per = nameCache.get(t);
+  if (!per) { per = new Map(); nameCache.set(t, per); }
+  let r = per.get(lang);
+  if (!r) { r = nameLinesOf(t, lang); per.set(lang, r); }
+  return r;
+}
+function nameLinesOf(t: Tags, lang: Lang): { text: string; sub: string } {
   const text = pickName(t, lang);
   if (!text) return { text: '', sub: '' };
   let sub = localName(t, text);
@@ -209,6 +224,17 @@ export function twoLines(shown: string, local: string | undefined, english: stri
   let sub = local && fold(local) !== fold(shown) ? local : '';
   if (!sub && lang !== 'en' && english && fold(english) !== fold(shown)) sub = english;
   return { text: shown, sub };
+}
+
+const lineBoxes = new WeakMap<number[], [number, number, number, number]>();
+function lineBox(a: number[]): [number, number, number, number] {
+  let b = lineBoxes.get(a);
+  if (b) return b;
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (let i = 0; i + 1 < a.length; i += 2) { if (a[i] < x0) x0 = a[i]; if (a[i] > x1) x1 = a[i]; if (a[i + 1] < y0) y0 = a[i + 1]; if (a[i + 1] > y1) y1 = a[i + 1]; }
+  b = [x0, y0, x1, y1];
+  lineBoxes.set(a, b);
+  return b;
 }
 
 const PT_STYLE: Record<string, { size: number; prio: number; minZ: number; upper?: boolean }> = {
@@ -258,6 +284,9 @@ function addNames(cand: Cand[], tiles: Placed[], f: Frame, pal: Palette, o: MapO
       for (const l of p.t.names) {
         const minZ = LINE_LABEL_Z[l.k];
         if (minZ === undefined || z < minZ || (o.mode === 'terrain' && l.k !== 'river')) continue;
+        // a line that lies wholly outside the picture can carry no name in it
+        const bb = lineBox(l.p), lx0 = p.tx * p.size - f.ox, ly0 = p.ty * p.size - f.oy;
+        if (lx0 + bb[2] * p.scale < 0 || lx0 + bb[0] * p.scale > w || ly0 + bb[3] * p.scale < 0 || ly0 + bb[1] * p.scale > h) continue;
         const nm = l.t.name || l.t['name:en'] ? nameLines(l.t, o.lang) : { text: l.ref ?? '', sub: '' };
         if (!nm.text) continue;
         // the stretch of the line that is in view, from its middle
@@ -324,8 +353,8 @@ export function renderMap(cv: HTMLCanvasElement, w: number, h: number, view: Vie
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   const pal = paletteFor(o.mode, o.light);
   const z = view.z;
-  const W = 256 * 2 ** z;
-  const f: Frame = { W, ox: ((view.lon + 180) / 360) * W - w / 2, oy: merc(view.lat) * W - h / 2, w, h, z };
+  const { W, ox, oy } = sceneOrigin(view, w, h);
+  const f: Frame = { W, ox, oy, w, h, z };
   const rmode = o.mode === 'satellite' || o.mode === 'terrain' ? o.mode : null;
   const raster = rmode !== null;
   g.fillStyle = raster ? pal.bg : pal.water;
@@ -376,6 +405,28 @@ export function renderMap(cv: HTMLCanvasElement, w: number, h: number, view: Vie
   return { busy, failed: cov.failed && !cov.exact.length, credit: rmode ? rasterCredit(rmode) : '' };
 }
 
+const stacks = new Map<string, { stack: string; done: boolean }>();
+/** The font list of a text, worked out once (it only depends on the scripts in the text); the faces it needs are asked for until they are here. */
+function stackFor(text: string): string {
+  let e = stacks.get(text);
+  if (!e) { if (stacks.size > 4000) stacks.clear(); e = { stack: fontStack(text), done: false }; stacks.set(text, e); }
+  if (!e.done) e.done = !needFonts(text);
+  return e.stack;
+}
+const widths = new Map<string, number>();
+// a face that has just arrived changes the width of every text written in it
+onFontLoad(() => { widths.clear(); });
+/** The width of a text in a font: measured once, since the same names are laid out again at every picture. */
+function textWidth(g: CanvasRenderingContext2D, font: string, text: string): number {
+  const key = `${font}|${text}`;
+  let w = widths.get(key);
+  if (w === undefined) {
+    if (widths.size > 6000) widths.clear();
+    g.font = font; w = Math.max(g.measureText(text).width, 0); widths.set(key, w);
+  }
+  return w;
+}
+
 export function drawLabels(g: CanvasRenderingContext2D, cand: Cand[], w: number, h: number, _o: Pick<MapOpts, 'mode' | 'lang' | 'labels' | 'light' | 'font' | 'dpr'>, pal: Palette) {
   cand.sort((a, b) => b.prio - a.prio);
   const placed: [number, number, number, number][] = [];
@@ -387,13 +438,10 @@ export function drawLabels(g: CanvasRenderingContext2D, cand: Cand[], w: number,
     if (count > 140) break;
     const main = c.upper ? c.text.toUpperCase() : c.text;
     // the typeface follows the script of the text: Instrument Sans for Latin, a Noto face for any other script
-    const stack = fontStack(main + c.sub);
-    needFonts(main + c.sub);
+    const stack = stackFor(main + c.sub);
     const wt = c.prio >= 70 ? 600 : 500;
-    g.font = `${wt} ${c.size}px ${stack}`;
-    const tw = Math.max(g.measureText(main).width, 0);
-    let sw = 0;
-    if (c.sub) { g.font = `400 ${c.size - 1.5}px ${stack}`; sw = g.measureText(c.sub).width; }
+    const tw = textWidth(g, `${wt} ${c.size}px ${stack}`, main);
+    const sw = c.sub ? textWidth(g, `400 ${c.size - 1.5}px ${stack}`, c.sub) : 0;
     const bw = Math.max(tw, sw) + 6, bh = c.size * (c.sub ? 2.5 : 1.35);
     const rot = c.angle ? Math.abs(Math.sin(c.angle)) : 0;
     const ew = bw * (1 - rot) + bh * rot, eh = bh * (1 - rot) + bw * rot;

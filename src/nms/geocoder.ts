@@ -16,6 +16,8 @@ export interface Hit {
 export interface NmsIo {
   /** Nominatim search. `q` is the text; the other parameters are added by the geocoder. */
   nominatim(q: string, lang: NameLang, o?: { polygon?: boolean; limit?: number }): Promise<Hit[]>;
+  /** One OpenStreetMap object by id, with its outline in full detail (Nominatim's lookup). Optional: without it the outline of the search is used. */
+  lookup?(osmType: string, osmId: number, lang: NameLang): Promise<Hit[]>;
   overpass(ql: string): Promise<OvResult>;
 }
 
@@ -201,14 +203,22 @@ export async function resolvePlace(raw: string, lang: NameLang, io: NmsIo): Prom
   if (!h) return null;
   const lat = Number(h.lat), lon = Number(h.lon);
   let bbox = bboxOf(h, lat, lon);
-  const o = readOutline(h.geojson);
+  let o = readOutline(h.geojson);
+  // A search answers with a simplified outline. The outline of a district, a city or a small province is asked for again at full detail, so that its border keeps its shape however far the map is zoomed in.
+  if (o && io.lookup && h.osm_id && h.osm_type && Math.max(o.main[2] - o.main[0], o.main[3] - o.main[1]) <= 1.5) {
+    try {
+      const full = readOutline((await io.lookup(h.osm_type, Number(h.osm_id), lang))[0]?.geojson);
+      if (full && full.rings.reduce((n, r) => n + r.length, 0) > o.rings.reduce((n, r) => n + r.length, 0)) o = full;
+    } catch { /* the simplified outline stays */ }
+  }
   if (o) bbox = o.main;
+  const cat = h.category ?? h.class;
   const parts = (h.display_name ?? '').split(',').map((x) => x.trim()).filter(Boolean);
   const pick = (x: string) => { const p = x.split('/').map((y) => y.trim()).filter(Boolean); return lang === 'zh-Hant' && p.length > 1 ? p[p.length - 1] : p[0] ?? x; };
   const name = pick(hitName(h, lang) || parts[0] || raw);
   const country = parts.length > 1 ? pick(parts[parts.length - 1]) : '';
   const label = country && country !== name ? `${name}, ${country}` : name;
-  return { query: raw, name, label, lat, lon, bbox, kind: h.addresstype || h.type || 'place', outline: o?.rings, source: 'osm' };
+  return { query: raw, name, label, lat, lon, bbox, kind: h.addresstype || h.type || 'place', outline: o?.rings, admin: o && (cat === 'boundary' || cat === 'place') ? true : undefined, source: 'osm' };
 }
 
 /** Looks a text up: a road when it is one, otherwise a place. A road that cannot be found falls back to the place Nominatim knows. */

@@ -3,13 +3,13 @@
 // bigger picture of the same samples. Double-click, or the reset button, brings back the window the module asked for.
 import { useMemo, useRef, useState } from 'react';
 import { samplePlot, type EquationData, type Plot } from '../core/equation';
-import { EquationPlot } from './EquationPlot';
+import { DETAIL_H, DETAIL_PAD, DETAIL_W, EquationPlot } from './EquationPlot';
 import { GraphTools, svgPoint, useGraphGestures } from './useGraphGestures';
 import { fitEqual } from '../core/graphing/sample';
 
 interface Win { xMin: number; xMax: number; yMin: number; yMax: number }
-// the geometry of EquationPlot's full-size view
-const W = 720, H = 440, PAD = { l: 52, r: 16, t: 14, b: 30 };
+// the geometry of EquationPlot's full-size view: a square frame for the curves
+const W = DETAIL_W, H = DETAIL_H, PAD = DETAIL_PAD;
 const IW = W - PAD.l - PAD.r, IH = H - PAD.t - PAD.b;
 
 export function PlotView({ plot }: { plot: Plot }) {

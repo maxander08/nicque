@@ -1,11 +1,10 @@
 // The 3D graph of the Calculus Engine: surfaces z = ƒ(x, y) on a grid, drawn as depth-sorted quads in an orthographic view.
-// It is plain SVG, so the labels use the NES Mono class (never a chart library's font), a switch back to 2D just unmounts it
+// It is plain SVG (it carries no text at all, so no chart library's font is involved), a switch back to 2D just unmounts it
 // (nothing is left running), and a gap in the data (a pole, a square root of a negative) stays a gap instead of being joined up.
 // The full-size view turns, pans and zooms (see useGraphGestures); the one on the module's face is a still picture.
 import { memo, useMemo, useRef, useState } from 'react';
 import type { SurfaceSet } from '../core/multivar';
 import { CURVE_COLORS } from './EquationPlot';
-import { fmtNum } from '../core/util';
 import { tr } from '../i18n';
 import { useStore } from '../state/store';
 import { GraphTools, clampZoom, svgPoint, useGraphGestures } from './useGraphGestures';
@@ -16,15 +15,52 @@ export interface Cam { az: number; el: number; zoom: number; ox: number; oy: num
 export const CAM0: Cam = { az: -0.62, el: 0.5, zoom: 1, ox: 0, oy: 0 };
 export const clampEl = (e: number) => Math.max(-1.5, Math.min(1.5, e));
 
-function project(surf: SurfaceSet, cam: Cam, W: number, H: number, step: number) {
-  const { xMin, xMax, yMin, yMax, zMin, zMax, nx, ny } = surf;
+/** How the picture is placed in its frame: scaled about the middle of the frame by `k`, then moved by (dx, dy). */
+interface Fit { k: number; dx: number; dy: number }
+const NOFIT: Fit = { k: 1, dx: 0, dy: 0 };
+
+/** The projection of the box of the surface (x, y, z) to the frame, for a camera. */
+function projector(surf: SurfaceSet, cam: Cam, W: number, H: number, fit: Fit) {
+  const { xMin, xMax, yMin, yMax, zMin, zMax } = surf;
   const ca = Math.cos(cam.az), sa = Math.sin(cam.az), ce = Math.cos(cam.el), se = Math.sin(cam.el);
   const scale = Math.min(W, H) * 0.34 * cam.zoom;
-  const P = (x: number, y: number, z: number): [number, number, number] => {
+  return (x: number, y: number, z: number): [number, number, number] => {
     const u = ((x - xMin) / (xMax - xMin)) * 2 - 1, v = ((y - yMin) / (yMax - yMin)) * 2 - 1, w = (((z - zMin) / (zMax - zMin)) * 2 - 1) * 0.8;
     const x1 = u * ca - v * sa, y1 = u * sa + v * ca;
-    return [W / 2 + cam.ox + x1 * scale, H / 2 + cam.oy - (y1 * se + w * ce) * scale * 1.05 + scale * 0.05, y1 * ce - w * se];
+    const rx = x1 * scale, ry = -(y1 * se + w * ce) * scale * 1.05 + scale * 0.05;
+    return [W / 2 + rx * fit.k + fit.dx + cam.ox, H / 2 + ry * fit.k + fit.dy + cam.oy, y1 * ce - w * se];
   };
+}
+
+/**
+ * Where to put the graph so that it is centred in its frame: the box that holds everything that is drawn (the surfaces and the three axes), seen from the
+ * starting camera, is moved to the middle of the frame and scaled to fill it. It does not depend on what the surface looks like, so it is the same for a flat
+ * plane and a tall wave, and the picture turns about that fixed centre when it is rotated.
+ */
+function fitOf(surf: SurfaceSet, W: number, H: number): Fit {
+  const P = projector(surf, CAM0, W, H, NOFIT);
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  const add = (q: [number, number, number]) => { if (q[0] < x0) x0 = q[0]; if (q[0] > x1) x1 = q[0]; if (q[1] < y0) y0 = q[1]; if (q[1] > y1) y1 = q[1]; };
+  const { xMin, xMax, yMin, yMax, zMin, zMax, nx, ny } = surf;
+  add(P(xMin, yMin, zMin)); add(P(xMax, yMin, zMin)); add(P(xMin, yMax, zMin)); add(P(xMin, yMin, zMax));
+  const sx = Math.max(1, Math.floor(nx / 24)), sy = Math.max(1, Math.floor(ny / 24));
+  for (const sf of surf.surfaces) {
+    for (let j = 0; j < ny; j += sy) for (let i = 0; i < nx; i += sx) {
+      const z = sf.z[j * nx + i];
+      if (Number.isNaN(z)) continue;
+      add(P(xMin + ((xMax - xMin) * i) / (nx - 1), yMin + ((yMax - yMin) * j) / (ny - 1), z));
+    }
+  }
+  const bw = x1 - x0, bh = y1 - y0;
+  if (!(bw > 0) || !(bh > 0) || !Number.isFinite(bw + bh)) return NOFIT;
+  const k = Math.max(0.4, Math.min(1.8, 0.88 * Math.min(W / bw, H / bh)));
+  // the middle of the box, after the scaling about the middle of the frame, goes to the middle of the frame
+  return { k, dx: -((x0 + x1) / 2 - W / 2) * k, dy: -((y0 + y1) / 2 - H / 2) * k };
+}
+
+function project(surf: SurfaceSet, cam: Cam, W: number, H: number, step: number, fit: Fit) {
+  const { xMin, xMax, yMin, yMax, zMin, zMax, nx, ny } = surf;
+  const P = projector(surf, cam, W, H, fit);
   const quads: Quad[] = [];
   surf.surfaces.forEach((sf, si) => {
     const color = CURVE_COLORS[si % CURVE_COLORS.length];
@@ -52,14 +88,16 @@ export const Surface3D = memo(function Surface3D({ surf, detail = false }: { sur
   // On the node the drawing is square and fitted, never stretched: 'meet' keeps a 3D graph the shape it has, whatever the shape of the node
   const W = detail ? 720 : 100, H = detail ? 440 : 100;
   const step = Math.max(1, Math.ceil(surf.nx / (detail ? 100 : 40)));
-  const { quads, P } = useMemo(() => project(surf, cam, W, H, step), [surf, cam, W, H, step]);
-  const fs = detail ? 11 : 5.5;
+  // the graph is centred in its frame (see fitOf), on the node and in the full-size window
+  const fit = useMemo(() => fitOf(surf, W, H), [surf, W, H]);
+  const { quads, P } = useMemo(() => project(surf, cam, W, H, step, fit), [surf, cam, W, H, step, fit]);
+  // the three axes are drawn as plain lines: no letters and no numbers on them
   const axis = useMemo(() => {
     const o = P(surf.xMin, surf.yMin, surf.zMin);
     const ends = [
-      { n: 'x', a: P(surf.xMax, surf.yMin, surf.zMin), lo: surf.xMin, hi: surf.xMax },
-      { n: 'y', a: P(surf.xMin, surf.yMax, surf.zMin), lo: surf.yMin, hi: surf.yMax },
-      { n: 'z', a: P(surf.xMin, surf.yMin, surf.zMax), lo: surf.zMin, hi: surf.zMax },
+      { n: 'x', a: P(surf.xMax, surf.yMin, surf.zMin) },
+      { n: 'y', a: P(surf.xMin, surf.yMax, surf.zMin) },
+      { n: 'z', a: P(surf.xMin, surf.yMin, surf.zMax) },
     ];
     return { o, ends };
   }, [P, surf]);
@@ -88,9 +126,6 @@ export const Surface3D = memo(function Surface3D({ surf, detail = false }: { sur
         {axis.ends.map((e) => (
           <g key={e.n}>
             <line x1={axis.o[0]} y1={axis.o[1]} x2={e.a[0]} y2={e.a[1]} stroke="#8a8a8a" strokeOpacity={0.7} strokeWidth={1} vectorEffect="non-scaling-stroke" />
-            <text className="nes-t" x={e.a[0] + 3} y={e.a[1] - 2} fontSize={fs}>{e.n}</text>
-            {detail && <text className="nes-t" x={e.a[0] + 3} y={e.a[1] + fs} fontSize={fs - 1} fill="#8a8a8a">{fmtNum(e.hi, 2)}</text>}
-            {detail && <text className="nes-t" x={axis.o[0] + (e.a[0] < axis.o[0] ? -3 : 3)} y={axis.o[1] + fs + (e.n === 'z' ? 0 : 2)} fontSize={fs - 1} fill="#8a8a8a" textAnchor={e.a[0] < axis.o[0] ? 'end' : 'start'}>{e.n === 'z' ? '' : fmtNum(e.lo, 2)}</text>}
           </g>
         ))}
       </g>

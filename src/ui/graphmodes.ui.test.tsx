@@ -7,7 +7,7 @@ import * as A from '../core/algebra';
 import * as R from '../core/algebra/rational';
 import { buildOde, buildParametric, buildRelation, buildSequence } from '../core/graphing/build';
 import type { Plot } from '../core/equation';
-import { EquationPlot } from './EquationPlot';
+import { DETAIL_H, DETAIL_PAD, DETAIL_W, EquationPlot } from './EquationPlot';
 import { PlotView } from './PlotView';
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
@@ -83,7 +83,9 @@ describe('PlotView redraws a graph from its mathematics', () => {
     const m = mount();
     await act(async () => m.root.render(<PlotView plot={spy} />));
     const w = seen!;
-    expect((w.xMax - w.xMin) / (w.yMax - w.yMin)).toBeCloseTo(652 / 396, 6);
+    // the full-size frame's plot area is square (DETAIL_W−pads × DETAIL_H−pads), so equal axes give a 1:1 window
+    const aspect = (DETAIL_W - DETAIL_PAD.l - DETAIL_PAD.r) / (DETAIL_H - DETAIL_PAD.t - DETAIL_PAD.b);
+    expect((w.xMax - w.xMin) / (w.yMax - w.yMin)).toBeCloseTo(aspect, 6);
     await m.done();
   });
 });
