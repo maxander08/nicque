@@ -8,7 +8,7 @@
 import { clamp, orthographic, type Place } from '../core/geo';
 import type { Lang } from '../i18n';
 import { worldBase, worldCities, worldCountries, worldFeatures } from './base';
-import { drawLabels, type Cand } from './render';
+import { drawLabels, twoLines, type Cand } from './render';
 import { terrainTile, tileFailed, tileImage, satelliteSource, TERRAIN_SOURCE, rasterCredit } from './raster';
 import { ACCENT, paletteFor, type Mode } from './style';
 
@@ -17,7 +17,8 @@ export interface GlobeFacing { lat: number; lon: number; k: number }
 export interface GlobeStatus { busy: boolean; credit: string }
 
 const INK = '255,255,255';
-const TW = 1024, TH = 512;
+// the texture of the planet: 2048 × 1024 (about 0.18° a pixel), twice what it was, so that coasts stay sharp when the globe is zoomed in
+const TW = 2048, TH = 1024;
 
 interface Tex { canvas: HTMLCanvasElement; data: Uint32Array | null; version: number; done: boolean; have: number }
 const textures = new Map<string, Tex>();
@@ -95,15 +96,19 @@ const pix = (t: Tex): Uint32Array => {
   return t.data;
 };
 
-let scratch: HTMLCanvasElement | null = null;
+/** The last sphere painted on a canvas: a globe that only has its marker pulsing re-uses it instead of looking every pixel up again. */
+const painted = new WeakMap<HTMLCanvasElement, { key: string; img: HTMLCanvasElement }>();
 
 /** Paints the sphere of a filled mode: every pixel looked up in the texture. */
-function paintSphere(g: CanvasRenderingContext2D, tex: Tex, cx: number, cy: number, R: number, f: GlobeFacing, dpr: number) {
-  const size = Math.max(2, Math.min(Math.ceil(R * 2 * dpr), 560));
+function paintSphere(g: CanvasRenderingContext2D, tex: Tex, cx: number, cy: number, R: number, f: GlobeFacing, dpr: number, owner: HTMLCanvasElement, mode: Mode) {
+  const size = Math.max(2, Math.min(Math.ceil(R * 2 * dpr), 900));
+  const key = `${mode}|${tex.version}|${size}|${f.lat.toFixed(3)}|${f.lon.toFixed(3)}`;
+  const prev = painted.get(owner);
+  if (prev && prev.key === key) { g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(prev.img, cx - R, cy - R, R * 2, R * 2); return; }
   const r = size / 2;
-  scratch ??= document.createElement('canvas');
-  if (scratch.width !== size || scratch.height !== size) { scratch.width = size; scratch.height = size; }
-  const sg = scratch.getContext('2d', { willReadFrequently: true })!;
+  const mine = prev?.img ?? document.createElement('canvas');
+  if (mine.width !== size || mine.height !== size) { mine.width = size; mine.height = size; }
+  const sg = mine.getContext('2d', { willReadFrequently: true })!;
   const img = sg.createImageData(size, size);
   const out = new Uint32Array(img.data.buffer);
   const src = pix(tex);
@@ -128,8 +133,9 @@ function paintSphere(g: CanvasRenderingContext2D, tex: Tex, cx: number, cy: numb
     }
   }
   sg.putImageData(img, 0, 0);
+  painted.set(owner, { key, img: mine });
   g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
-  g.drawImage(scratch, cx - R, cy - R, R * 2, R * 2);
+  g.drawImage(mine, cx - R, cy - R, R * 2, R * 2);
 }
 
 export function drawGlobe(cv: HTMLCanvasElement, w: number, h: number, f: GlobeFacing, o: GlobeOpts, t: number, dpr: number): GlobeStatus {
@@ -158,7 +164,7 @@ export function drawGlobe(cv: HTMLCanvasElement, w: number, h: number, f: GlobeF
       gr.addColorStop(0, mode === 'night' ? 'rgba(70,150,210,.45)' : 'rgba(120,170,230,.4)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
       g.fillStyle = gr; g.beginPath(); g.arc(cx, cy, R * 1.08, 0, Math.PI * 2); g.fill();
     }
-    paintSphere(g, tex, cx, cy, R, f, dpr);
+    paintSphere(g, tex, cx, cy, R, f, dpr, cv, mode);
   }
   g.save();
   g.beginPath(); g.arc(cx, cy, R, 0, Math.PI * 2); g.clip();
@@ -235,10 +241,13 @@ export function drawGlobe(cv: HTMLCanvasElement, w: number, h: number, f: GlobeF
       if ((ft.kind === 's' || ft.kind === 'g') && f.k < 1.6) continue;
       cand.push({ text: lab(ft.en, ft.hans, ft.hant), sub: '', x: p.x, y: p.y + (ft.kind === 'r' ? 10 : 0), size: ft.kind === 'o' ? 11 : 10, prio: ft.kind === 'o' ? 60 : 30, color: water ? (mode === 'night' ? '#6fb4dd' : wire ? 'rgba(160,200,230,.8)' : '#8fb6d4') : dim, upper: ft.kind === 'o' && o.lang === 'en' });
     }
+    // the countries: at the middle of each country (never at its capital), in English and in the country's own script
     if (f.k >= 1.2) for (const c of worldCountries()) {
+      if ((c.rank ?? 5) > (f.k < 1.6 ? 3 : f.k < 2.2 ? 5 : 9)) continue;
       const p = P(c.lat, c.lon);
       if (p.z < 0.3) continue;
-      cand.push({ text: lab(c.name, c.hans, c.hant), sub: '', x: p.x, y: p.y, size: 10, prio: 50, color: col, upper: o.lang === 'en' });
+      const nm = twoLines(lab(c.name, c.hans, c.hant), c.local, c.name, o.lang);
+      cand.push({ text: nm.text, sub: nm.sub, x: p.x, y: p.y, size: 10, prio: 50 - (c.rank ?? 5) * 0.5, color: col, upper: o.lang === 'en' });
     }
     if (f.k >= 2.6) for (const c of worldCities()) {
       if (c.pop < (f.k >= 5 ? 5e5 : 2e6)) break;

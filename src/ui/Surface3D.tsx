@@ -49,10 +49,11 @@ export const Surface3D = memo(function Surface3D({ surf, detail = false }: { sur
   useStore((s) => s.settings.language); // the accessible graph title changes with the interface language
   const [cam, setCam] = useState<Cam>(CAM0);
   const svgRef = useRef<SVGSVGElement>(null);
-  const W = detail ? 720 : 120, H = detail ? 440 : 88;
+  // On the node the drawing is square and fitted, never stretched: 'meet' keeps a 3D graph the shape it has, whatever the shape of the node
+  const W = detail ? 720 : 100, H = detail ? 440 : 100;
   const step = Math.max(1, Math.ceil(surf.nx / (detail ? 100 : 40)));
   const { quads, P } = useMemo(() => project(surf, cam, W, H, step), [surf, cam, W, H, step]);
-  const fs = detail ? 11 : 6;
+  const fs = detail ? 11 : 5.5;
   const axis = useMemo(() => {
     const o = P(surf.xMin, surf.yMin, surf.zMin);
     const ends = [
@@ -78,7 +79,7 @@ export const Surface3D = memo(function Surface3D({ surf, detail = false }: { sur
   }, detail);
   const title = surf.surfaces.map((s) => `z = ${s.expr}`).join(' ; ');
   const svg = (
-    <svg ref={svgRef} className={`art eqplot surf3d nes-graph${detail ? ' gv' : ''}`} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio={detail ? 'xMidYMid meet' : 'none'} role="img" aria-label={tr('3D graph of {title}', { title })} data-i18n-exempt="math"
+    <svg ref={svgRef} className={`art eqplot surf3d nes-graph${detail ? ' gv' : ''}`} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid meet" role="img" aria-label={tr('3D graph of {title}', { title })} data-i18n-exempt="math"
       tabIndex={detail ? 0 : undefined} data-interactive={detail ? '' : undefined}>
       <title>{title}</title>
       <defs><clipPath id={`s3clip-${detail ? 'd' : 'n'}`}><rect x="0" y="0" width={W} height={H} /></clipPath></defs>

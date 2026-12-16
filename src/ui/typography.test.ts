@@ -20,7 +20,19 @@ describe('Chinese typography policy', () => {
   it('names no Chinese typeface other than Noto Sans SC / TC anywhere in the source', () => {
     for (const f of styleFiles) {
       const text = readFileSync(f, 'utf8');
-      for (const bad of FORBIDDEN) expect(text.includes(bad), `${f} mentions “${bad}”`).toBe(false);
+      for (const bad of FORBIDDEN) {
+        // "Noto Serif" forbids the Chinese serif faces (SC/TC/CJK/…); Noto Serif Tibetan is a
+        // different script's only Noto face and is not a Chinese typeface. The map's script
+        // router (nms/fonts.ts) may name JP/KR for their own scripts only — kana and Hangul —
+        // because fontStack still pins any Chinese text to Noto Sans SC / TC.
+        const router = f.endsWith(join('nms', 'fonts.ts'));
+        const hit = bad === 'Noto Serif'
+          ? /Noto Serif(?! Tibetan)\b/.test(text)
+          : router && (bad === 'Noto Sans JP' || bad === 'Noto Sans KR')
+            ? false
+            : text.includes(bad);
+        expect(hit, `${f} mentions “${bad}”`).toBe(false);
+      }
     }
   });
 

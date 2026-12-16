@@ -9,6 +9,7 @@ import { getLang, tr } from '../i18n';
 import { useStore } from '../state/store';
 import { drawGlobe, type GlobeFacing } from '../nms/globe';
 import { renderMap, type MapStatus } from '../nms/render';
+import { onFontLoad } from '../nms/fonts';
 import { onRasterLoad } from '../nms/raster';
 import { isMode, type Mode } from '../nms/style';
 import { onTileLoad } from '../nms/tiles';
@@ -28,6 +29,24 @@ function useSize() {
     return () => ro.disconnect();
   }, []);
   return [ref, size] as const;
+}
+
+/** Whether the element is on screen (with a margin). A map or globe that is scrolled or panned out of view does not draw, so a workspace of a hundred of them
+ *  costs what the few in view cost; `onShow` draws it again when it comes back. */
+function useVisible(ref: React.RefObject<HTMLElement | null>, onShow: () => void) {
+  const vis = useRef(typeof IntersectionObserver === 'undefined');
+  const cb = useRef(onShow);
+  cb.current = onShow;
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    const io = new IntersectionObserver((es) => {
+      for (const e of es) { const was = vis.current; vis.current = e.isIntersecting; if (e.isIntersecting && !was) cb.current(); }
+    }, { rootMargin: '200px' });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [ref]);
+  return vis;
 }
 
 // ---- Map -----------------------------------------------------------------------------------------------------------------------
@@ -59,24 +78,26 @@ export function MapView({ place, fit = true, zoom = 16, marker = true, style = '
 
   // NMS draws the picture; it is drawn again when the view, the mode or the language changes and when data or imagery arrives.
   const redraw = useRef<() => void>(() => undefined);
+  const visible = useRef<{ current: boolean }>({ current: true });
   redraw.current = () => {
     const c = cv.current;
-    if (!c || !v || !sized) return;
+    if (!c || !v || !sized || !visible.current.current) return;
     let st: MapStatus;
     try { st = renderMap(c, size.w, size.h, v, { mode, lang, labels, light: style === 'light', font: fontOf(ref.current), dpr: Math.min(2, window.devicePixelRatio || 1) }); } catch { st = { busy: false, failed: true, credit: '' }; } // a canvas that cannot draw leaves the pin and the highlight in place
     setStatus((p) => (p.busy === st.busy && p.credit === st.credit && p.failed === st.failed ? p : st));
   };
   const frame = useRef(0);
   const schedule = useCallback(() => { if (frame.current) return; frame.current = requestAnimationFrame(() => { frame.current = 0; redraw.current(); }); }, []);
+  visible.current = useVisible(ref, schedule);
   useEffect(() => { schedule(); }, [schedule, v?.lat, v?.lon, v?.z, size.w, size.h, mode, lang, labels, style]);
   useEffect(() => {
-    const a = onTileLoad(schedule), b = onRasterLoad(schedule);
-    return () => { a(); b(); if (frame.current) cancelAnimationFrame(frame.current); frame.current = 0; };
+    const a = onTileLoad(schedule), b = onRasterLoad(schedule), c = onFontLoad(schedule);
+    return () => { a(); b(); c(); if (frame.current) cancelAnimationFrame(frame.current); frame.current = 0; };
   }, [schedule]);
   // While data is still on its way the picture is asked again now and then, so that a name or a street that arrives is never left out.
   useEffect(() => {
     if (!status.busy) return;
-    const t = setInterval(schedule, 700);
+    const t = setInterval(() => { if (visible.current.current) schedule(); }, 700);
     return () => clearInterval(t);
   }, [status.busy, schedule]);
 
@@ -184,6 +205,8 @@ export function GlobeView({ place, borders = true, grid = true, marker = true, s
   langRef.current = lang;
   useEffect(() => { dirty.current = true; }, [mode, labels, lang, borders, grid, marker]);
   useEffect(() => onRasterLoad(() => { dirty.current = true; }), []);
+  useEffect(() => onFontLoad(() => { dirty.current = true; }), []);
+  const onScreen = useVisible(ref, () => { dirty.current = true; });
 
   // A new place: turn to face it (an area is looked at from further away than a point).
   useEffect(() => {
@@ -199,6 +222,7 @@ export function GlobeView({ place, borders = true, grid = true, marker = true, s
     const frame = (now: number) => {
       raf = requestAnimationFrame(frame);
       const dt = Math.min(64, now - last); last = now;
+      if (!onScreen.current) return; // out of view: nothing is drawn, nothing is turned
       const f = facing.current, g = goal.current;
       if (g) {
         const dl = ((g.lon - f.lon + 540) % 360) - 180;
@@ -208,7 +232,7 @@ export function GlobeView({ place, borders = true, grid = true, marker = true, s
       }
       if (opts.current.spin && !drag.current && !goal.current) { f.lon = wrapLon(f.lon + dt * 0.012); dirty.current = true; }
       // The marker pulses while it faces us, so the picture is redrawn a few times a second even at rest.
-      if (opts.current.place && opts.current.marker !== false && now - pulsed > 66) { dirty.current = true; pulsed = now; }
+      if (opts.current.place && opts.current.marker !== false && now - pulsed > (interactive ? 66 : 90)) { dirty.current = true; pulsed = now; }
       if (dirty.current && cv.current) {
         dirty.current = false;
         const o = opts.current;
@@ -220,7 +244,7 @@ export function GlobeView({ place, borders = true, grid = true, marker = true, s
     };
     raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);
-  }, [size.w, size.h]);
+  }, [size.w, size.h, interactive, onScreen]);
 
   const radius = () => (Math.min(size.w, size.h) / 2 - 3) * facing.current.k;
   const turn = (e: React.PointerEvent<HTMLDivElement>) => {

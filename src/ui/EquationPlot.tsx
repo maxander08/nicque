@@ -34,7 +34,8 @@ function pathFor(ys: (number | null)[], plot: Plot, X: (x: number) => number, Y:
  * the compact version drawn inside a node shows just the curves on dimmed gray axes.
  */
 export function EquationPlot({ plot, detail = false, className }: { plot: Plot; detail?: boolean; className?: string }) {
-  const W = detail ? 720 : 120, H = detail ? 440 : 88;
+  // On the node the drawing is square (and fitted, never stretched: 'meet'), so a graph is the same shape whatever the shape of the node
+  const W = detail ? 720 : 100, H = detail ? 440 : 100;
   const pad = detail ? { l: 52, r: 16, t: 14, b: 30 } : { l: 2, r: 2, t: 3, b: 3 };
   const iw = W - pad.l - pad.r, ih = H - pad.t - pad.b;
   const X = (x: number) => pad.l + ((x - plot.xMin) / (plot.xMax - plot.xMin)) * iw;
@@ -51,7 +52,7 @@ export function EquationPlot({ plot, detail = false, className }: { plot: Plot; 
   const axisProps = { stroke: AXIS, strokeOpacity: AXIS_OPACITY, strokeWidth: 1, vectorEffect: 'non-scaling-stroke' as const };
 
   return (
-    <svg className={className ?? 'art eqplot'} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio={detail ? 'xMidYMid meet' : 'none'} role="img" aria-label={tr('Graph of {title}', { title })} data-i18n-exempt="math">
+    <svg className={className ?? 'art eqplot'} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid meet" role="img" aria-label={tr('Graph of {title}', { title })} data-i18n-exempt="math">
       <title>{title}</title>
       <defs><clipPath id={clipId}><rect x={pad.l} y={pad.t} width={iw} height={ih} /></clipPath></defs>
       {detail && <rect x={pad.l} y={pad.t} width={iw} height={ih} fill="none" stroke={AXIS} strokeOpacity={0.18} />}

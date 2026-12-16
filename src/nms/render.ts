@@ -1,14 +1,17 @@
-// NMS — the map renderer. Draws one view of the world (centre, zoom) on a canvas, in the style of a mode, from NMS's own layers: the baked world
-// base, the vector tiles of OpenStreetMap data, and the raster layers of satellite and terrain. Names are written in the interface language, with
-// the name in the place's own language under it where that differs. The renderer draws; the Map node (PlaceViews.tsx) owns the view, the pin and
-// the highlight of a road or an area, which it lays over this canvas in the accent colour.
+// NMS — the map renderer. Draws one view of the world (centre, zoom) on a canvas, in the style of a mode, from NMS's own layers: the baked world base (which
+// is there at once, before any data has arrived), the OpenStreetMap vector tiles (see tiles.ts: z 0–14, drawn bigger above that, so streets stay sharp at any
+// zoom) and the raster layers of satellite and terrain. Every name is written in two lines: the name in the interface language (English by default) and,
+// under it, the name in the place's own script (Xi'an / 西安, Riyadh / الرياض). The renderer draws; the Map node (PlaceViews.tsx) owns the view, the pin and the
+// highlight of a road or an area, which it lays over this canvas in the accent colour.
 import { clamp } from '../core/geo';
 import type { Lang } from '../i18n';
 import { worldBase, worldCities, worldCountries, worldFeatures, type Line as BaseLine } from './base';
+import { fontStack, needFonts } from './fonts';
+import { fold } from './script';
 import { localName, pickName, type Tags } from './names';
 import { drawRaster, rasterCredit } from './raster';
 import { paletteFor, type Mode, type Palette } from './style';
-import { getTile, levelFor, peekTile, type Level, type NmsTile, type LineKind } from './tiles';
+import { dataZoom, getTile, peekTile, tilePath, tileState, type LineKind, type PolyKind, type VTile } from './tiles';
 
 export interface MapOpts { mode: Mode; lang: Lang; labels: boolean; light: boolean; font: string; dpr: number }
 export interface MapStatus { busy: boolean; failed: boolean; credit: string }
@@ -20,29 +23,39 @@ interface Frame { W: number; ox: number; oy: number; w: number; h: number; z: nu
 const px = (f: Frame, lon: number) => ((lon + 180) / 360) * f.W - f.ox;
 const py = (f: Frame, lat: number) => merc(lat) * f.W - f.oy;
 
-/** The world ring list as a path (lon/lat flat arrays), drawn at the world offset `shift` pixels. */
-function tracePoly(g: CanvasRenderingContext2D, f: Frame, rings: ArrayLike<number>[], shift: number) {
-  for (const r of rings) {
-    // cull rings that are entirely outside of the view
-    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
-    for (let i = 0; i < r.length; i += 2) { const x = px(f, r[i]) + shift, y = py(f, r[i + 1]); if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
-    if (x1 < 0 || x0 > f.w || y1 < 0 || y0 > f.h) continue;
-    for (let i = 0; i < r.length; i += 2) { const x = px(f, r[i]) + shift, y = py(f, r[i + 1]); if (i === 0) g.moveTo(x, y); else g.lineTo(x, y); }
-    g.closePath();
-  }
+// ---- the baked base --------------------------------------------------------------------------------------------------------------------
+
+const boxes = new WeakMap<ArrayLike<number>, [number, number, number, number]>();
+function boxOf(r: ArrayLike<number>): [number, number, number, number] {
+  let b = boxes.get(r);
+  if (b) return b;
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (let i = 0; i < r.length; i += 2) { const x = r[i], y = r[i + 1]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  b = [x0, y0, x1, y1];
+  boxes.set(r, b);
+  return b;
 }
-function traceLines(g: CanvasRenderingContext2D, f: Frame, lines: ArrayLike<number>[], shift: number) {
-  for (const r of lines) {
-    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
-    for (let i = 0; i < r.length; i += 2) { const x = px(f, r[i]) + shift, y = py(f, r[i + 1]); if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
-    if (x1 < 0 || x0 > f.w || y1 < 0 || y0 > f.h) continue;
-    let pen = false;
+/** Is the lon/lat box of a ring in view (at the world offset `shift`)? Decided from its corners, without touching its points. */
+function inView(f: Frame, r: ArrayLike<number>, shift: number): boolean {
+  const b = boxOf(r);
+  const xa = px(f, b[0]) + shift, xb = px(f, b[2]) + shift, ya = py(f, b[3]), yb = py(f, b[1]);
+  return !(xb < -4 || xa > f.w + 4 || yb < -4 || ya > f.h + 4);
+}
+
+/** A path of the base layer. Points closer than half a pixel to the last one are left out: a world outline at zoom 2 does not need 100 000 points. */
+function trace(g: CanvasRenderingContext2D, f: Frame, rings: ArrayLike<number>[], shift: number, close: boolean) {
+  for (const r of rings) {
+    if (!inView(f, r, shift)) continue;
+    let lx = 0, ly = 0, pen = false;
     for (let i = 0; i < r.length; i += 2) {
       // lines of the baked layer that jump across the antimeridian are cut there
-      if (i > 0 && Math.abs(r[i] - r[i - 2]) > 180) { pen = false; }
+      if (!close && i > 0 && Math.abs(r[i] - r[i - 2]) > 180) pen = false;
       const x = px(f, r[i]) + shift, y = py(f, r[i + 1]);
-      if (!pen) { g.moveTo(x, y); pen = true; } else g.lineTo(x, y);
+      if (!pen) { g.moveTo(x, y); pen = true; lx = x; ly = y; continue; }
+      if (Math.abs(x - lx) + Math.abs(y - ly) < 0.6 && i < r.length - 2) continue;
+      g.lineTo(x, y); lx = x; ly = y;
     }
+    if (close) g.closePath();
   }
 }
 
@@ -50,54 +63,257 @@ function drawBase(g: CanvasRenderingContext2D, f: Frame, pal: Palette, mode: Mod
   const b = worldBase();
   const shifts = f.ox < 0 || f.ox + f.w > f.W ? [-f.W, 0, f.W] : [0];
   g.lineJoin = 'round';
-  // land
   g.beginPath();
-  for (const s of shifts) tracePoly(g, f, b.land as BaseLine[], s);
+  for (const s of shifts) trace(g, f, b.land as BaseLine[], s, true);
   g.fillStyle = pal.land; g.fill();
   g.strokeStyle = pal.coast; g.lineWidth = 1; g.stroke();
-  // lakes
   g.beginPath();
-  for (const s of shifts) tracePoly(g, f, b.lakes as BaseLine[], s);
+  for (const s of shifts) trace(g, f, b.lakes as BaseLine[], s, true);
   g.fillStyle = pal.water; g.fill();
   if (z < 9) {
     g.beginPath();
-    for (const s of shifts) traceLines(g, f, b.rivers as BaseLine[], s);
+    for (const s of shifts) trace(g, f, b.rivers as BaseLine[], s, false);
     g.strokeStyle = mode === 'street' && !light ? '#2c3136' : pal.river; g.lineWidth = z < 4 ? 0.6 : 1; g.stroke();
   }
   if (z < 12 && mode !== 'satellite') {
     g.beginPath();
-    for (const s of shifts) traceLines(g, f, b.borders as BaseLine[], s);
+    for (const s of shifts) trace(g, f, b.borders as BaseLine[], s, false);
     g.strokeStyle = pal.boundary; g.lineWidth = 0.9; g.setLineDash([4, 3]); g.stroke(); g.setLineDash([]);
   }
 }
 
-export interface Cand { text: string; sub: string; x: number; y: number; size: number; prio: number; color: string; angle?: number; upper?: boolean }
+// ---- the vector tiles ------------------------------------------------------------------------------------------------------------------
 
+interface Placed { t: VTile; tx: number; ty: number; size: number; scale: number }
 const ROAD_ORDER: LineKind[] = ['path', 'service', 'street', 'tertiary', 'secondary', 'primary', 'motorway'];
+const MIN_ROAD_Z: Record<string, number> = { motorway: 4.5, primary: 7.5, secondary: 10, tertiary: 11.5, street: 12.5, service: 14, path: 15 };
+const POLY_ORDER: PolyKind[] = ['ice', 'landuse', 'farm', 'sand', 'wood', 'park', 'airport', 'water'];
 
-/** The tiles that cover the view at a level, each from the cache (or the next best level that is already there). */
-function coveringTiles(level: Level, dz: number, f: Frame, view: View): { tiles: NmsTile[]; waiting: boolean; failed: boolean } {
-  const n = 2 ** dz, size = (f.W / n);
-  const out: NmsTile[] = [];
+/** The tiles that cover the view, each from the cache; where one has not arrived, the nearest ancestor that has stands in for it. */
+function cover(f: Frame, dz: number): { exact: Placed[]; under: Placed[]; waiting: boolean; failed: boolean } {
+  const n = 2 ** dz, size = f.W / n;
+  const exact: Placed[] = [], under = new Map<string, Placed>();
   let waiting = false, failed = false;
-  for (let ty = Math.max(0, Math.floor(f.oy / size)); ty <= Math.min(n - 1, Math.floor((f.oy + f.h) / size)); ty++) {
-    for (let tx = Math.floor(f.ox / size); tx <= Math.floor((f.ox + f.w) / size); tx++) {
+  const y0 = Math.max(0, Math.floor(f.oy / size)), y1 = Math.min(n - 1, Math.floor((f.oy + f.h) / size));
+  const x0 = Math.floor(f.ox / size), x1 = Math.floor((f.ox + f.w) / size);
+  for (let ty = y0; ty <= y1; ty++) {
+    for (let tx = x0; tx <= x1; tx++) {
       const wx = ((tx % n) + n) % n;
-      const t = getTile(level, dz, wx, ty);
-      if (t) { out.push(t); continue; }
+      const t = getTile(dz, wx, ty);
+      if (t) { exact.push({ t, tx, ty, size, scale: size / t.extent }); continue; }
       waiting = true;
-      // a coarser tile that is already here stands in for it
-      const lon = ((tx + 0.5) / n) * 360 - 180, lat = (Math.atan(Math.sinh(Math.PI * (1 - (2 * (ty + 0.5)) / n))) * 180) / Math.PI;
-      for (const [lv, d] of [['mid', 12], ['major', 9]] as [Level, number][]) {
-        if (lv === level || d >= dz) continue;
-        const m = 2 ** d, cx = Math.floor(((lon + 180) / 360) * m), cy = Math.floor(merc(lat) * m);
-        const c = peekTile(lv, d, cx, cy);
-        if (c) { if (!out.includes(c)) out.push(c); break; }
+      if (tileState(dz, wx, ty) === 'failed') failed = true;
+      for (let d = 1; d <= 6 && dz - d >= 0; d++) {
+        const m = 2 ** d, p = peekTile(dz - d, Math.floor(wx / m), Math.floor(ty / m));
+        if (!p) continue;
+        const ptx = Math.floor(tx / m), key = `${p.z}/${ptx}/${p.y}`;
+        if (!under.has(key)) under.set(key, { t: p, tx: ptx, ty: p.y, size: size * m, scale: (size * m) / p.extent });
+        break;
       }
     }
   }
-  void view;
-  return { tiles: out, waiting, failed };
+  return { exact, under: [...under.values()].sort((a, b) => a.t.z - b.t.z), waiting, failed };
+}
+
+/** Runs `fn` with the context set to the space of a tile (tile units), so that a layer is one fill or stroke of its cached path. */
+function inTile(g: CanvasRenderingContext2D, f: Frame, p: Placed, fn: (scale: number) => void) {
+  g.save();
+  g.translate(p.tx * p.size - f.ox, p.ty * p.size - f.oy);
+  g.scale(p.scale, p.scale);
+  fn(p.scale);
+  g.restore();
+}
+
+function drawTiles(g: CanvasRenderingContext2D, f: Frame, tiles: Placed[], pal: Palette, o: MapOpts, ground: boolean) {
+  const z = f.z, mode = o.mode;
+  const wantRoads = mode === 'street' || mode === 'night' || (mode === 'satellite' && o.labels) || mode === 'terrain';
+  if (ground) for (const p of tiles) { g.fillStyle = pal.land; g.fillRect(p.tx * p.size - f.ox - 0.5, p.ty * p.size - f.oy - 0.5, p.size + 1, p.size + 1); }
+  // areas, from the ground up
+  if (mode !== 'satellite') {
+    for (const kind of POLY_ORDER) {
+      const color = kind === 'ice' ? pal.landuse : pal[kind as 'water'];
+      if (!color || color === 'transparent') continue;
+      g.fillStyle = color;
+      for (const p of tiles) { const path = tilePath(p.t, 'poly', kind); if (path) inTile(g, f, p, () => g.fill(path, 'evenodd')); }
+    }
+  }
+  // waterways
+  const wc = mode === 'satellite' ? 'rgba(120,180,255,.5)' : pal.river;
+  g.lineCap = 'round'; g.lineJoin = 'round';
+  for (const [k, wd, minZ] of [['stream', 0.7, 13], ['river', 1.8, 7]] as [string, number, number][]) {
+    if (z < minZ) continue;
+    g.strokeStyle = wc;
+    for (const p of tiles) for (const v of [k, `${k}:t`]) {
+      const path = tilePath(p.t, 'line', v);
+      if (path) inTile(g, f, p, (s) => { g.lineWidth = (wd * clamp(2 ** ((z - 12) * 0.5), 0.6, 4)) / s; g.globalAlpha = v.endsWith(':t') ? 0.4 : 1; g.stroke(path); g.globalAlpha = 1; });
+    }
+  }
+  // buildings
+  if (mode !== 'terrain' && mode !== 'satellite' && z >= 14.5) {
+    g.fillStyle = pal.building; g.strokeStyle = pal.buildingEdge;
+    for (const p of tiles) { const path = tilePath(p.t, 'poly', 'building'); if (path) inTile(g, f, p, (s) => { g.lineWidth = 0.8 / s; g.fill(path, 'evenodd'); g.stroke(path); }); }
+  }
+  // runways, rails
+  if (wantRoads && z >= 11) {
+    g.strokeStyle = pal.rail;
+    for (const p of tiles) for (const k of ['rail', 'subway']) {
+      const path = tilePath(p.t, 'line', k);
+      if (path) inTile(g, f, p, (s) => { g.lineWidth = (z >= 14 ? 1.2 : 0.8) / s; g.setLineDash([5 / s, 3 / s]); g.stroke(path); g.setLineDash([]); });
+    }
+    g.strokeStyle = pal.road.secondary.fill;
+    for (const p of tiles) { const path = tilePath(p.t, 'line', 'runway'); if (path) inTile(g, f, p, (s) => { g.lineWidth = (z >= 13 ? 3 : 1.5) / s; g.stroke(path); }); }
+  }
+  // roads, small to big: the casing of a class first, then its fill; tunnels are drawn fainter, bridges on top
+  if (wantRoads) {
+    const scale = clamp(2 ** ((z - 14) * 0.62), 0.28, 7);
+    for (const k of ROAD_ORDER) {
+      if (z < MIN_ROAD_Z[k] || (mode === 'terrain' && (k === 'path' || k === 'service' || k === 'street'))) continue;
+      const style = pal.road[k as keyof Palette['road']];
+      const lw = Math.max(0.5, style.w * scale);
+      for (const variant of ['t', '', 'b']) {
+        const id = variant ? `${k}:${variant}` : k;
+        const paths = tiles.map((p) => [p, tilePath(p.t, 'line', id)] as const).filter((e): e is readonly [Placed, Path2D] => !!e[1]);
+        if (!paths.length) continue;
+        g.globalAlpha = variant === 't' ? 0.45 : 1;
+        if (style.casing && lw > 1.6) { g.strokeStyle = style.casing; for (const [p, path] of paths) inTile(g, f, p, (s) => { g.lineWidth = (lw + 1.4) / s; g.stroke(path); }); }
+        g.strokeStyle = style.fill;
+        for (const [p, path] of paths) inTile(g, f, p, (s) => { g.lineWidth = lw / s; g.stroke(path); });
+        g.globalAlpha = 1;
+      }
+    }
+  }
+  // borders (below the labels, above the roads)
+  if (mode !== 'satellite' && z < 12) {
+    g.strokeStyle = pal.boundary; g.setLineDash([4, 3]);
+    for (const [kind, width] of [['region', 0.6], ['country', 1]] as [string, number][]) {
+      for (const p of tiles) { const path = tilePath(p.t, 'border', kind); if (path) inTile(g, f, p, (s) => { g.lineWidth = width / s; g.setLineDash([4 / s, 3 / s]); g.stroke(path); }); }
+    }
+    g.setLineDash([]);
+  }
+}
+
+// ---- names ----------------------------------------------------------------------------------------------------------------------------
+
+export interface Cand { text: string; sub: string; x: number; y: number; size: number; prio: number; color: string; angle?: number; upper?: boolean }
+
+/** The two lines of a name: in the interface language, and in the place's own script (or, for a Chinese interface, in English) when that is different. */
+export function nameLines(t: Tags, lang: Lang): { text: string; sub: string } {
+  const text = pickName(t, lang);
+  if (!text) return { text: '', sub: '' };
+  let sub = localName(t, text);
+  if (!sub && lang !== 'en') { const en = t['name:en'] || t['name:latin']; if (en && fold(en) !== fold(text)) sub = en; }
+  return { text, sub };
+}
+/** The two lines of a country or a baked name. */
+export function twoLines(shown: string, local: string | undefined, english: string, lang: Lang): { text: string; sub: string } {
+  let sub = local && fold(local) !== fold(shown) ? local : '';
+  if (!sub && lang !== 'en' && english && fold(english) !== fold(shown)) sub = english;
+  return { text: shown, sub };
+}
+
+const PT_STYLE: Record<string, { size: number; prio: number; minZ: number; upper?: boolean }> = {
+  continent: { size: 13, prio: 96, minZ: 0 },
+  state: { size: 11, prio: 66, minZ: 4 },
+  city: { size: 15, prio: 100, minZ: 3 },
+  town: { size: 13, prio: 80, minZ: 7 },
+  village: { size: 11.5, prio: 60, minZ: 10 },
+  suburb: { size: 11, prio: 50, minZ: 11.5 },
+  island: { size: 11, prio: 45, minZ: 5 },
+  station: { size: 10.5, prio: 42, minZ: 14.5 },
+  poi: { size: 10.5, prio: 30, minZ: 15 },
+  peak: { size: 10.5, prio: 33, minZ: 10 },
+  airport: { size: 10.5, prio: 35, minZ: 9 },
+  ocean: { size: 13, prio: 40, minZ: 0, upper: true },
+  water: { size: 11, prio: 28, minZ: 8 },
+  park: { size: 11, prio: 18, minZ: 14.5 },
+};
+const LINE_LABEL_Z: Record<string, number> = { motorway: 10.5, primary: 12, secondary: 13, tertiary: 14, street: 14.5, service: 16.5, path: 16.5, river: 9 };
+
+function addNames(cand: Cand[], tiles: Placed[], f: Frame, pal: Palette, o: MapOpts, seenPts: Set<string>) {
+  const z = f.z, w = f.w, h = f.h;
+  const waterColor = o.mode === 'night' ? '#6fb4dd' : o.mode === 'street' && !o.light ? '#7f8a93' : pal.dim;
+  const sorted = tiles.slice().sort((a, b) => b.t.z - a.t.z); // the most detailed tile speaks first
+  for (const p of sorted) {
+    for (const pt of p.t.pts) {
+      if (pt.k === 'country') continue; // countries are labelled from the baked list, at the middle of the country
+      const st = PT_STYLE[pt.k];
+      if (!st || z < st.minZ) continue;
+      if (pt.k === 'continent' && z >= 3) continue;
+      if (pt.k === 'city' && z < 7 && pt.rank > Math.max(1, z - 1.5)) continue;
+      const x = p.tx * p.size - f.ox + pt.x * p.scale, y = p.ty * p.size - f.oy + pt.y * p.scale;
+      if (x < -60 || x > w + 60 || y < -20 || y > h + 20) continue;
+      if (pt.k === 'park' && Number(pt.iso) * p.scale < 70) continue;
+      const nm = nameLines(pt.t, o.lang);
+      if (!nm.text) continue;
+      const key = `${pt.k}|${fold(nm.text)}`;
+      if (seenPts.has(key)) continue;
+      seenPts.add(key);
+      const color = pt.k === 'ocean' || pt.k === 'water' ? waterColor : pt.k === 'poi' || pt.k === 'station' || pt.k === 'peak' || pt.k === 'airport' || pt.k === 'park' || pt.k === 'state' || pt.k === 'island' || pt.k === 'continent' ? pal.dim : pal.placeLabel;
+      const lift = pt.k === 'city' || pt.k === 'town' ? 1 : 0;
+      cand.push({ text: nm.text, sub: nm.sub, x, y: y - lift * 7, size: st.size, prio: st.prio + (9 - Math.min(9, pt.rank)) * 0.1, color, upper: st.upper && o.lang === 'en' ? true : pt.k === 'continent' && o.lang === 'en' });
+    }
+    // the names of roads and rivers, laid along the line
+    {
+      const placedAt = new Map<string, [number, number][]>();
+      for (const l of p.t.names) {
+        const minZ = LINE_LABEL_Z[l.k];
+        if (minZ === undefined || z < minZ || (o.mode === 'terrain' && l.k !== 'river')) continue;
+        const nm = l.t.name || l.t['name:en'] ? nameLines(l.t, o.lang) : { text: l.ref ?? '', sub: '' };
+        if (!nm.text) continue;
+        // the stretch of the line that is in view, from its middle
+        const pts: number[] = [];
+        for (let i = 0; i < l.p.length; i += 2) pts.push(p.tx * p.size - f.ox + l.p[i] * p.scale, p.ty * p.size - f.oy + l.p[i + 1] * p.scale);
+        let len = 0;
+        const seg: number[] = [];
+        for (let i = 0; i + 3 < pts.length; i += 2) { const d = Math.hypot(pts[i + 2] - pts[i], pts[i + 3] - pts[i + 1]); seg.push(d); len += d; }
+        if (len < 60) continue;
+        const at = (dist: number): [number, number] => {
+          let acc = 0;
+          for (let i = 0; i < seg.length; i++) {
+            if (acc + seg[i] >= dist || i === seg.length - 1) { const u = seg[i] ? Math.min(1, Math.max(0, (dist - acc) / seg[i])) : 0; return [pts[2 * i] + (pts[2 * i + 2] - pts[2 * i]) * u, pts[2 * i + 1] + (pts[2 * i + 3] - pts[2 * i + 1]) * u]; }
+            acc += seg[i];
+          }
+          return [pts[0], pts[1]];
+        };
+        // the part of the line that is on screen: take the midpoint of its visible run
+        let bestMid = len / 2, bestRun = 0, runStart = -1;
+        const step = Math.max(8, len / 40);
+        for (let d = 0; d <= len; d += step) {
+          const [x, y] = at(d);
+          const vis = x > 12 && x < w - 12 && y > 8 && y < h - 8;
+          if (vis && runStart < 0) runStart = d;
+          if ((!vis || d + step > len) && runStart >= 0) { const end = vis ? d : d - step; if (end - runStart > bestRun) { bestRun = end - runStart; bestMid = (runStart + end) / 2; } runStart = -1; }
+        }
+        if (bestRun < 50) continue;
+        const half = Math.min(30, bestRun / 2);
+        const [mx, my] = at(bestMid), [ax, ay] = at(bestMid - half), [bx, by] = at(bestMid + half);
+        let ang = Math.atan2(by - ay, bx - ax);
+        if (ang > Math.PI / 2) ang -= Math.PI; else if (ang < -Math.PI / 2) ang += Math.PI;
+        const key = `${l.k}|${fold(nm.text)}`;
+        const near = placedAt.get(key) ?? [];
+        if (near.some(([qx, qy]) => Math.hypot(qx - mx, qy - my) < 230)) continue;
+        const list = placedAt.get(key) ?? [];
+        list.push([mx, my]); placedAt.set(key, list);
+        const size = l.k === 'motorway' || l.k === 'primary' ? 11.5 : 10.5;
+        cand.push({ text: nm.text, sub: nm.sub, x: mx, y: my, size, prio: l.k === 'river' ? 26 : 22 + ROAD_ORDER.indexOf(l.k), color: l.k === 'river' ? '#6fa6c8' : pal.label, angle: ang, upper: false });
+      }
+    }
+  }
+}
+
+/** The country names, at the middle of each country (never at its capital), in English and in the country's own script. */
+function addCountries(cand: Cand[], f: Frame, pal: Palette, o: MapOpts) {
+  const z = f.z;
+  if (z >= 7.5) return;
+  const maxRank = z < 2.5 ? 2 : z < 3.5 ? 3 : z < 4.5 ? 4 : z < 5.5 ? 5 : 9;
+  for (const c of worldCountries()) {
+    if ((c.rank ?? 5) > maxRank) continue;
+    const x = px(f, c.lon), y = py(f, c.lat);
+    if (x < -50 || x > f.w + 50 || y < -20 || y > f.h + 20) continue;
+    const shown = o.lang === 'zh-Hans' ? c.hans : o.lang === 'zh-Hant' ? c.hant : c.name;
+    const nm = twoLines(shown, c.local, c.name, o.lang);
+    cand.push({ text: nm.text, sub: nm.sub, x, y, size: z < 3 ? 10 : 12, prio: (z < 6.5 ? 105 : 90) - (c.rank ?? 5) * 0.5, color: pal.dim, upper: o.lang === 'en' });
+  }
 }
 
 export function renderMap(cv: HTMLCanvasElement, w: number, h: number, view: View, o: MapOpts): MapStatus {
@@ -110,176 +326,91 @@ export function renderMap(cv: HTMLCanvasElement, w: number, h: number, view: Vie
   const z = view.z;
   const W = 256 * 2 ** z;
   const f: Frame = { W, ox: ((view.lon + 180) / 360) * W - w / 2, oy: merc(view.lat) * W - h / 2, w, h, z };
-  g.fillStyle = o.mode === 'satellite' || o.mode === 'terrain' ? pal.bg : pal.water;
+  const rmode = o.mode === 'satellite' || o.mode === 'terrain' ? o.mode : null;
+  const raster = rmode !== null;
+  g.fillStyle = raster ? pal.bg : pal.water;
   g.fillRect(0, 0, w, h);
   let busy = false;
-  drawBase(g, f, pal, o.mode, z, o.light);
-  if (o.mode === 'satellite' || o.mode === 'terrain') busy = drawRaster(g, o.mode, f.ox, f.oy, w, h, z) || busy;
 
-  // ---- vector tiles ----
-  const lv = levelFor(z);
+  // the tiles that cover the view
+  const cov = cover(f, dataZoom(z));
+  busy = cov.waiting;
+  // the baked base is drawn at once, and stays wherever a tile has not arrived (or when the data cannot be reached)
+  if (cov.waiting || raster || !cov.exact.length) drawBase(g, f, pal, o.mode, z, o.light);
+  if (rmode) busy = drawRaster(g, rmode, f.ox, f.oy, w, h, z) || busy;
+  g.lineCap = 'round'; g.lineJoin = 'round';
+  if (cov.under.length) drawTiles(g, f, cov.under, pal, o, !raster);
+  if (cov.exact.length) drawTiles(g, f, cov.exact, pal, o, !raster);
+
+  // names
   const cand: Cand[] = [];
-  const toLabel = (t: Tags | undefined, x: number, y: number, size: number, prio: number, color: string, sub = true, angle?: number) => {
-    if (!t) return;
-    const text = pickName(t, o.lang);
-    if (!text) return;
-    cand.push({ text, sub: sub ? localName(t, text) : '', x, y, size, prio, color, angle });
-  };
-  if (lv) {
-    const cov = coveringTiles(lv.level, lv.dz, f, view);
-    busy = busy || cov.waiting;
-    const tiles = cov.tiles;
-    const wantRoads = o.mode === 'street' || o.mode === 'night' || (o.mode === 'satellite' && o.labels);
-    const flatPoly = (p: { r: number[][] }) => p.r;
-    // areas
-    const order: [string, string][] = [['landuse', pal.landuse], ['farm', pal.farm], ['sand', pal.sand], ['wood', pal.wood], ['park', pal.park], ['airport', pal.airport], ['water', pal.water]];
-    for (const [kind, color] of order) {
-      if (color === 'transparent' || o.mode === 'satellite') continue;
-      g.beginPath();
-      for (const t of tiles) for (const p of t.polys) {
-        if (p.k !== kind) continue;
-        tracePoly(g, f, flatPoly(p), 0);
+  if (o.labels) {
+    addCountries(cand, f, pal, o);
+    addNames(cand, [...cov.under, ...cov.exact], f, pal, o, new Set());
+    // the baked cities and natural features: wherever the tiles have not given theirs yet
+    const bare = cov.waiting || !cov.exact.length;
+    if (bare) {
+      const minPop = z < 3 ? 5e6 : z < 4 ? 2e6 : z < 5 ? 8e5 : z < 6 ? 4e5 : z < 7 ? 2e5 : z < 8 ? 1e5 : z < 10 ? 4e4 : 1e4;
+      let n = 0;
+      const have = new Set(cand.map((c) => fold(c.text)));
+      for (const c of worldCities()) {
+        if (c.pop < minPop) break;
+        const x = px(f, c.lon), y = py(f, c.lat);
+        if (x < 0 || x > w || y < 0 || y > h || n > 60) continue;
+        const shown = o.lang === 'zh-Hans' ? c.hans : o.lang === 'zh-Hant' ? c.hant : c.name;
+        if (have.has(fold(shown))) continue;
+        n++;
+        cand.push({ text: shown, sub: '', x, y: y - 6, size: 11.5, prio: 70 + Math.log10(c.pop), color: pal.placeLabel });
+        g.fillStyle = pal.placeLabel; g.beginPath(); g.arc(x, y, 2, 0, Math.PI * 2); g.fill();
       }
-      g.fillStyle = color; g.fill('evenodd');
-      if (kind === 'water' && pal.waterEdge) { g.strokeStyle = pal.waterEdge; g.lineWidth = 0.8; g.stroke(); }
-    }
-    // waterways
-    const wc = o.mode === 'satellite' ? 'rgba(120,180,255,.5)' : pal.river;
-    for (const [k, wd] of [['stream', 0.7], ['river', 1.8]] as [LineKind, number][]) {
-      g.beginPath();
-      for (const t of tiles) for (const l of t.lines) if (l.k === k) traceLines(g, f, [l.p], 0);
-      g.strokeStyle = wc; g.lineWidth = wd * clamp(2 ** ((z - 12) * 0.5), 0.6, 4); g.lineCap = 'round'; g.stroke();
-    }
-    if (o.mode !== 'terrain' && o.mode !== 'satellite') {
-      // buildings (from zoom 15)
-      if (z >= 15) {
-        g.beginPath();
-        for (const t of tiles) for (const p of t.polys) if (p.k === 'building') tracePoly(g, f, flatPoly(p), 0);
-        g.fillStyle = pal.building; g.fill('evenodd'); g.strokeStyle = pal.buildingEdge; g.lineWidth = 0.8; g.stroke();
-      }
-    }
-    // rails
-    if (wantRoads && z >= 11) {
-      g.beginPath();
-      for (const t of tiles) for (const l of t.lines) if (l.k === 'rail' || l.k === 'subway') traceLines(g, f, [l.p], 0);
-      g.strokeStyle = pal.rail; g.lineWidth = z >= 14 ? 1.2 : 0.8; g.setLineDash([5, 3]); g.stroke(); g.setLineDash([]);
-    }
-    // roads, small to big: the casing of a class first, then its fill
-    if (wantRoads || o.mode === 'terrain') {
-      const scale = clamp(2 ** ((z - 14) * 0.62), 0.28, 7);
-      g.lineCap = 'round'; g.lineJoin = 'round';
-      const minZ: Record<string, number> = { motorway: 6, primary: 8, secondary: 11, tertiary: 12, street: 13.5, service: 15, path: 16 };
-      for (const k of ROAD_ORDER) {
-        if (z < minZ[k] || (o.mode === 'terrain' && (k === 'path' || k === 'service' || k === 'street'))) continue;
-        const style = pal.road[k as keyof Palette['road']];
-        const lw = Math.max(0.5, style.w * scale);
-        for (const pass of [0, 1]) {
-          g.beginPath();
-          for (const t of tiles) for (const l of t.lines) if (l.k === k && (pass === 1 || !l.tunnel)) traceLines(g, f, [l.p], 0);
-          if (pass === 0) { if (style.casing && lw > 1.6) { g.strokeStyle = style.casing; g.lineWidth = lw + 1.4; g.stroke(); } } else { g.strokeStyle = style.fill; g.lineWidth = lw; g.stroke(); }
-        }
-      }
-    }
-    // names
-    if (o.labels) {
-      const seenPlace = new Set<string>();
-      for (const t of tiles) {
-        for (const p of t.pts) {
-          const x = px(f, p.x), y = py(f, p.y);
-          if (x < -40 || x > w + 40 || y < -20 || y > h + 20) continue;
-          const key = (p.t.name ?? '') + p.k;
-          if (seenPlace.has(key)) continue;
-          seenPlace.add(key);
-          if (p.k === 'poi' || p.k === 'station') { if (z >= 15.5) toLabel(p.t, x, y, 10.5, p.k === 'station' ? 42 : 30, pal.dim); continue; }
-          const size = p.k === 'city' ? 15 : p.k === 'town' ? 13 : p.k === 'village' ? 11.5 : 11;
-          toLabel(p.t, x, y, size, p.k === 'city' ? 100 : p.k === 'town' ? 80 : p.k === 'village' ? 60 : 50, pal.placeLabel);
-        }
-        if (z >= 12) for (const p of t.polys) {
-          if (!p.t || (p.k !== 'water' && p.k !== 'park') || (p.k === 'park' && z < 15)) continue;
-          const x = px(f, (p.b[0] + p.b[2]) / 2), y = py(f, (p.b[1] + p.b[3]) / 2);
-          if (x < 0 || x > w || y < 0 || y > h) continue;
-          const wid = Math.abs(px(f, p.b[2]) - px(f, p.b[0]));
-          if (wid < 40) continue;
-          toLabel(p.t, x, y, 11, p.k === 'water' ? 28 : 18, o.mode === 'night' ? '#6fb4dd' : o.mode === 'street' && !o.light ? '#7f8a93' : pal.dim);
-        }
-        if (wantRoads || o.mode === 'terrain') for (const l of t.lines) {
-          if (!l.t || l.k === 'rail' || l.k === 'subway' || l.k === 'stream' || l.k === 'runway') continue;
-          const minLabel: Record<string, number> = { motorway: 12, primary: 13, secondary: 14, tertiary: 14.5, street: 15.5, service: 17, path: 17.5, river: 11 };
-          if (z < (minLabel[l.k] ?? 99) || (o.mode === 'terrain' && l.k !== 'river')) continue;
-          // the longest stretch of the line that is in view
-          let best = 0, bx = 0, by = 0, ba = 0;
-          for (let i = 0; i + 3 < l.p.length; i += 2) {
-            const x1 = px(f, l.p[i]), y1 = py(f, l.p[i + 1]), x2 = px(f, l.p[i + 2]), y2 = py(f, l.p[i + 3]);
-            const len = Math.hypot(x2 - x1, y2 - y1), mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
-            if (len > best && mx > 0 && mx < w && my > 0 && my < h) { best = len; bx = mx; by = my; ba = Math.atan2(y2 - y1, x2 - x1); }
-          }
-          if (best < 50) continue;
-          if (ba > Math.PI / 2) ba -= Math.PI; else if (ba < -Math.PI / 2) ba += Math.PI;
-          const kindSize = l.k === 'motorway' || l.k === 'primary' ? 11.5 : 10.5;
-          const text = pickName(l.t, o.lang);
-          if (!text) continue;
-          cand.push({ text, sub: '', x: bx, y: by, size: kindSize, prio: l.k === 'river' ? 26 : 22 + ROAD_ORDER.indexOf(l.k as LineKind), color: l.k === 'river' ? '#6fa6c8' : pal.label, angle: ba, upper: false });
-        }
-      }
-    }
-  }
-  // the baked cities and countries where the street data is not drawn, or has not arrived
-  if (o.labels && (z < 9 || busy)) {
-    const minPop = z < 3 ? 5e6 : z < 4 ? 2e6 : z < 5 ? 8e5 : z < 6 ? 4e5 : z < 7 ? 2e5 : z < 8 ? 1e5 : 4e4;
-    if (z < 6) for (const c of worldCountries()) {
-      const x = px(f, c.lon), y = py(f, c.lat);
-      if (x < 0 || x > w || y < 0 || y > h) continue;
-      const text = o.lang === 'zh-Hans' ? c.hans : o.lang === 'zh-Hant' ? c.hant : c.name;
-      cand.push({ text, sub: '', x, y, size: z < 3 ? 10 : 12, prio: 90, color: pal.dim, upper: o.lang === 'en' });
-    }
-    let n = 0;
-    for (const c of worldCities()) {
-      if (c.pop < minPop) break;
-      const x = px(f, c.lon), y = py(f, c.lat);
-      if (x < 0 || x > w || y < 0 || y > h || n > 60) continue;
-      n++;
-      cand.push({ text: o.lang === 'zh-Hans' ? c.hans : o.lang === 'zh-Hant' ? c.hant : c.name, sub: '', x, y: y - 6, size: 11.5, prio: 70 + Math.log10(c.pop), color: pal.placeLabel });
-      g.fillStyle = pal.placeLabel; g.beginPath(); g.arc(x, y, 2, 0, Math.PI * 2); g.fill();
     }
     if (z < 8) for (const ft of worldFeatures()) {
-      if (ft.kind === 'v' || (z >= 6 && (ft.kind === 'o' || ft.kind === 's'))) continue;
+      const sea = ft.kind === 'o' || ft.kind === 's' || ft.kind === 'g';
+      if (ft.kind === 'v' || (sea && !bare) || (z >= 6 && sea)) continue;
       const x = px(f, ft.lon), y = py(f, ft.lat);
       if (x < 0 || x > w || y < 0 || y > h) continue;
-      const water = ft.kind === 'o' || ft.kind === 's' || ft.kind === 'g';
-      cand.push({ text: o.lang === 'zh-Hans' ? ft.hans : o.lang === 'zh-Hant' ? ft.hant : ft.en, sub: '', x, y, size: ft.kind === 'o' ? 13 : 11, prio: 40, color: water ? (o.mode === 'night' ? '#6fb4dd' : '#7f9db3') : pal.dim, upper: ft.kind === 'o' });
+      cand.push({ text: o.lang === 'zh-Hans' ? ft.hans : o.lang === 'zh-Hant' ? ft.hant : ft.en, sub: '', x, y, size: ft.kind === 'o' ? 13 : 11, prio: 40, color: sea ? (o.mode === 'night' ? '#6fb4dd' : '#7f9db3') : pal.dim, upper: ft.kind === 'o' });
     }
+    drawLabels(g, cand, w, h, o, pal);
   }
-  if (o.labels) drawLabels(g, cand, w, h, o, pal);
-  return { busy, failed: false, credit: o.mode === 'satellite' || o.mode === 'terrain' ? rasterCredit(o.mode) : '' };
+  return { busy, failed: cov.failed && !cov.exact.length, credit: rmode ? rasterCredit(rmode) : '' };
 }
 
-export function drawLabels(g: CanvasRenderingContext2D, cand: Cand[], w: number, h: number, o: MapOpts, pal: Palette) {
+export function drawLabels(g: CanvasRenderingContext2D, cand: Cand[], w: number, h: number, _o: Pick<MapOpts, 'mode' | 'lang' | 'labels' | 'light' | 'font' | 'dpr'>, pal: Palette) {
   cand.sort((a, b) => b.prio - a.prio);
   const placed: [number, number, number, number][] = [];
   g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
   let count = 0;
-  for (const c of cand) {
+  const limit = Math.min(cand.length, 420);
+  for (let n = 0; n < limit; n++) {
+    const c = cand[n];
     if (count > 140) break;
     const main = c.upper ? c.text.toUpperCase() : c.text;
-    g.font = `${c.prio >= 70 ? 600 : 500} ${c.size}px ${o.font}`;
+    // the typeface follows the script of the text: Instrument Sans for Latin, a Noto face for any other script
+    const stack = fontStack(main + c.sub);
+    needFonts(main + c.sub);
+    const wt = c.prio >= 70 ? 600 : 500;
+    g.font = `${wt} ${c.size}px ${stack}`;
     const tw = Math.max(g.measureText(main).width, 0);
     let sw = 0;
-    if (c.sub) { g.font = `400 ${c.size - 1.5}px ${o.font}`; sw = g.measureText(c.sub).width; }
+    if (c.sub) { g.font = `400 ${c.size - 1.5}px ${stack}`; sw = g.measureText(c.sub).width; }
     const bw = Math.max(tw, sw) + 6, bh = c.size * (c.sub ? 2.5 : 1.35);
     const rot = c.angle ? Math.abs(Math.sin(c.angle)) : 0;
     const ew = bw * (1 - rot) + bh * rot, eh = bh * (1 - rot) + bw * rot;
     const r: [number, number, number, number] = [c.x - ew / 2, c.y - eh / 2, c.x + ew / 2, c.y + eh / 2];
     if (r[2] < 0 || r[0] > w || r[3] < 0 || r[1] > h) continue;
-    if (placed.some((p) => r[0] < p[2] && r[2] > p[0] && r[1] < p[3] && r[3] > p[1])) continue;
+    let hit = false;
+    for (const p of placed) if (r[0] < p[2] && r[2] > p[0] && r[1] < p[3] && r[3] > p[1]) { hit = true; break; }
+    if (hit) continue;
     placed.push(r); count++;
     g.save();
     g.translate(c.x, c.y);
     if (c.angle) g.rotate(c.angle);
     g.strokeStyle = pal.halo; g.lineWidth = 3; g.fillStyle = c.color;
-    g.font = `${c.prio >= 70 ? 600 : 500} ${c.size}px ${o.font}`;
+    g.font = `${wt} ${c.size}px ${stack}`;
     const dy = c.sub ? -c.size * 0.55 : 0;
     g.strokeText(main, 0, dy); g.fillText(main, 0, dy);
-    if (c.sub) { g.font = `400 ${c.size - 1.5}px ${o.font}`; g.globalAlpha = 0.8; g.strokeText(c.sub, 0, c.size * 0.65); g.fillText(c.sub, 0, c.size * 0.65); }
+    if (c.sub) { g.font = `400 ${c.size - 1.5}px ${stack}`; g.globalAlpha = 0.85; g.strokeText(c.sub, 0, c.size * 0.65); g.fillText(c.sub, 0, c.size * 0.65); }
     g.restore();
   }
 }
