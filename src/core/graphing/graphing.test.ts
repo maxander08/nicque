@@ -246,10 +246,11 @@ describe('sequences', () => {
     expect(r.terms!.length).toBeLessThan(15);
     expect((r as { warnings: string[] }).warnings.join(' ')).toMatch(/stops at n/);
   });
-  it('a recurrence without an initial value, a bad range and too many terms are refused', () => {
+  it('a recurrence without an initial value or a bad range is refused, and a huge range is built', () => {
     expect(buildSequence({ ...base, form: 'recursive', expr: p('2*a'), init: [] }).ok).toBe(false);
     expect(buildSequence({ ...base, expr: p('n'), n0: 5, n1: 1 }).ok).toBe(false);
-    expect(buildSequence({ ...base, expr: p('n'), n0: 0, n1: 1e6 }).ok).toBe(false);
+    // No terms cap: a million-term range is built (the stack-safe y-fit keeps it that way).
+    expect(buildSequence({ ...base, expr: p('n'), n0: 0, n1: 1e6 }).ok).toBe(true);
     expect(buildSequence({ ...base, expr: p('c*n') }).ok).toBe(false);
   });
 });

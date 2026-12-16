@@ -52,12 +52,13 @@ describe('Inspector DurationField', () => {
     }
   });
 
-  it('filters quick-adjust nudges to parameter max and disables buttons at range bounds', async () => {
+  it('shows every quick-adjust nudge when the max is unbounded, and disables only at the minimum', async () => {
     const st = useStore.getState();
+    let id = '';
     await act(async () => {
       st.setSettings({ language: 'en' });
       st.newBlank();
-      const id = st.addNodeAt('haptic', 100, 100)!; // min: 5 ms, max: 1000 ms
+      id = st.addNodeAt('haptic', 100, 100)!; // min: 5 ms; no max (the slider still spans 5–1000)
       st.select([id]);
     });
     const m = mount();
@@ -65,20 +66,19 @@ describe('Inspector DurationField', () => {
     try {
       const chips = [...m.host.querySelectorAll<HTMLButtonElement>('.dur-chips button')];
       const labels = chips.map((b) => b.textContent);
-      expect(labels).toEqual(['+10 ms', '+100 ms', '+1 s', 'Clear']);
-      expect(labels).not.toContain('+10 s');
-      expect(labels).not.toContain('+1 min');
+      expect(labels).toEqual(['+10 ms', '+100 ms', '+1 s', '+10 s', '+1 min', 'Clear']);
 
-      // Click Clear → reaches min (5 ms), Clear disables.
+      // Click Clear → reaches min (5 ms), Clear disables; the + buttons stay on.
       await act(async () => { chips[chips.length - 1].click(); });
       expect(m.host.querySelector<HTMLInputElement>('input#f-ms')!.value).toBe('5 ms');
       expect(chips[chips.length - 1].disabled).toBe(true);
+      expect(chips[0].disabled).toBe(false);
 
-      // Click +1 s → clamps to max (1 s), + buttons disable.
+      // Click +1 s → 1005 ms: no old 1000 ms ceiling clamps it, so no + button disables.
       await act(async () => { chips[2].click(); });
-      expect(m.host.querySelector<HTMLInputElement>('input#f-ms')!.value).toBe('1 s');
-      expect(chips[0].disabled).toBe(true);
-      expect(chips[2].disabled).toBe(true);
+      expect(useStore.getState().project.graph.nodes[id]!.params.ms).toBe(1005);
+      expect(chips[0].disabled).toBe(false);
+      expect(chips[2].disabled).toBe(false);
       expect(chips[chips.length - 1].disabled).toBe(false);
     } finally {
       await m.unmount();

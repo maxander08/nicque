@@ -43,7 +43,7 @@ export const engines: Record<string, string> = {
  "Point x": "点 x",
  "The x where the result is worked out: the value of the derivative, of the curve, or of the Taylor or Fourier series.": "求结果所用的 x：导数的值、曲线的值，或泰勒、傅里叶级数的值。",
  "Order": "阶数",
- "Which derivative you want: 1 is the first, 2 the second, and so on up to the tenth.": "求哪一阶导数：1 是一阶导数，2 是二阶导数，依此类推，最高十阶。",
+ "Which derivative you want: 1 is the first, 2 the second, and so on: there is no highest order.": "求哪一阶导数：1 是一阶导数，2 是二阶导数，依此类推，没有最高阶数。",
  "Differentiate by": "求导变量",
  "What to differentiate with respect to: x, t, or the name of a parameter (for a partial derivative).": "对哪个变量求导：x、t，或某个参数的名字（偏导数）。",
  "Tangent line": "切线",

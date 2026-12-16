@@ -1,8 +1,22 @@
 import type { ParamDef, PortDef, PortType, Side } from '../types';
 
-/** A number setting. One measured in seconds or milliseconds is a duration: the inspector takes it as “2 h 40 min”, a setting pin takes that text too. */
-export const num = (key: string, label: string, def: number, min: number, max: number, step: number, doc: string, unit?: string): ParamDef => ({
-  key, label, kind: 'number', default: def, min, max, step, doc, unit, ...(unit === 's' || unit === 'ms' ? { time: unit } : {}),
+/**
+ * A number setting. One measured in seconds or milliseconds is a duration: the inspector takes it as “2 h 40 min”, a setting pin takes that text too.
+ *
+ * Nicque is limited only by the human brain, so a setting has no largest value and (when it can be negative) no smallest one: the stated
+ * `max` is never a limit. What stays is
+ *  - a lower bound that is a floor (a period cannot be shorter than 20 ms, a count cannot be below 1), and
+ *  - a closed scale (`o.closed`): a setting whose meaning ends there (a fraction of 0 to 1, a percentage, a digit base), which keeps both ends.
+ * The range the arguments describe is kept as the `span` of the slider, so a setting that had a slider still has one while the number
+ * itself can be typed far beyond it. `o.floor` keeps a negative lower bound that is a meaning rather than a limit (−1 = “all”).
+ */
+export interface NumOpts { closed?: boolean; floor?: boolean }
+export const num = (key: string, label: string, def: number, min: number, max: number, step: number, doc: string, unit?: string, o: NumOpts = {}): ParamDef => ({
+  key, label, kind: 'number', default: def,
+  min: o.closed || o.floor || min >= 0 ? min : -Infinity,
+  max: o.closed ? max : Infinity,
+  ...(!o.closed && max - min <= 100000 ? { span: [min, max] as [number, number] } : {}),
+  step, doc, unit, ...(unit === 's' || unit === 'ms' ? { time: unit } : {}),
 });
 /**
  * A number setting that keeps every digit typed into it (see ParamDef.exact), however many, and has no largest or smallest value:

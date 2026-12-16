@@ -514,7 +514,7 @@ export const nodes: ModuleDef[] = [
   {
     ...chipBase, type: 'envelope', name: 'Envelope', caption: 'Envelope', glyph: 'ENV', chip: (p) => `A${fmtNum(Number(p.attack))} R${fmtNum(Number(p.release))}`, delaying: true,
     inputs: [inp('gate', 'Gate', 'bool', 'True starts attack/decay and holds sustain; false starts release.')], outputs: [out('out', 'Level', 'num', 'Envelope level, 0–peak.'), out('phase', 'Phase', 'text', 'idle, attack, decay, sustain or release.', 'right')],
-    params: [num('attack', 'Attack', 100, 1, 60000, 1, 'How long it takes to rise to the peak.', 'ms'), num('decay', 'Decay', 200, 1, 60000, 1, 'How long it takes to fall from the peak down to the sustain level.', 'ms'), num('sustain', 'Sustain', 0.6, 0, 1, 0.01, 'How much of the peak is held while the gate stays true, as a fraction.'), num('release', 'Release', 400, 1, 60000, 1, 'How long it takes to fall to zero once the gate closes.', 'ms'), num('peak', 'Peak', 1, 0, 1000, 0.1, 'The highest level it reaches.')],
+    params: [num('attack', 'Attack', 100, 1, 60000, 1, 'How long it takes to rise to the peak.', 'ms'), num('decay', 'Decay', 200, 1, 60000, 1, 'How long it takes to fall from the peak down to the sustain level.', 'ms'), num('sustain', 'Sustain', 0.6, 0, 1, 0.01, 'How much of the peak is held while the gate stays true, as a fraction.', undefined, { closed: true }), num('release', 'Release', 400, 1, 60000, 1, 'How long it takes to fall to zero once the gate closes.', 'ms'), num('peak', 'Peak', 1, 0, 1000, 0.1, 'The highest level it reaches.')],
     run(c) {
       const s = c.state;
       s.phase ??= 'idle'; s.level ??= 0;

@@ -81,7 +81,7 @@ export const strmods: ModuleDef[] = [
     params: [
       sel('mode', 'Method', 'split', [['split', 'split: from the left'], ['rsplit', 'rsplit: from the right'], ['splitlines', 'splitlines: at line breaks']], 'split and rsplit cut at the Separator, and they only differ when Max splits is set. splitlines cuts at line breaks and ignores the Separator.'),
       txt('sep', 'Separator', ',', `What to cut at. Leave it empty and it cuts at runs of whitespace, like split() does with no argument.${ESC}`, { maxLength: 40 }),
-      num('max', 'Max splits', -1, -1, 100000, 1, 'The most cuts to make. Whatever is left stays in one piece. −1 means no limit.'),
+      num('max', 'Max splits', -1, -1, 100000, 1, 'The most cuts to make. Whatever is left stays in one piece. −1 means no limit.', undefined, { floor: true }),
       bol('keep', 'Keep line ends', false, 'splitlines only: keeps the line break at the end of every line (keepends=True).'),
     ],
     run(c) {
@@ -178,7 +178,7 @@ export const strmods: ModuleDef[] = [
     params: [
       txt('old', 'Replace', ' ', `The text to look for. Empty text matches between every two characters.${ESC}`, { maxLength: 100 }),
       txt('new', 'With', '_', `What to put in its place. Leave it empty to delete whatever was found.${ESC}`, { maxLength: 100 }),
-      num('count', 'Count', -1, -1, 1000000, 1, 'The most replacements to make, counting from the left. −1 replaces every match.'),
+      num('count', 'Count', -1, -1, 1000000, 1, 'The most replacements to make, counting from the left. −1 replaces every match.', undefined, { floor: true }),
     ],
     run(c) { guard(c, () => emitStr(c, 'out', S.replace(str$(c), esc$(c, 'old'), esc$(c, 'new'), c.num('count')))); },
     doc: {

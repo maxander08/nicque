@@ -11,7 +11,7 @@ import { show } from '../algebra/print';
 import { solveODE } from '../algebra/solve';
 import type { Layer, Plot, Win } from '../equation';
 import { compileCached, derivSym, liftDerivatives, qToNumber, type Angle, type Fn } from './compile';
-import { chain, clampInt, fitEqual, fitPoints, integrate, LIMITS, sampleCurve, shadeRegion, traceImplicit, type OdeOptions } from './sample';
+import { chain, clampInt, fitEqual, fitPoints, integrate, sampleCurve, shadeRegion, traceImplicit, type OdeOptions } from './sample';
 
 /** Shape (width ÷ height) of the drawing area inside a node, and of the full-size window. Equal-axes graphs are fitted to it. */
 export const COMPACT_ASPECT = 116 / 82;
@@ -59,7 +59,7 @@ export function buildRelation(rels: readonly Expr[], o: RelationOptions): Built 
     for (const [ci, it] of items.entries()) {
       const hold = HOLDS[it.op];
       if (hold) {
-        const f = shadeRegion(it.F, hold, w, Math.min(LIMITS.fillMax, Math.round(o.res / 2)));
+        const f = shadeRegion(it.F, hold, w, Math.round(o.res / 2));
         layers.push({ kind: 'fill', label: it.label, rects: f.rects, color: ci });
         if (f.undefinedShare > 0.02) notes.push(`${it.label}: ${Math.round(f.undefinedShare * 100)} % of the window is outside its domain and is not shaded.`);
       }
@@ -177,7 +177,6 @@ export const MAX_RUNAWAY = 1e300;
 export function buildSequence(o: SequenceOptions): Built & { terms?: Term[] } {
   if (!Number.isInteger(o.n0) || !Number.isInteger(o.n1)) return fail('The index bounds have to be whole numbers.');
   if (o.n1 < o.n0) return fail('The last index has to be at least the first.');
-  if (o.n1 - o.n0 + 1 > LIMITS.terms) return fail(`A sequence graph shows at most ${LIMITS.terms} terms; narrow the index range.`);
   const warnings: string[] = [];
   const terms: Term[] = [];
   const free = [...X.freeSyms(o.expr)].filter((s) => !['n', 'a', 'b'].includes(s));
@@ -234,7 +233,10 @@ export function buildSequence(o: SequenceOptions): Built & { terms?: Term[] } {
   const ys = terms.map((t) => t.value);
   let w = o.win;
   if (o.yAuto) {
-    const lo = Math.min(...ys, o.style === 'stems' ? 0 : Infinity), hi = Math.max(...ys, o.style === 'stems' ? 0 : -Infinity);
+    // A range can hold a million terms now, so min/max walk the array: spreading it into Math.min overflows the stack.
+    let lo = ys[0]!, hi = ys[0]!;
+    for (let i = 1; i < ys.length; i++) { const y = ys[i]!; lo = Math.min(lo, y); hi = Math.max(hi, y); }
+    if (o.style === 'stems') { lo = Math.min(lo, 0); hi = Math.max(hi, 0); }
     const fit = fitPoints([[o.n0, lo, o.n1, hi]], 0.1)!;
     const padX = Math.max(0.6, (o.n1 - o.n0) * 0.04);
     w = { xMin: o.n0 - padX, xMax: o.n1 + padX, yMin: fit.yMin, yMax: fit.yMax };

@@ -188,14 +188,14 @@ const algebra: ModuleDef = {
         domain: c.str('domain') === 'complex' ? 'complex' : 'real',
         field: (['real', 'complex'].includes(c.str('field')) ? c.str('field') : 'rational') as A.OpInput['field'],
         angle: c.str('angle') === 'deg' ? 'deg' : 'rad',
-        digits: Math.max(1, Math.min(1000, Math.round(c.num('digits')) || 20)),
+        digits: Math.max(1, Math.round(c.num('digits')) || 20),
         lo: op.needs.includes('range') ? numberSetting(c.str('lo'), 'Search from') : undefined,
         hi: op.needs.includes('range') ? numberSetting(c.str('hi'), 'Search to') : undefined,
         constraints: op.needs.includes('constraints') ? A.parseList(c.str('constraints')) : [],
         ics: op.needs.includes('ics') ? A.parseList(c.str('ics'), { funcs: [dep] }) : [],
         dep,
         part: (['factors', 'numerator', 'denominator'].includes(c.str('part')) ? c.str('part') : 'terms') as A.OpInput['part'],
-        places: Math.max(0, Math.min(1000, Math.round(c.num('places')) || 0)),
+        places: Math.max(0, Math.round(c.num('places')) || 0),
       });
       const outRows = res.lines.flatMap((l) => A.exprToRows(l.e, l.approx ? { digits: l.approx } : {})) as Row[];
       const texts = res.lines.map((l) => A.show(l.e, l.approx ?? 0));

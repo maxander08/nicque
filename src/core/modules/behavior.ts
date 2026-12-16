@@ -69,12 +69,12 @@ export const colorModel = (p: Params): string => (COLOR_MODELS.some(([v]) => v =
 function colorParams(p: Params, all: boolean): ParamDef[] {
   const model = colorModel(p);
   const of = (m: string, d: ParamDef): ParamDef => (all || model === m ? { ...d, pinSide: 'top' } : { ...d, hidden: true });
-  const cmyk = (key: string, label: string, def: number, ink: string) => of('cmyk', num(key, label, def, 0, 100, 1, `How much ${ink} ink, from 0 to 100 %. Used when the model is CMYK.`, '%'));
+  const cmyk = (key: string, label: string, def: number, ink: string) => of('cmyk', num(key, label, def, 0, 100, 1, `How much ${ink} ink, from 0 to 100 %. Used when the model is CMYK.`, '%', { closed: true }));
   return [
     { pinSide: 'left' as const, ...sel('model', 'Color model', 'hsv', COLOR_MODELS, 'How you write the color: HSV, CMYK, Pantone or Hex. Each model has its own settings.') },
-    of('hsv', num('h', 'Hue', 0.6, 0, 1, 0.01, 'Used when H isn’t connected.')),
-    of('hsv', num('s', 'Saturation', 1, 0, 1, 0.01, 'Used when S isn’t connected.')),
-    of('hsv', num('v', 'Value', 1, 0, 1, 0.01, 'Used when V isn’t connected.')),
+    of('hsv', num('h', 'Hue', 0.6, 0, 1, 0.01, 'Used when H isn’t connected.', undefined, { closed: true })),
+    of('hsv', num('s', 'Saturation', 1, 0, 1, 0.01, 'Used when S isn’t connected.', undefined, { closed: true })),
+    of('hsv', num('v', 'Value', 1, 0, 1, 0.01, 'Used when V isn’t connected.', undefined, { closed: true })),
     cmyk('c', 'Cyan', 100, 'cyan'), cmyk('m', 'Magenta', 60, 'magenta'), cmyk('y', 'Yellow', 0, 'yellow'), cmyk('k', 'Black', 0, 'black'),
     of('pantone', txt('pantone', 'Pantone', '300 C', 'A Pantone code like 485 C or 19-4052 TCX, or a name like Classic Blue. Used when the model is Pantone.', { maxLength: 60, placeholder: '485 C' })),
     of('hex', txt('hex', 'Hex', '#0066ff', 'A hex color, written #rrggbb or #rgb. Used when the model is Hex.', { maxLength: 9, placeholder: '#rrggbb' })),
@@ -137,7 +137,7 @@ export const behaviors: ModuleDef[] = [
   {
     ...base, type: 'audio', name: 'Audio', caption: 'Audio Speaker', glyph: 'audio', size: 'small', keywords: 'sound speaker tone oscillator play',
     inputs: [inp('freq', 'Frequency', 'num', 'Pitch in Hz.', 'top', true), inp('amp', 'Amplitude', 'num', 'Loudness 0–1 (multiplied by volume).', 'top', true)], outputs: [],
-    params: [sel('wave', 'Waveform', 'sine', [['sine', 'Sine'], ['triangle', 'Triangle'], ['square', 'Square'], ['sawtooth', 'Saw']], 'The shape of the oscillator’s wave.'), num('freq', 'Default pitch', 440, 20, 8000, 1, 'Used when Frequency isn’t connected.', 'Hz'), num('volume', 'Volume', 0.15, 0, 1, 0.01, 'The overall volume. It starts low on purpose.'), bol('mute', 'Mute', false, 'Silences the output without stopping the program.')],
+    params: [sel('wave', 'Waveform', 'sine', [['sine', 'Sine'], ['triangle', 'Triangle'], ['square', 'Square'], ['sawtooth', 'Saw']], 'The shape of the oscillator’s wave.'), num('freq', 'Default pitch', 440, 20, 8000, 1, 'Used when Frequency isn’t connected.', 'Hz'), num('volume', 'Volume', 0.15, 0, 1, 0.01, 'The overall volume. It starts low on purpose.', undefined, { closed: true }), bol('mute', 'Mute', false, 'Silences the output without stopping the program.')],
     run(c) {
       const f = c.has('freq') ? toNum(c.get('freq')) : c.num('freq');
       const a = c.has('amp') ? clamp(toNum(c.get('amp')), 0, 1) : 1;
@@ -271,7 +271,7 @@ export const places: ModuleDef[] = [
     params: [
       PLACE_SUGGEST,
       bol('fit', 'Fit to place', true, 'Zoom so the whole place fits: you’ll see all of a country, or the streets of a city. Off uses the Zoom setting instead.'),
-      num('zoom', 'Zoom', 16, 1, 19, 1, 'Used when Fit to place is off. 3 shows a continent, 10 a city, 16 the streets and buildings, and 19 is as close as the map goes.'),
+      num('zoom', 'Zoom', 16, 1, 19, 1, 'Used when Fit to place is off. 3 shows a continent, 10 a city, 16 the streets and buildings, and 19 is as close as the map goes.', undefined, { closed: true }),
       bol('marker', 'Show pin', true, 'Drops a pin on the exact spot.'),
       sel('style', 'Appearance', 'dark', [['dark', 'Dark'], ['light', 'Light map']], 'Dark matches the rest of the program. Light is the usual OpenStreetMap look.'),
       details('the place’s name and coordinates'),

@@ -377,7 +377,7 @@ export interface Plot {
 export function samplePlot(eq: EquationData): { ok: true; plot: Plot } | { ok: false; error: string } {
   if (!(eq.xMax > eq.xMin)) return { ok: false, error: 'x max must be greater than x min.' };
   if (!eq.exprs.length) return { ok: false, error: 'The equation is empty.' };
-  const n = Math.max(2, Math.min(4000, Math.round(eq.samples) || 200));
+  const n = Math.max(2, Math.round(eq.samples) || 200);
   const curves: Curve[] = [];
   let usesT = false;
   for (let ei = 0; ei < eq.exprs.length; ei++) {

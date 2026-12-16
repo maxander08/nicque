@@ -210,12 +210,13 @@ export const ARTICLES: Article[] = [
       { t: 'p', x: 'That chain makes a [[n:pulse]] whose period slowly speeds up and slows down. Load it from [[r:breathing-clock|the “Breathing clock” recipe]].' },
       { t: 'h', x: 'What each kind of setting accepts' },
       { t: 'table', head: ['Setting kind', 'Pin type', 'Notes'], rows: [
-        ['Number', '`num`', 'Values outside the setting’s range are **clamped** to it. Use [[n:plastic]] first to remap a 0–1 signal into the right range.'],
+        ['Number', '`num`', 'A number has **no upper limit**: the inspector reads “Range x to ∞”. Only a floor (a pulse is never shorter than 20 ms) and a closed scale (a 0–1 fraction, a percentage, a digit base) hold a value to their ends, so a signal outside them is **clamped** to the nearest end. Use [[n:plastic]] first to remap a 0–1 signal into the range you want.'],
         ['Choice (dropdown)', '`text`', 'Send text equal to one of the option values, like `square`. The pin’s tooltip lists them.'],
         ['Text', '`text`', 'Any text.'],
         ['Switch', '`bool`', 'True or false.'],
         ['Infinity switch', '`bool`', 'A minimum or maximum comes with a switch right below it (**Minimum is −∞**, **Maximum is +∞**). True removes that limit, so the number is ignored; false brings it back.'],
       ] },
+      { t: 'note', title: 'No upper limit', x: 'Nicque is limited only by the person using it, so a number setting never stops at a computer-sized ceiling such as 1 000 000 or 86 400 000. The range shown in the inspector, on the pin’s tooltip and in these docs ends in **∞**, and the slider only covers the usual stretch: type any larger number, or wire it to the setting pin.' },
       { t: 'h', x: 'What does not get a pin' },
       { t: 'ul', items: [
         '**Buttons** such as Memory’s “Clear now”.',
@@ -235,8 +236,8 @@ export const ARTICLES: Article[] = [
     blocks: [
       { t: 'p', x: 'Click any wire to select it. The inspector then shows three settings for that connection.' },
       { t: 'table', head: ['Setting', 'Range', 'Meaning'], rows: [
-        ['**Strength weight**', '0 to 4, default 1', 'Multiplies the strength of every signal on the wire. 0 silences it. Only [[n:attention]], [[n:hypernerve]] and [[n:reward]] react to strength. For other modules, use [[n:mul]] to scale a value.'],
-        ['**Propagation delay**', '0 to 5000 ms, default 0', 'How many simulated milliseconds each signal waits on this wire. A delayed wire can also close a [[a:feedback|feedback loop]].'],
+        ['**Strength weight**', '0 to ∞, default 1 (the slider covers 0 to 4)', 'Multiplies the strength of every signal on the wire. 0 silences it. Only [[n:attention]], [[n:hypernerve]] and [[n:reward]] react to strength. For other modules, use [[n:mul]] to scale a value.'],
+        ['**Propagation delay**', '0 to ∞ ms, default 0', 'How many simulated milliseconds each signal waits on this wire. A delayed wire can also close a [[a:feedback|feedback loop]].'],
         ['**Enabled**', 'on / off', 'A disabled wire carries nothing and is drawn dashed. Handy for A/B testing a path.'],
       ] },
       { t: 'h', x: 'Weight vs. a Multiplier module' },

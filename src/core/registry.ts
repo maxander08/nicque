@@ -84,7 +84,7 @@ const joinText = (...parts: string[]) => parts.filter(Boolean).join(getLang() ==
 function settingPin(p: ParamDef): PortDef | null {
   if (p.kind === 'action' || (p.hidden && !p.compatibility) || p.pin === false) return null;
   const hint =
-    p.kind === 'number' && p.time ? tr('A time: text like 2h 40min or 1:30:00, or a number of {unit}. Anything from {min} to {max} is used as is, and anything outside that range is moved to the nearest limit.', { unit: p.time === 'ms' ? tr('milliseconds') : tr('seconds'), min: formatBase(p.min, p.time), max: formatBase(p.max, p.time) })
+    p.kind === 'number' && p.time ? tr('A time: text like 2h 40min or 1:30:00, or a number of {unit}. Anything from {min} to {max} is used as is, and anything outside that range is moved to the nearest limit.', { unit: p.time === 'ms' ? tr('milliseconds') : tr('seconds'), min: Number.isFinite(p.min) ? formatBase(p.min, p.time) : fmtBound(p.min), max: Number.isFinite(p.max) ? formatBase(p.max, p.time) : fmtBound(p.max) })
     : p.kind === 'number' && !Number.isFinite(p.min) && !Number.isFinite(p.max) ? tr('Any number, with as many digits as you like{unit}.', { unit: p.unit ? ' ' + p.unit : '' })
     : p.kind === 'number' ? tr('A number from {min} to {max}{unit}. Anything outside that range is clamped.', { min: fmtBound(p.min), max: fmtBound(p.max), unit: p.unit ? ' ' + p.unit : '' })
     : p.kind === 'bool' ? tr('True or false.')
@@ -241,12 +241,12 @@ export function resolveParams(def: ModuleDef, rawParams: Params): Params {
           const timed = parseDuration(v, p.time);
           if (timed.ok) {
             const u = toBaseUnit(timed.seconds, p.time);
-            x = Number.isFinite(u) ? u : p.max;
+            x = Number.isFinite(u) ? u : Number.isFinite(p.max) ? p.max : Number.MAX_VALUE;
           } else {
             const q = parseQuantity(v, 'time');
             if (q.ok && q.q && q.q.group === 'time' && q.q.base >= 0) {
               const u = toBaseUnit(q.q.base, p.time);
-              x = Number.isFinite(u) ? u : p.max;
+              x = Number.isFinite(u) ? u : Number.isFinite(p.max) ? p.max : Number.MAX_VALUE;
             } else x = NaN;
           }
         } else {

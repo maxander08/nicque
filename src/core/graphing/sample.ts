@@ -3,10 +3,11 @@
 //   shadeRegion     F(x, y) ▷ 0 as rectangles
 //   sampleCurve     (x(t), y(t)) as runs in parameter order (adaptive; a discontinuity is a gap, never a line)
 //   integrate       dy/dx = f(x, y) (and y″ = f(x, y, y′)) by adaptive Dormand–Prince or classic RK4
-// Every workload is bounded by a constant here, so a hostile or accidental setting cannot freeze the page.
+// No setting is capped: Nicque is limited only by the person using it, so a grid, a sample count, a step count and a number of terms are
+// whatever is asked for. (curvePoints is the adaptive sampler's own refinement budget for one curve, not a setting.)
 import type { Win } from '../equation';
 
-export const LIMITS = { gridMax: 400, fillMax: 160, curveSamples: 20000, curvePoints: 120000, odeSteps: 50000, terms: 5000 } as const;
+export const LIMITS = { gridMax: Infinity, fillMax: Infinity, curveSamples: Infinity, curvePoints: 120000, odeSteps: Infinity, terms: Infinity } as const;
 
 export const clampInt = (v: number, lo: number, hi: number, fallback: number): number => {
   const r = Math.round(v);
@@ -321,7 +322,7 @@ export function integrate(f: Rhs, x0: number, y0: readonly number[], x1: number,
 
   // Dormand–Prince 5(4) with step-size control (error measured on every component, scaled by atol + rtol·|y|).
   const maxSteps = clampInt(o.maxSteps, 10, LIMITS.odeSteps, 20000);
-  let h = Math.min(span / clampInt(o.steps, 4, 5000, 100), span);
+  let h = Math.min(span / clampInt(o.steps, 4, Infinity, 100), span);
   const hMin = span * 1e-12;
   if (!fEval(x, y, k[0]!)) return out('undefined', 'The derivative is undefined at the initial condition.');
   while (dir * (x1 - x) > 1e-14 * Math.max(1, Math.abs(x1))) {

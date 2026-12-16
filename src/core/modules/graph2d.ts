@@ -20,7 +20,6 @@ import { buildOde, buildParametric, buildPolar, buildRelation, buildSequence, ty
 import { compileExpr, withAngle, type Angle } from '../graphing/compile';
 import { GROUPS, MODES, graphGroup, graphMode, modesOf, reservedNames, depName, indepName, type ModeId } from '../graphing/modes';
 import { TEMPLATE_BY_ID, buildTemplate, classifyConic, isTemplate, orientOf, validateTemplate } from '../graphing/templates';
-import { LIMITS } from '../graphing/sample';
 
 const SYMBOL_OF = (n: string) => A.symbolName(n);
 const MAX_STALE = 32;
@@ -107,7 +106,7 @@ function graphParams(p: Params, all = false): ParamDef[] {
     when(recursive, exactText('s0', 'First term', '1', 'The initial term, at the first index: a number or a fraction. It stays exact.')),
     when(recursive && p.order === '2', exactText('s1', 'Second term', '1', 'The second initial term, at the first index + 1.')),
     when(m === 'sequence', num('nMin', 'n min', 1, -100000, 100000, 1, 'The first index. A whole number.')),
-    when(m === 'sequence', num('nMax', 'n max', 20, -100000, 100000, 1, `The last index, a whole number. At most ${LIMITS.terms} terms are drawn.`)),
+    when(m === 'sequence', num('nMax', 'n max', 20, -100000, 100000, 1, 'The last index, a whole number. Every term from n min to n max is drawn.')),
     when(m === 'sequence', sel('sstyle', 'Display style', 'points', [['points', 'Points'], ['stems', 'Stems'], ['connected', 'Connected points']], 'Points are discrete values and do not imply anything between them; stems drop a line to the axis; connected points join them in order.')),
     ...exprParam('oexpr', 'oexprNes', 'Equation', "y' = y", "The differential equation, solved for its highest derivative: y′ = ƒ(x, y) or y″ = ƒ(x, y, y′). Write y′ or dy/dx on the left, or only the right-hand side. A linear equation not yet solved for y′ is rearranged. Other names are parameters.", "y' = x - y", false).map((d) => when(m === 'ode', d)),
     when(m === 'ode', { ...txt('dep', 'Function', 'y', 'The unknown function (y in y′ = y).', { maxLength: 20 }), noVars: true, noSuggest: true } as ParamDef),
@@ -119,7 +118,7 @@ function graphParams(p: Params, all = false): ParamDef[] {
     when(m === 'ode', sel('omethod', 'Solver', 'rk45', [['rk45', 'Adaptive Runge–Kutta 5(4)'], ['rk4', 'Fixed-step Runge–Kutta 4']], 'Adaptive steps control the error to the tolerance; fixed steps use the number of steps given.')),
     when(m === 'ode', num('tol', 'Tolerance', 1e-6, 1e-12, 1e-2, 1e-7, 'The relative error the adaptive solver keeps in each step (the absolute tolerance is a thousandth of it).')),
     when(m === 'ode', num('ostep', 'Steps', 200, 4, 5000, 10, 'Fixed solver: the number of steps over each side of the interval. Adaptive solver: the size of the first step guess.')),
-    when(m === 'ode', num('omax', 'Step limit', 20000, 100, LIMITS.odeSteps, 100, 'The most steps the solver may take before it stops and says so.')),
+    when(m === 'ode', num('omax', 'Step limit', 20000, 100, Infinity, 100, 'The most steps the solver may take before it stops and says so.')),
     num('xMin', 'x min', -10, -1e6, 1e6, 0.1, 'The left edge of the graph. Used while Own window is on, and by every graph type other than Function.'),
     num('xMax', 'x max', 10, -1e6, 1e6, 0.1, 'The right edge of the graph. It has to be greater than x min. For a differential equation this is also where integration ends.'),
     bol('yAuto', 'Auto y range', true, 'Fits the vertical range to the graph (ignoring asymptotes). For relations and equal axes the y range follows the x range. Off uses y min and y max.'),

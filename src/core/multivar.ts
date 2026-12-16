@@ -260,7 +260,7 @@ export function buildSurfaces(sources: Source[], params: MvParam[], win: { xMin:
   const consts: Record<string, number> = {};
   for (const p of params) consts[p.name.trim()] = p.value;
   const scope = new Set<string>(['x', 'y', 't', ...Object.keys(consts)]);
-  const n = Math.max(4, Math.min(300, Math.round(res)));
+  const n = Math.max(4, Math.round(res));
   const live = sources.filter((s) => stripName(s.src) !== '');
   if (!live.length) throw new Error('Enter an expression, or connect an Equation.');
   const surfaces: Surface[] = [];

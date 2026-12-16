@@ -108,7 +108,7 @@ function calculusParams(p: Params, all = false): ParamDef[] {
     { ...num('target', 'Output expression', 1, 1, Infinity, 1, 'Which expression’s result goes to the Value output (1 is ƒ₁). The Values output lists the results of all of them.'), hideRange: true },
     when(m('derivative') || (m('series') && kind !== 'sum') || m('curve'), num('at', 'Point x', 0, -1e6, 1e6, 0.1, 'The x where the result is worked out: the value of the derivative, of the curve, or of the Taylor or Fourier series.')),
     // derivative
-    when(m('derivative'), num('order', 'Order', 1, 1, 10, 1, 'Which derivative you want: 1 is the first, 2 the second, and so on up to the tenth.')),
+    when(m('derivative'), num('order', 'Order', 1, 1, 10, 1, 'Which derivative you want: 1 is the first, 2 the second, and so on: there is no highest order.')),
     when(m('derivative'), txt('wrt', 'Differentiate by', 'x', 'What to differentiate with respect to: x, t, or the name of a parameter (for a partial derivative).', { maxLength: 20 })),
     when(m('derivative'), bol('tangent', 'Tangent line', false, 'Also draw the tangent line to each function at the point x.')),
     // integral

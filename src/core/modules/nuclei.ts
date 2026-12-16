@@ -30,7 +30,7 @@ export const nuclei: ModuleDef[] = [
       sel('feature', 'Feature', 'auto', [['auto', 'Auto-range number'], ['raw', 'Raw 0–1 × gain'], ['brightness', 'Image brightness'], ['contrast', 'Image contrast'], ['change', 'Image change']], 'What to measure. Auto-range watches the signal’s recent lowest and highest values and stretches them to fit 0–1.'),
       num('gain', 'Gain', 1, 0, 20, 0.1, 'Multiplies the level before it gets squeezed into 0–1.'),
       num('decay', 'Range memory', 20, 0.5, 600, 0.5, 'How fast auto-range lets go of old highs and lows.', 's'),
-      num('onset', 'Onset threshold', 0.6, 0, 1, 0.01, 'The level where onset turns true. It goes back to false 0.1 below that.'),
+      num('onset', 'Onset threshold', 0.6, 0, 1, 0.01, 'The level where onset turns true. It goes back to false 0.1 below that.', undefined, { closed: true }),
     ],
     delaying: true,
     run(c) {
@@ -140,9 +140,9 @@ export const nuclei: ModuleDef[] = [
     inputs: [inp('threat', 'Threat', 'num', 'Perceived threat, 0–1.')],
     outputs: [{ id: 'fear', label: 'Fear', type: 'num', side: 'bottom', doc: 'Fear level, 0–1.' }, { id: 'alarm', label: 'Alarm', type: 'bool', side: 'right', doc: 'True when fear exceeds the alarm level.' }],
     params: [
-      num('sensitivity', 'Sensitivity', 1, 0, 5, 0.05, 'How much any threat above the floor gets boosted.'), num('floor', 'Threat floor', 0.2, 0, 0.95, 0.01, 'Threats below this are ignored.'),
+      num('sensitivity', 'Sensitivity', 1, 0, 5, 0.05, 'How much any threat above the floor gets boosted.'), num('floor', 'Threat floor', 0.2, 0, 0.95, 0.01, 'Threats below this are ignored.', undefined, { closed: true }),
       num('rise', 'Rise time', 300, 10, 10000, 10, 'How fast fear builds up (a time constant).', 'ms'), num('decay', 'Decay time', 2500, 10, 60000, 10, 'How fast fear dies down (a time constant). A slow fade works like lingering anxiety.', 'ms'),
-      num('alarm', 'Alarm level', 0.6, 0.05, 1, 0.01, 'The fear level that sets off the alarm. It switches off again 0.1 below that.'),
+      num('alarm', 'Alarm level', 0.6, 0.05, 1, 0.01, 'The fear level that sets off the alarm. It switches off again 0.1 below that.', undefined, { closed: true }),
     ],
     delaying: true,
     run(c) {
@@ -170,7 +170,7 @@ export const nuclei: ModuleDef[] = [
     inputs: [inp('in', 'Input', 'num', 'Value to remember.'), inp('store', 'Store', 'bool', 'Optional gate: when connected, values are stored only on its rising edge.', 'left', true), inp('clear', 'Clear', 'bool', 'Rising edge erases the memory.', 'left', true)],
     outputs: [{ id: 'recall', label: 'Recall', type: 'num', side: 'bottom', doc: 'Exponential trace of stored values.' }, { id: 'previous', label: 'Previous', type: 'any', side: 'right', doc: 'The value stored before the latest one.' }, { id: 'count', label: 'Count', type: 'num', side: 'right', doc: 'Number of values currently held.' }],
     params: [
-      num('remember', 'Remember', 0.3, 0, 1, 0.01, 'How strongly each new value pushes the trace around (1 replaces it outright). The trace starts at 0.'), num('forget', 'Forget', 0, 0, 5, 0.001, 'How quickly the trace fades, per second.', '/s'),
+      num('remember', 'Remember', 0.3, 0, 1, 0.01, 'How strongly each new value pushes the trace around (1 replaces it outright). The trace starts at 0.', undefined, { closed: true }), num('forget', 'Forget', 0, 0, 5, 0.001, 'How quickly the trace fades, per second.', '/s'),
       num('capacity', 'Capacity', 16, 1, 256, 1, 'How many recent values to hold on to.'), act('clearNow', 'CLEAR', 'clear', 'Wipe the memory right now.'),
     ],
     delaying: true,
@@ -236,7 +236,7 @@ export const nuclei: ModuleDef[] = [
     inputs: [inp('goal', 'Goal', 'num', 'Progress or outcome, usually 0–1.'), inp('cost', 'Cost', 'num', 'Effort or penalty.', 'top', true)],
     outputs: [{ id: 'reward', label: 'Reward', type: 'num', side: 'bottom', doc: 'gain·goal − costWeight·cost.' }, { id: 'error', label: 'Error', type: 'num', side: 'right', doc: 'Reward minus the previous expectation.' }, { id: 'expected', label: 'Expected', type: 'num', side: 'right', doc: 'Learned expectation of reward.' }],
     params: [
-      num('gain', 'Gain', 1, -10, 10, 0.05, 'Scales the goal up or down.'), num('costWeight', 'Cost weight', 0.5, 0, 10, 0.05, 'How much the cost takes off.'), num('learn', 'Learning rate', 0.2, 0, 1, 0.01, 'How fast the expectation catches up with the reward.'),
+      num('gain', 'Gain', 1, -10, 10, 0.05, 'Scales the goal up or down.'), num('costWeight', 'Cost weight', 0.5, 0, 10, 0.05, 'How much the cost takes off.'), num('learn', 'Learning rate', 0.2, 0, 1, 0.01, 'How fast the expectation catches up with the reward.', undefined, { closed: true }),
       num('refractory', 'Refractory', 0, 0, 60000, 10, 'After a positive reward, any further positive reward is held back for this long.', 'ms'), num('limit', 'Limit', 10, 0.1, 1000, 0.1, 'Reward stays within plus or minus this limit.'),
     ],
     delaying: true,
@@ -270,7 +270,7 @@ export const nuclei: ModuleDef[] = [
     params: [
       sel('policy', 'Policy', 'argmax', [['argmax', 'Highest score'], ['epsilon', 'Epsilon-greedy (seeded)']], 'Highest score always takes the best option. Epsilon-greedy now and then tries a random one, as often as you set below.'),
       txt('labels', 'Labels', 'A, B, C', 'Option names, separated by commas.'), limit(num('min', 'Minimum score', 0.05, -100, 100, 0.01, 'The winner needs at least this score, or no choice gets made.'), 'minInf'), infinity('minInf', 'Minimum score is −∞', 'Turn on for no minimum: the best option is chosen whatever its score is (−Infinity).'),
-      num('hysteresis', 'Hysteresis', 0.05, 0, 10, 0.01, 'The current choice stays unless something beats it by at least this much.'), num('epsilon', 'Epsilon', 0.1, 0, 1, 0.01, 'How often epsilon-greedy goes for a random option.'),
+      num('hysteresis', 'Hysteresis', 0.05, 0, 10, 0.01, 'The current choice stays unless something beats it by at least this much.'), num('epsilon', 'Epsilon', 0.1, 0, 1, 0.01, 'How often epsilon-greedy goes for a random option.', undefined, { closed: true }),
     ],
     delaying: true,
     run(c) {

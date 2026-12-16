@@ -602,6 +602,10 @@ const SHORTCUTS = `**Keyboard shortcuts**
 - Delete / Backspace: remove selection · f: fit view · Shift+F: focus selection
 - / : jump to the library search`;
 
+/** Questions about how high a setting can go. Nicque has no ceiling on a number setting. */
+const NO_CEILING_Q = /\b(range|upper limit|ceiling|largest|highest|biggest|maximum value|max value|how (high|big|large)|capped?)\b.*\b(settings?|numbers?|values?|inspector|pins?)\b|\b(settings?|numbers?|values?)\b.*\b(range|upper limit|ceiling|capped?|how (high|big|large))\b/;
+const NO_CEILING = 'A number setting has **no upper limit**: the inspector reads “Range x to ∞”, and so do the setting pin’s tooltip and the docs. Nicque is limited only by you, so you can type any number, or wire a signal to the **setting pin**. The slider only covers the usual stretch. A few settings keep both ends because their meaning ends there: a 0–1 fraction (Hue, Volume), a percentage (CMYK) or a digit base. A floor such as “at least 20 ms” stays too, and a signal beyond a kept end is moved to the nearest one. Settings can be changed in the inspector or by their setting pins, in the same node.';
+
 const HOWTO: [RegExp, string, string[]?, Route?][] = [
   [/\b(connect|wire|link)\b.*\b(modules?|nodes?|pins?|ports?)\b|\bhow (do i|to|can i) (connect|wire)/, 'Drag from an **output pin** (bottom or right edge of a module) to a compatible **input pin** (top or left). While you drag, compatible pins light up and incompatible ones dim with a reason. An input accepts one source: wiring a new one replaces the old. Or just tell me: “connect timer-1 to projector-1”.', ['Connect two modules'], { k: 'article', id: 'connections' }],
   [/\b(add|place|create|insert)\b.*\b(modules?|nodes?)\b|\bhow (do i|to|can i) (add|place|create) (a |an )?(module|node)/, 'Open the library on the left and drag a module onto the workspace, or focus one and press Enter. Or ask me: “add a timer and a display”. New modules appear near the centre of your view.', undefined, { k: 'article', id: 'first-program' }],
@@ -637,6 +641,8 @@ function siteIntent(q: string, snap: Snapshot, mentions: ModuleMention[]): Reply
     const mods = modulesIn(cat);
     return { text: `**${cat}** (${mods.length} modules):\n${mods.slice(0, 30).map((m) => `- **${m.name}**: ${m.doc.summary}`).join('\n')}${mods.length > 30 ? `\n…and ${mods.length - 30} more, see the library.` : ''}`, chips: mods.slice(0, 2).map((m) => `Add a ${m.name}`) };
   }
+  // limits: a number setting has no upper limit (asked in general, not about one module)
+  if (!mentions.length && NO_CEILING_Q.test(q) && /\b(how|where|what|why|can i|do i|is there|are there|does)\b/.test(q) && !/\b(infinity|infinite|unbounded|unlimited|forever|endless)\b/.test(q)) return { text: NO_CEILING, chips: ['Build a counter that counts forever'], docs: [{ label: 'Read more in the docs', route: { k: 'article', id: 'setting-pins' } }] };
   // how-to
   for (const [re, text, chips, route] of HOWTO) if (re.test(q) && /\b(how|where|what|can i|do i|help|explain|tell)\b/.test(q)) return { text, chips, docs: route ? [{ label: 'Read more in the docs', route }] : undefined };
 

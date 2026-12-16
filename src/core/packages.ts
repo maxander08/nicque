@@ -86,7 +86,7 @@ export const PACKAGES: MlPackage[] = [
     technique: 'Rule-based thresholds on image statistics. Not a neural network.',
     requirements: 'An image input.', limitations: 'Only describes global image statistics, not objects.',
     inputs: 'image', outputs: 'label = scene character, score = confidence 0–1',
-    params: [num('dark', 'Dark below', 0.18, 0, 1, 0.01, 'Mean brightness under which the scene is “dark”.'), num('bright', 'Bright above', 0.7, 0, 1, 0.01, 'Mean brightness over which the scene is “bright”.')],
+    params: [num('dark', 'Dark below', 0.18, 0, 1, 0.01, 'Mean brightness under which the scene is “dark”.', undefined, { closed: true }), num('bright', 'Bright above', 0.7, 0, 1, 0.01, 'Mean brightness over which the scene is “bright”.', undefined, { closed: true })],
     run(c) {
       const img = c.get('in');
       if (!isImage(img)) return wait(c, 'an image');

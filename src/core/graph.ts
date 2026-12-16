@@ -128,8 +128,8 @@ export function patchEdge(g: Graph, edgeId: string, patch: Partial<Pick<Edge, 'w
   const e = g.edges[edgeId];
   if (!e) return g;
   const next = { ...e, ...patch };
-  next.weight = Math.max(0, Math.min(4, Number.isFinite(next.weight) ? next.weight : 1));
-  next.delay = Math.max(0, Math.min(86400000, Number.isFinite(next.delay) ? next.delay : 0));
+  next.weight = Math.max(0, Number.isFinite(next.weight) ? next.weight : 1);
+  next.delay = Math.max(0, Number.isFinite(next.delay) ? next.delay : 0);
   return { ...g, edges: { ...g.edges, [edgeId]: next } };
 }
 
@@ -364,7 +364,7 @@ export function sanitizeGraph(raw: Graph, compounds: Record<string, CompoundDef>
     const chk = checkConnection(g, e.from, e.fromPort, e.to, e.toPort, compounds);
     if (!chk.ok || driven.has(key)) { problems.push(`Dropped connection ${e.from}.${e.fromPort} → ${e.to}.${e.toPort}: ${chk.reason ?? 'input already driven'}.`); continue; }
     driven.add(key);
-    g.edges[e.id] = { id: e.id, from: e.from, fromPort: e.fromPort, to: e.to, toPort: e.toPort, weight: Number.isFinite(e.weight) ? Math.max(0, Math.min(4, e.weight)) : 1, delay: Number.isFinite(e.delay) ? Math.max(0, Math.min(86400000, e.delay)) : 0, enabled: e.enabled !== false };
+    g.edges[e.id] = { id: e.id, from: e.from, fromPort: e.fromPort, to: e.to, toPort: e.toPort, weight: Number.isFinite(e.weight) ? Math.max(0, e.weight) : 1, delay: Number.isFinite(e.delay) ? Math.max(0, e.delay) : 0, enabled: e.enabled !== false };
   }
   return { graph: g, problems };
 }

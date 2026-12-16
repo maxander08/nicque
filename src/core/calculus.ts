@@ -632,7 +632,7 @@ function run(spec: CalcSpec): CalcResult {
     // ---- curve analysis ----
     case 'curve': {
       symbol = 'ƒ';
-      const ns = Math.max(600, Math.min(2000, Math.round(spec.samples) * 3));
+      const ns = Math.max(600, Math.round(spec.samples) * 3);
       for (const it of items) {
         heading(it);
         const f = it.f;

@@ -44,7 +44,7 @@ function fileConverterParams(p: Params): ParamDef[] {
     sel('format', 'Format', formats[0], formats.map((f) => [f, formatLabel(f)] as [string, string]),
       'The file type of the result, as its extension. The choices depend on “Convert to”.'),
     txt('name', 'Result name', '', 'The name of the new file, without its extension. Leave it empty to keep the name of the incoming file.', { maxLength: 80, placeholder: 'same as the source' }),
-    num('quality', 'Picture quality', 0.92, 0.05, 1, 0.01, 'How much detail JPEG and WebP pictures keep, and pictures drawn into a PDF (1 is best, 0.05 is smallest). Every other format ignores it.'),
+    num('quality', 'Picture quality', 0.92, 0.05, 1, 0.01, 'How much detail JPEG and WebP pictures keep, and pictures drawn into a PDF (1 is best, 0.05 is smallest). Every other format ignores it.', undefined, { closed: true }),
     details('the name of the file being converted'),
   ];
 }
@@ -608,8 +608,8 @@ const baseConverter: ModuleDef = {
   ],
   params: [
     txt('value', 'Value', '255', 'The number to convert, written in the From base. It can have a sign, a point and any number of digits (FF.8, -101.01). Used when the Number pin has no signal.', { maxLength: 5000, placeholder: 'Digits written in the From base' }),
-    num('from', 'From base', 10, 1, MAX_BASE, 1, 'The base the Value is written in, from 1 to 40. Base 1 is tally marks (111 is three), 2 is binary, 8 is octal, 10 is decimal and 16 is hexadecimal.'),
-    num('to', 'To base', 16, 1, MAX_BASE, 1, 'The base to write the number in, from 1 to 40. Base 1 is tally marks, written with the second symbol, and zero with the first.'),
+    num('from', 'From base', 10, 1, MAX_BASE, 1, 'The base the Value is written in, from 1 to 40. Base 1 is tally marks (111 is three), 2 is binary, 8 is octal, 10 is decimal and 16 is hexadecimal.', undefined, { closed: true }),
+    num('to', 'To base', 16, 1, MAX_BASE, 1, 'The base to write the number in, from 1 to 40. Base 1 is tally marks, written with the second symbol, and zero with the first.', undefined, { closed: true }),
     ...baseDigitParams(),
     txt('symbols', 'Symbols', DEFAULT_SYMBOLS, 'The characters used as digits, in order: the first is zero, the next is one, and so on. The default is 0-9, A-Z and then a, b, c, d, which covers every base up to 40. Edit it to use your own symbols. You need at least as many different characters as the larger base, and they all have to be different. The characters - + . _ and spaces can’t be used.', { maxLength: 64, placeholder: DEFAULT_SYMBOLS }),
     details('the bases being converted'),

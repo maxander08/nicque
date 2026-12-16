@@ -36,8 +36,8 @@ function NumberField({ id, p, value, onChange, refs = [], vattr }: { id?: string
   // What is being typed (0.10, 1e3) stays while it still means the value; only a change from outside replaces it.
   useEffect(() => setText((cur) => { const x = toDec(cur), y = toDec(value); return x && y && cmp(x, y) === 0 ? cur : shown(value); }), [value]);
   const num = Number(value);
-  const range = p.max - p.min;
-  const sliderOk = range <= 100000;
+  // The slider covers the setting's own span (a setting without an upper limit can still be typed beyond it).
+  const span = sliderSpan(p);
   // A setting that is “exact” keeps every digit typed into it: a number a double holds stays a number, a longer one is kept as its digits.
   const pack = (d: Dec): number | string => { const k = packDec(d); return typeof k === 'number' ? k : toPlain(k); };
   const clampDec = (d: Dec): Dec => { const lo = Number.isFinite(p.min) ? fromNumber(p.min) : null, hi = Number.isFinite(p.max) ? fromNumber(p.max) : null; return lo && cmp(d, lo) < 0 ? lo : hi && cmp(d, hi) > 0 ? hi : d; };
@@ -58,7 +58,7 @@ function NumberField({ id, p, value, onChange, refs = [], vattr }: { id?: string
   };
   return (
     <div className="num-field">
-      {sliderOk && <Slider min={p.min} max={p.max} step={p.step} value={Number.isFinite(num) ? num : p.default} label={p.label} onChange={onChange} />}
+      {span && <Slider min={span[0]} max={span[1]} step={p.step} value={Number.isFinite(num) ? num : p.default} label={p.label} onChange={onChange} />}
       <div className="num-box">
         <input id={id} type="text" inputMode="decimal" value={text} {...vattr} aria-label={tr('{label} value', { label: p.label })} onChange={(e) => commit(e.target.value)} onBlur={() => setText(shown(value))}
           onKeyDown={(e) => { if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); nudge(e.key === 'ArrowUp' ? 1 : -1, e.shiftKey); } }} />
@@ -70,6 +70,15 @@ function NumberField({ id, p, value, onChange, refs = [], vattr }: { id?: string
 }
 
 type NumberDef = Extract<ParamDef, { kind: 'number' }>;
+
+/** The stretch a slider covers: the setting's own span when it has no limit of its own, else its range, and none when that is too wide to slide over. */
+function sliderSpan(p: NumberDef): [number, number] | null {
+  const [lo, hi] = p.span ?? [p.min, p.max];
+  return Number.isFinite(lo) && Number.isFinite(hi) && hi > lo && hi - lo <= 100000 ? [lo, hi] : null;
+}
+
+/** One end of a setting's range as the inspector writes it: ∞ and −∞ for an end that has no limit. */
+const bound = (n: number, time?: TimeBase): string => (Number.isFinite(n) ? (time ? formatBase(n, time) : fmtNum(n)) : n < 0 ? '−∞' : '∞');
 
 /** Quick adjustments offered under a time field, in the setting's own unit. */
 const NUDGES: Record<TimeBase, number[]> = {
@@ -122,12 +131,12 @@ function DurationField({ id, p, base, value, onChange, refs = [], vattr }: { id?
   };
   const setExact = (v: number) => { const c = clamp(v); setError(''); setNote(''); setText(show(c)); onChange(c); };
   const step = (by: number) => setExact(round6(num + by));
-  const sliderOk = p.max - p.min <= 100000;
+  const span = sliderSpan(p);
   const nudges = NUDGES[base].filter((by) => by <= p.max);
   const seconds = fromBaseUnit(num, base);
   return (
     <div className="num-field dur-field">
-      {sliderOk && <Slider min={p.min} max={p.max} step={p.step} value={num} label={p.label} valueText={formatBase(num, base)} onChange={setExact} />}
+      {span && <Slider min={span[0]} max={span[1]} step={p.step} value={num} label={p.label} valueText={formatBase(num, base)} onChange={setExact} />}
       <div className={`num-box ${error ? 'bad' : ''}`}>
         <input id={id} type="text" value={text} {...vattr} spellCheck={false} autoComplete="off" aria-invalid={!!error} aria-label={tr('{label} value', { label: p.label })}
           placeholder={tr('2 h 40 min, 90 s, 1:30:00')}
@@ -139,7 +148,7 @@ function DurationField({ id, p, base, value, onChange, refs = [], vattr }: { id?
         : <p className="dur-msg">{varText !== null ? tr('Uses a variable: its value is used while the program runs.') : note || <>= <b>{formatDuration(seconds)}</b> · {fmtNum(num)} {unitWord(base)}</>}</p>}
       <div className="dur-chips" role="group" aria-label={tr('Adjust {label}', { label: p.label })}>
         {nudges.map((by) => <button key={by} type="button" className="btn sm" disabled={num >= p.max} onMouseDown={(e) => e.preventDefault()} onClick={() => step(by)}>+{formatBase(by, base)}</button>)}
-        <button type="button" className="btn sm" disabled={num <= p.min} onMouseDown={(e) => e.preventDefault()} onClick={() => setExact(p.min)} title={tr('Set to zero (or the smallest allowed time)')}>{tr('Clear')}</button>
+        <button type="button" className="btn sm" disabled={num <= p.min} onMouseDown={(e) => e.preventDefault()} onClick={() => setExact(Number.isFinite(p.min) ? p.min : 0)} title={tr('Set to zero (or the smallest allowed time)')}>{tr('Clear')}</button>
       </div>
     </div>
   );
@@ -169,7 +178,7 @@ function ParamRow({ p, value, onChange, onAction, onDisconnect, driven, companio
     ); break;
     case 'action': control = <button className="btn" onClick={() => onAction?.(p.command)}>{p.label}</button>; break;
   }
-  const meta = p.hideRange ? undefined : p.kind === 'number' && p.time ? tr('Range {min} to {max} · default {def}', { min: formatBase(p.min, p.time), max: formatBase(p.max, p.time), def: formatBase(p.default, p.time) }) : p.kind === 'number' ? tr('Range {min} to {max} · default {def}{unit}', { min: fmtNum(p.min), max: fmtNum(p.max), def: fmtNum(p.default), unit: p.unit ? ' ' + p.unit : '' }) : p.kind === 'select' ? tr('Default: {value}', { value: String(p.options.find((o) => o.value === p.default)?.label) }) : p.kind === 'bool' ? tr('Default: {value}', { value: p.default ? tr('on') : tr('off') }) : undefined;
+  const meta = p.hideRange ? undefined : p.kind === 'number' && p.time ? tr('Range {min} to {max} · default {def}', { min: bound(p.min, p.time), max: bound(p.max, p.time), def: formatBase(p.default, p.time) }) : p.kind === 'number' ? tr('Range {min} to {max} · default {def}{unit}', { min: bound(p.min), max: bound(p.max), def: fmtNum(p.default), unit: p.unit ? ' ' + p.unit : '' }) : p.kind === 'select' ? tr('Default: {value}', { value: String(p.options.find((o) => o.value === p.default)?.label) }) : p.kind === 'bool' ? tr('Default: {value}', { value: p.default ? tr('on') : tr('off') }) : undefined;
   return (
     <div className={`field ${p.kind === 'bool' ? 'inline' : ''}`}>
       <label htmlFor={id}>{p.kind === 'action' ? tr("Action") : p.label}</label>
@@ -491,8 +500,8 @@ function EdgePanel({ id }: { id: string }) {
         <div className="btn-row"><button className="btn sm danger" onClick={() => st.removeEdge(id)}><Icon name="trash" size={13} />{tr("Disconnect")}</button></div>
       </header>
       <Section title={tr("Signal processing")}>
-        <ParamRow p={{ key: 'weight', label: tr("Strength weight"), kind: 'number', min: 0, max: 4, step: 0.05, default: 1, doc: tr("Multiplies the strength of every signal on this connection. 0 silences it. Attention, Signal Selector and Reward pay attention to strength.") }} value={edge.weight} onChange={(v) => st.setEdge(id, { weight: Number(v) }, 'w')} />
-        <ParamRow p={{ key: 'delay', label: tr("Propagation delay"), kind: 'number', min: 0, max: 86400000, step: 10, default: 0, unit: 'ms', time: 'ms', doc: tr("How many simulation milliseconds each signal waits on this connection. A delayed connection also makes a feedback loop allowed.") }} value={edge.delay} onChange={(v) => st.setEdge(id, { delay: Number(v) }, 'd')} />
+        <ParamRow p={{ key: 'weight', label: tr("Strength weight"), kind: 'number', min: 0, max: Infinity, span: [0, 4], step: 0.05, default: 1, doc: tr("Multiplies the strength of every signal on this connection. 0 silences it. Attention, Signal Selector and Reward pay attention to strength.") }} value={edge.weight} onChange={(v) => st.setEdge(id, { weight: Number(v) }, 'w')} />
+        <ParamRow p={{ key: 'delay', label: tr("Propagation delay"), kind: 'number', min: 0, max: Infinity, step: 10, default: 0, unit: 'ms', time: 'ms', doc: tr("How many simulation milliseconds each signal waits on this connection. A delayed connection also makes a feedback loop allowed.") }} value={edge.delay} onChange={(v) => st.setEdge(id, { delay: Number(v) }, 'd')} />
         <ParamRow p={{ key: 'enabled', label: tr("Enabled"), kind: 'bool', default: true, doc: tr("Disabled connections carry nothing and are drawn dashed.") }} value={edge.enabled} onChange={(v) => st.setEdge(id, { enabled: !!v })} />
       </Section>
       <Section title={tr("Live signal")}>
