@@ -5,8 +5,8 @@
 //   1. a pair of coordinates (“35.68, 139.76”) is used as it is;
 //   2. a city or country the app already knows (core/data/places.ts: 6 000 cities and every country, in English, Simplified and
 //      Traditional Chinese) is placed at once, with no network;
-//   3. a browser runner (runtime/geocode.ts, OpenStreetMap Nominatim) looks up anything on Earth: a street, a district, a province,
-//      and brings its outline. It refines the answer of step 2 and is the only answer for places the app does not know.
+//   3. a browser runner (runtime/geocode.ts, NMS: OpenStreetMap data through Nominatim and Overpass) looks up anything on Earth: a street (the
+//      whole road, one section, one lane), a district, a province, and brings its outline or its line. It refines the answer of step 2 and is the only answer for places the app does not know.
 // run() cannot wait for the network, so it calls requestPlace(): the first call starts the job and answers “pending”; when the job ends
 // the result is kept here, subscribers are told and the node runs again.
 import { cityName, countryName, findCity, findCountry } from './worldclock';
@@ -30,6 +30,8 @@ export interface Place {
   kind: string;
   /** The outline of an area (provinces, countries), simplified. Absent for a point. */
   outline?: Ring[];
+  /** The road (or the section of a road, or the lane) to highlight: every stretch of it, as lines of [lon, lat]. Present for streets only. */
+  lines?: Ring[];
   source: 'coordinates' | 'builtin' | 'osm';
 }
 

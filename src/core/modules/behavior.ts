@@ -257,6 +257,7 @@ function runPlace(c: Parameters<ModuleDef['run']>[0], extra: Record<string, unkn
   c.view({ state: 'ready', query, place: p, ...extra });
 }
 const PLACE_SUGGEST = txt('place', 'Default place', 'Tokyo, Japan', 'The place to show when the Place pin has no signal. It can be a city, country, province, district, address or landmark anywhere on Earth, written in English, 简体中文 or 繁體中文 (like “Paris, France”, “Bavaria”, “Eiffel Tower” or “东京”), or coordinates like 35.68, 139.76.', { maxLength: 200, placeholder: 'e.g. Kyoto, Texas, 1 Infinite Loop, 35.68 139.76', suggest: cityLabels });
+const MODE_OPTIONS: [string, string][] = [['street', 'Street'], ['night', 'Night'], ['satellite', 'Satellite'], ['terrain', 'Terrain']];
 const placePins = [
   out('lat', 'Latitude', 'num', 'Latitude of the place in degrees, north positive.', 'right'),
   out('lon', 'Longitude', 'num', 'Longitude of the place in degrees, east positive.', 'right'),
@@ -265,7 +266,7 @@ const placePins = [
 
 export const places: ModuleDef[] = [
   {
-    ...base, type: 'map', name: 'Map', caption: 'Map Display', glyph: 'map', size: 'tall', source: true, keywords: 'place location city country province street address openstreetmap osm navigate where position gps coordinates',
+    ...base, type: 'map', name: 'Map', caption: 'Map Display', glyph: 'map', size: 'tall', source: true, keywords: 'place location city country province street road section lane alley address openstreetmap osm nms navigate where position gps coordinates night satellite terrain labels',
     inputs: [inp('in', 'Place', 'text', 'Any place on Earth: a city, country, province, district, street address or landmark, or coordinates like 35.68, 139.76.', 'top', true)],
     outputs: placePins,
     params: [
@@ -273,19 +274,21 @@ export const places: ModuleDef[] = [
       bol('fit', 'Fit to place', true, 'Zoom so the whole place fits: you’ll see all of a country, or the streets of a city. Off uses the Zoom setting instead.'),
       num('zoom', 'Zoom', 16, 1, 19, 1, 'Used when Fit to place is off. 3 shows a continent, 10 a city, 16 the streets and buildings, and 19 is as close as the map goes.', undefined, { closed: true }),
       bol('marker', 'Show pin', true, 'Drops a pin on the exact spot.'),
-      sel('style', 'Appearance', 'dark', [['dark', 'Dark'], ['light', 'Light map']], 'Dark matches the rest of the program. Light is the usual OpenStreetMap look.'),
+      sel('style', 'Appearance', 'dark', [['dark', 'Dark'], ['light', 'Light map']], 'Dark matches the rest of the program. Light is a light street map. Only Street mode uses it.'),
       details('the place’s name and coordinates'),
+      sel('mode', 'Map mode', 'street', MODE_OPTIONS, 'Street is the program’s own black map. Night is a dark blue night map. Satellite is Copernicus Sentinel-2 imagery. Terrain is relief: elevation and hill shade, with water.'),
+      bol('labels', 'Show labels', true, 'Writes the names of places, streets, water and natural features on the map, in the interface language and, under them, in the language of the place. Off shows the picture alone.'),
     ],
     run(c) { runPlace(c, {}); },
     doc: {
       summary: 'A street-level map that shows exactly where a place is.',
-      runtime: 'Reads a place from the Place pin (or the Default place setting) and shows it on an OpenStreetMap map, with a pin on the spot. It understands cities, countries, provinces, districts, addresses and landmarks anywhere on Earth, in English, Simplified or Traditional Chinese. Coordinates like 35.68, 139.76 work too. Cities and countries the program knows show up right away. Everything else is looked up with OpenStreetMap Nominatim, which also returns the outline of an area, drawn on the map. The node shows the map. The expand button opens a window where you can drag and zoom all the way down to single buildings. The latitude, longitude and name come out on the right. Map tiles and lookups need an internet connection, and they’re the only network use in this module.',
+      runtime: 'Reads a place from the Place pin (or the Default place setting) and shows it on an NMS map (Nicque Mapping System), with a pin on the spot. NMS is the program’s own mapping system: it takes its data from OpenStreetMap and draws the map itself, in the program’s style, with names in the interface language and, under them, in the language of the place. It has four modes: Street, Night, Satellite (Copernicus Sentinel-2) and Terrain. It understands cities, countries, provinces, districts, streets, lanes, addresses and landmarks anywhere on Earth, in English, Simplified or Traditional Chinese: 台北市忠孝東路, 台北市忠孝东路 and Zhongxiao E Rd, Taipei are the same road. A road is highlighted in orange along its whole length; add a section (Sec 3, 三段) or a lane (181巷) and only that part is. Coordinates like 35.68, 139.76 work too. Cities and countries the program knows show up right away. Everything else is looked up in OpenStreetMap data, which also gives the outline of an area. The node shows the map. The expand button opens a window where you can drag and zoom all the way down to single buildings. The latitude, longitude and name come out on the right. Map data and imagery need an internet connection, and they’re the only network use in this module.',
       errors: ['A place that can’t be found gives an error that names it.', 'Without a connection, you can only show the cities, countries and coordinates the program knows. The map itself stays blank.'],
-      examples: ['Text “Eiffel Tower” → Map: see the tower on the street map.', 'Constant “Bavaria” → Map and Globe: the same place on a map and on the planet.', 'Map Latitude and Longitude → Display: read the coordinates of a place.'],
+      examples: ['Text “Eiffel Tower” → Map: see the tower on the street map.', 'Text “台北市忠孝東路三段” → Map: only section 3 of the road is highlighted.', 'Constant “Bavaria” → Map and Globe: the same place on a map and on the planet.', 'Map Latitude and Longitude → Display: read the coordinates of a place.'],
     },
   },
   {
-    ...base, type: 'globe', name: 'Globe', caption: 'Globe Display', glyph: 'globe', size: 'tall', source: true, keywords: 'earth planet world place location city country province continent sphere where position coordinates',
+    ...base, type: 'globe', name: 'Globe', caption: 'Globe Display', glyph: 'globe', size: 'tall', source: true, keywords: 'earth planet world place location city country province continent sphere where position coordinates nms night satellite terrain labels mountains rivers',
     inputs: [inp('in', 'Place', 'text', 'Any place on Earth: a city, country, province, district, street address or landmark, or coordinates like 35.68, 139.76.', 'top', true)],
     outputs: placePins,
     params: [
@@ -295,11 +298,13 @@ export const places: ModuleDef[] = [
       bol('marker', 'Show pin', true, 'Puts a marker on the exact spot, and outlines the area too when the place is one.'),
       bol('spin', 'Auto-rotate', false, 'Turns the globe slowly. Off keeps the place facing you.'),
       details('the place’s name and coordinates'),
+      sel('mode', 'Globe mode', 'street', MODE_OPTIONS, 'Street is the program’s wire-frame: thin white lines on black. Night is a dark blue night globe. Satellite is Copernicus Sentinel-2 imagery. Terrain is relief: elevation and hill shade.'),
+      bol('labels', 'Show labels', true, 'Writes the names of oceans, countries, mountain ranges and cities on the globe, in the interface language. Off shows the picture alone.'),
     ],
     run(c) { runPlace(c, {}); },
     doc: {
       summary: 'A wire-frame globe that turns to face a place and marks where it is.',
-      runtime: 'Reads a place from the Place pin (or the Default place setting), turns the globe to face it and marks the spot. An area such as a country or province is outlined. Coastlines and borders are thin white lines on black, like the rest of the Behavior modules. Cities and countries the program knows show up right away. Everything else is looked up with OpenStreetMap Nominatim, which needs an internet connection. The expand button opens a window where you can drag to turn the globe and use the wheel to zoom. The latitude, longitude and name come out on the right.',
+      runtime: 'Reads a place from the Place pin (or the Default place setting), turns the globe to face it and marks the spot. An area such as a country or province is outlined, and a road is drawn in orange. The globe is NMS (Nicque Mapping System) seen from space: it shows only what a planet shows (coastlines, country borders, rivers, lakes and mountain ranges, never street-level data) and has the same four modes as the Map: Street (thin white lines on black, like the rest of the Behavior modules), Night, Satellite and Terrain. The names of oceans, countries, mountain ranges and cities are written in the interface language. Cities and countries the program knows show up right away. Everything else is looked up in OpenStreetMap data, which needs an internet connection. The expand button opens a window where you can drag to turn the globe and use the wheel to zoom. The latitude, longitude and name come out on the right.',
       errors: ['A place that can’t be found gives an error that names it.'],
       examples: ['Text “Antarctica” → Globe: see where it’s on the planet.', 'Clock City → Globe: follow the city of a clock.'],
     },

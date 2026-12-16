@@ -1,14 +1,17 @@
-// The pictures of the Map and the Globe modules. Both are used twice: small and still on the node, and big and draggable in the
-// full-size window (`interactive`).
-//   MapView   — OpenStreetMap data drawn in the interface language (VectorMap.tsx), with a pin on the exact spot and the outline of an area laid over it
-//               by hand (core/geo.ts has the tile arithmetic). Where WebGL or the vector tiles are not available, plain OpenStreetMap picture tiles are used.
-//   GlobeView — a wire-frame globe on a canvas: coastlines and borders as thin white lines on black, the marker, the outline of an area.
+// The pictures of the Map and the Globe modules, drawn by NMS (the Nicque Mapping System, src/nms). Both are used twice: small and still on the node,
+// and big and draggable in the full-size window (`interactive`).
+//   MapView   — the NMS map in one of four modes (Street, Night, Satellite, Terrain), with a pin on the exact spot, the outline of an area and the
+//               highlight of a road laid over it by hand (core/geo.ts has the tile arithmetic).
+//   GlobeView — the NMS globe in the same four modes: coastlines, borders, rivers, lakes, mountains and names, no street data.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { LAND_LINES } from '../core/data/land';
-import { MAX_ZOOM, TILE, clamp, fromPixel, orthographic, placeLabel, toPixel, unproject, wrapLon, zoomFor, type Place } from '../core/geo';
+import { MAX_ZOOM, clamp, fromPixel, placeLabel, toPixel, unproject, wrapLon, zoomFor, type Place } from '../core/geo';
 import { getLang, tr } from '../i18n';
 import { useStore } from '../state/store';
-import { VectorMap } from './VectorMap';
+import { drawGlobe, type GlobeFacing } from '../nms/globe';
+import { renderMap, type MapStatus } from '../nms/render';
+import { onRasterLoad } from '../nms/raster';
+import { isMode, type Mode } from '../nms/style';
+import { onTileLoad } from '../nms/tiles';
 import { Icon } from './icons';
 
 function useSize() {
@@ -29,52 +32,67 @@ function useSize() {
 
 // ---- Map -----------------------------------------------------------------------------------------------------------------------
 
-interface MapProps { place?: Place; fit?: boolean; zoom?: number; marker?: boolean; style?: string; interactive?: boolean }
+interface MapProps { place?: Place; fit?: boolean; zoom?: number; marker?: boolean; style?: string; interactive?: boolean; mode?: string; labels?: boolean }
 interface MapState { lat: number; lon: number; z: number }
 
-export function MapView({ place, fit = true, zoom = 16, marker = true, style = 'dark', interactive = false }: MapProps) {
+/** The font stack of the surrounding interface, for the names NMS writes on a canvas. */
+const fontOf = (el: HTMLElement | null) => (el ? getComputedStyle(el).fontFamily : '') || 'sans-serif';
+
+export function MapView({ place, fit = true, zoom = 16, marker = true, style = 'dark', interactive = false, mode: modeProp = 'street', labels = true }: MapProps) {
   const [ref, size] = useSize();
   const lang = useStore((s) => s.settings.language);
-  // 'vector': the map drawn in the interface language; 'plain': OpenStreetMap picture tiles, used when the vector map cannot start.
-  const [base, setBase] = useState<'vector' | 'plain'>('vector');
-  const [drawn, setDrawn] = useState(false);
+  const mode: Mode = isMode(modeProp) ? modeProp : 'street';
+  const light = (mode === 'street' && style === 'light') || mode === 'terrain';
   const sized = size.w > 0 && size.h > 0;
-  // A vector map that has not drawn after this long (the tile server does not answer, the browser cannot start it) gives way to the plain tiles.
-  useEffect(() => {
-    if (base !== 'vector' || drawn || !sized) return;
-    const t = setTimeout(() => setBase('plain'), 20000);
-    return () => clearTimeout(t);
-  }, [base, drawn, sized]);
   const home = useMemo<MapState | null>(() => {
     if (!place || !sized) return null;
     const b = place.bbox;
-    const centre = place.outline ? { lat: (b[0] + b[2]) / 2, lon: (b[1] + b[3]) / 2 } : place;
+    const centre = place.outline || place.lines ? { lat: (b[0] + b[2]) / 2, lon: (b[1] + b[3]) / 2 } : place;
     return { lat: centre.lat, lon: centre.lon, z: zoomFor(place, fit, zoom, size.w, size.h) };
   }, [place, fit, zoom, sized, size.w, size.h]);
   const [moved, setMoved] = useState<{ home: MapState | null; v: MapState } | null>(null);
   const v = moved && moved.home === home ? moved.v : home; // a new place (or setting) puts the view back on it
   const set = (n: MapState) => setMoved({ home, v: n });
   const drag = useRef<{ x: number; y: number; px: number; py: number } | null>(null);
+  const cv = useRef<HTMLCanvasElement>(null);
+  const [status, setStatus] = useState<MapStatus>({ busy: false, failed: false, credit: '' });
 
-  const tiles: { key: string; src: string; left: number; top: number }[] = [];
+  // NMS draws the picture; it is drawn again when the view, the mode or the language changes and when data or imagery arrives.
+  const redraw = useRef<() => void>(() => undefined);
+  redraw.current = () => {
+    const c = cv.current;
+    if (!c || !v || !sized) return;
+    let st: MapStatus;
+    try { st = renderMap(c, size.w, size.h, v, { mode, lang, labels, light: style === 'light', font: fontOf(ref.current), dpr: Math.min(2, window.devicePixelRatio || 1) }); } catch { st = { busy: false, failed: true, credit: '' }; } // a canvas that cannot draw leaves the pin and the highlight in place
+    setStatus((p) => (p.busy === st.busy && p.credit === st.credit && p.failed === st.failed ? p : st));
+  };
+  const frame = useRef(0);
+  const schedule = useCallback(() => { if (frame.current) return; frame.current = requestAnimationFrame(() => { frame.current = 0; redraw.current(); }); }, []);
+  useEffect(() => { schedule(); }, [schedule, v?.lat, v?.lon, v?.z, size.w, size.h, mode, lang, labels, style]);
+  useEffect(() => {
+    const a = onTileLoad(schedule), b = onRasterLoad(schedule);
+    return () => { a(); b(); if (frame.current) cancelAnimationFrame(frame.current); frame.current = 0; };
+  }, [schedule]);
+  // While data is still on its way the picture is asked again now and then, so that a name or a street that arrives is never left out.
+  useEffect(() => {
+    if (!status.busy) return;
+    const t = setInterval(schedule, 700);
+    return () => clearInterval(t);
+  }, [status.busy, schedule]);
+
   let pin: { x: number; y: number } | null = null;
   let rings: string[] = [];
+  let roads: string[] = [];
   let ox = 0, oy = 0;
   if (v && sized) {
     const c = toPixel(v.lat, v.lon, v.z);
     ox = c.x - size.w / 2; oy = c.y - size.h / 2;
-    const n = 2 ** v.z;
-    for (let ty = Math.floor(oy / TILE); ty <= Math.floor((oy + size.h) / TILE); ty++) {
-      if (ty < 0 || ty >= n) continue;
-      for (let tx = Math.floor(ox / TILE); tx <= Math.floor((ox + size.w) / TILE); tx++) {
-        const wx = ((tx % n) + n) % n;
-        tiles.push({ key: `${v.z}/${tx}/${ty}`, src: `https://tile.openstreetmap.org/${v.z}/${wx}/${ty}.png`, left: tx * TILE - ox, top: ty * TILE - oy });
-      }
-    }
     if (place) {
       const p = toPixel(place.lat, place.lon, v.z);
       pin = { x: p.x - ox, y: p.y - oy };
-      rings = (place.outline ?? []).map((r) => 'M' + r.map(([lo, la]) => { const q = toPixel(la, lo, v.z); return `${(q.x - ox).toFixed(1)} ${(q.y - oy).toFixed(1)}`; }).join('L') + 'Z');
+      const trace = (r: [number, number][]) => r.map(([lo, la]) => { const q = toPixel(la, lo, v.z); return `${(q.x - ox).toFixed(1)} ${(q.y - oy).toFixed(1)}`; }).join('L');
+      rings = (place.outline ?? []).map((r) => 'M' + trace(r) + 'Z');
+      roads = (place.lines ?? []).map((r) => 'M' + trace(r));
     }
   }
 
@@ -105,21 +123,20 @@ export function MapView({ place, fit = true, zoom = 16, marker = true, style = '
     return () => el.removeEventListener('wheel', h);
   }, [interactive, ref]);
 
+  const credit = status.credit ? `© OpenStreetMap contributors · NMS · ${status.credit}` : '© OpenStreetMap contributors · NMS';
   return (
-    <div ref={ref} className={`mapv ${style === 'light' ? 'light' : 'dark'} ${interactive ? 'live' : ''}`}
+    <div ref={ref} className={`mapv ${light ? 'light' : 'dark'} mode-${mode} ${interactive ? 'live' : ''}`}
       {...(interactive ? {
         onPointerDown: (e: React.PointerEvent<HTMLDivElement>) => { if ((e.target as HTMLElement).closest('.place-ctl, .mapv-credit')) return; e.currentTarget.setPointerCapture(e.pointerId); if (v) drag.current = { x: e.clientX, y: e.clientY, px: toPixel(v.lat, v.lon, v.z).x, py: toPixel(v.lat, v.lon, v.z).y }; },
         onPointerMove: (e: React.PointerEvent<HTMLDivElement>) => { const d = drag.current; if (!d || !v) return; const c = fromPixel(d.px - (e.clientX - d.x), d.py - (e.clientY - d.y), v.z); set({ lat: clamp(c.lat, -85, 85), lon: wrapLon(c.lon), z: v.z }); },
         onPointerUp: () => { drag.current = null; }, onPointerCancel: () => { drag.current = null; },
         onDoubleClick: (e: React.MouseEvent<HTMLDivElement>) => { const r = e.currentTarget.getBoundingClientRect(); zoomBy(1, e.clientX - r.left, e.clientY - r.top); },
       } : {})}>
-      <div className={`mapv-tiles ${base === 'vector' && drawn ? 'drawn' : ''}`}>
-        {base === 'vector' && v && sized && <VectorMap view={v} w={size.w} h={size.h} lang={lang} onReady={() => setDrawn(true)} onFail={() => setBase('plain')} />}
-        {base === 'plain' && tiles.map((t) => <img key={t.key} src={t.src} alt="" draggable={false} decoding="async" referrerPolicy="origin" style={{ left: t.left, top: t.top }} />)}
-      </div>
-      {sized && (rings.length > 0 || pin) && (
+      <div className="mapv-tiles"><canvas ref={cv} className="mapv-canvas" role="img" aria-label={place ? placeLabel(place, getLang()) : tr('Map')} /></div>
+      {sized && (rings.length > 0 || roads.length > 0 || pin) && (
         <svg className="mapv-over" width={size.w} height={size.h} aria-hidden="true">
           {rings.map((d, i) => <path key={i} d={d} className="mapv-area" />)}
+          {roads.map((d, i) => <path key={`r${i}`} d={d} className="mapv-road" />)}
           {pin && marker && (
             <g transform={`translate(${pin.x} ${pin.y})`}>
               <circle r="4" className="mapv-spot" />
@@ -131,8 +148,8 @@ export function MapView({ place, fit = true, zoom = 16, marker = true, style = '
       )}
       <span className="mapv-credit">
         {interactive
-          ? <><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap contributors</a>{base === 'vector' && <> · <a href="https://openfreemap.org" target="_blank" rel="noreferrer">OpenFreeMap</a> © <a href="https://www.openmaptiles.org/" target="_blank" rel="noreferrer">OpenMapTiles</a></>}</>
-          : base === 'vector' ? '© OpenStreetMap contributors · OpenFreeMap · © OpenMapTiles' : '© OpenStreetMap contributors'}
+          ? <><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap contributors</a> · NMS{status.credit ? ` · ${status.credit}` : ''}</>
+          : credit}
       </span>
       {interactive && (
         <div className="place-ctls">
@@ -147,82 +164,26 @@ export function MapView({ place, fit = true, zoom = 16, marker = true, style = '
 
 // ---- Globe ---------------------------------------------------------------------------------------------------------------------
 
-interface GlobeProps { place?: Place; borders?: boolean; grid?: boolean; marker?: boolean; spin?: boolean; interactive?: boolean }
-interface Facing { lat: number; lon: number; k: number }
+interface GlobeProps { place?: Place; borders?: boolean; grid?: boolean; marker?: boolean; spin?: boolean; interactive?: boolean; mode?: string; labels?: boolean }
+type Facing = GlobeFacing;
 
-const INK = '255,255,255';
 
-function drawGlobe(cv: HTMLCanvasElement, w: number, h: number, f: Facing, o: GlobeProps, t: number) {
-  const dpr = Math.min(2, window.devicePixelRatio || 1);
-  if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
-  const g = cv.getContext('2d');
-  if (!g) return;
-  g.setTransform(dpr, 0, 0, dpr, 0, 0);
-  g.clearRect(0, 0, w, h);
-  const R = (Math.min(w, h) / 2 - 3) * f.k, cx = w / 2, cy = h / 2;
-  const P = (lat: number, lon: number) => { const q = orthographic(lat, lon, f.lat, f.lon); return { x: cx + q.x * R, y: cy - q.y * R, z: q.z }; };
-  g.lineJoin = 'round';
-  g.lineCap = 'round';
-  // the sphere
-  g.beginPath(); g.arc(cx, cy, R, 0, Math.PI * 2); g.fillStyle = '#000'; g.fill();
-  g.save();
-  g.beginPath(); g.arc(cx, cy, R, 0, Math.PI * 2); g.clip();
-  const path = (pts: [number, number][], close = false) => {
-    g.beginPath();
-    let pen = false, first: { x: number; y: number } | null = null;
-    for (const [lo, la] of pts) {
-      const p = P(la, lo);
-      if (p.z > 0) { if (pen) g.lineTo(p.x, p.y); else { g.moveTo(p.x, p.y); pen = true; first = first ?? p; } } else pen = false;
-    }
-    if (close && pen && first) g.closePath();
-  };
-  if (o.grid !== false) {
-    g.strokeStyle = `rgba(${INK},0.16)`; g.lineWidth = 0.8;
-    for (let lat = -60; lat <= 60; lat += 30) { const pts: [number, number][] = []; for (let lo = -180; lo <= 180; lo += 5) pts.push([lo, lat]); path(pts); g.stroke(); }
-    for (let lon = -180; lon < 180; lon += 30) { const pts: [number, number][] = []; for (let la = -90; la <= 90; la += 5) pts.push([lon, la]); path(pts); g.stroke(); }
-  }
-  const lines = (kind: number) => {
-    g.beginPath();
-    for (const l of LAND_LINES) {
-      if (l[0] !== kind) continue;
-      let pen = false;
-      for (let i = 1; i < l.length; i += 2) {
-        const p = P(l[i + 1], l[i]);
-        if (p.z > 0) { if (pen) g.lineTo(p.x, p.y); else { g.moveTo(p.x, p.y); pen = true; } } else pen = false;
-      }
-    }
-  };
-  if (o.borders !== false) { lines(1); g.strokeStyle = `rgba(${INK},0.32)`; g.lineWidth = 0.7; g.stroke(); }
-  lines(0); g.strokeStyle = `rgba(${INK},0.92)`; g.lineWidth = 1.1; g.stroke();
-  // the place: the outline of an area, then the marker
-  const pl = o.place;
-  if (pl && o.marker !== false) {
-    if (pl.outline) { g.strokeStyle = '#fff'; g.lineWidth = 1.6; g.fillStyle = `rgba(${INK},0.22)`; for (const r of pl.outline) { path(r, true); g.fill(); g.stroke(); } }
-  }
-  g.restore();
-  g.beginPath(); g.arc(cx, cy, R, 0, Math.PI * 2); g.strokeStyle = `rgba(${INK},0.95)`; g.lineWidth = 1.4; g.stroke();
-  if (pl && o.marker !== false) {
-    const p = P(pl.lat, pl.lon);
-    if (p.z > 0) {
-      const pulse = (t % 2400) / 2400;
-      g.strokeStyle = `rgba(${INK},${0.8 * (1 - pulse)})`; g.lineWidth = 1.3;
-      g.beginPath(); g.arc(p.x, p.y, 4 + pulse * 12, 0, Math.PI * 2); g.stroke();
-      g.strokeStyle = '#fff'; g.lineWidth = 1.2;
-      g.beginPath(); g.moveTo(p.x - 11, p.y); g.lineTo(p.x - 5, p.y); g.moveTo(p.x + 5, p.y); g.lineTo(p.x + 11, p.y); g.moveTo(p.x, p.y - 11); g.lineTo(p.x, p.y - 5); g.moveTo(p.x, p.y + 5); g.lineTo(p.x, p.y + 11); g.stroke();
-      g.beginPath(); g.arc(p.x, p.y, 3, 0, Math.PI * 2); g.fillStyle = '#fff'; g.fill(); g.strokeStyle = '#000'; g.lineWidth = 1; g.stroke();
-    }
-  }
-}
-
-export function GlobeView({ place, borders = true, grid = true, marker = true, spin = false, interactive = false }: GlobeProps) {
+export function GlobeView({ place, borders = true, grid = true, marker = true, spin = false, interactive = false, mode: modeProp = 'street', labels = true }: GlobeProps) {
   const [ref, size] = useSize();
+  const lang = useStore((s) => s.settings.language);
+  const mode: Mode = isMode(modeProp) ? modeProp : 'street';
+  const [credit, setCredit] = useState('');
   const cv = useRef<HTMLCanvasElement>(null);
   const facing = useRef<Facing>({ lat: 20, lon: 0, k: 1 });
   const goal = useRef<Facing | null>(null);
   const drag = useRef<{ x: number; y: number; lat: number; lon: number } | null>(null);
   const opts = useRef<GlobeProps>({});
-  opts.current = { place, borders, grid, marker, spin };
+  opts.current = { place, borders, grid, marker, spin, mode, labels };
   const dirty = useRef(true);
+  const langRef = useRef(lang);
+  langRef.current = lang;
+  useEffect(() => { dirty.current = true; }, [mode, labels, lang, borders, grid, marker]);
+  useEffect(() => onRasterLoad(() => { dirty.current = true; }), []);
 
   // A new place: turn to face it (an area is looked at from further away than a point).
   useEffect(() => {
@@ -234,7 +195,7 @@ export function GlobeView({ place, borders = true, grid = true, marker = true, s
 
   useEffect(() => {
     if (!size.w || !size.h) return;
-    let raf = 0, last = performance.now(), pulsed = 0;
+    let raf = 0, last = performance.now(), pulsed = 0, lastBusy = 0;
     const frame = (now: number) => {
       raf = requestAnimationFrame(frame);
       const dt = Math.min(64, now - last); last = now;
@@ -248,7 +209,14 @@ export function GlobeView({ place, borders = true, grid = true, marker = true, s
       if (opts.current.spin && !drag.current && !goal.current) { f.lon = wrapLon(f.lon + dt * 0.012); dirty.current = true; }
       // The marker pulses while it faces us, so the picture is redrawn a few times a second even at rest.
       if (opts.current.place && opts.current.marker !== false && now - pulsed > 66) { dirty.current = true; pulsed = now; }
-      if (dirty.current && cv.current) { dirty.current = false; drawGlobe(cv.current, size.w, size.h, f, opts.current, now); }
+      if (dirty.current && cv.current) {
+        dirty.current = false;
+        const o = opts.current;
+        let st: { busy: boolean; credit: string };
+        try { st = drawGlobe(cv.current, size.w, size.h, f, { place: o.place, borders: o.borders, grid: o.grid, marker: o.marker, spin: o.spin, mode: isMode(o.mode) ? o.mode : 'street', labels: o.labels !== false, lang: langRef.current, font: fontOf(ref.current) }, now, Math.min(2, window.devicePixelRatio || 1)); } catch { st = { busy: false, credit: '' }; }
+        if (st.busy) dirty.current = now - lastBusy > 300 ? ((lastBusy = now), true) : false;
+        setCredit((c) => (c === st.credit ? c : st.credit));
+      }
     };
     raf = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(raf);
@@ -288,6 +256,7 @@ export function GlobeView({ place, borders = true, grid = true, marker = true, s
         },
       } : {})}>
       <canvas ref={cv} role="img" aria-label={place ? tr('Globe showing {place}', { place: placeLabel(place, getLang()) }) : tr('Globe')} />
+      {credit && <span className="mapv-credit globe-credit">{credit}</span>}
       {interactive && (
         <div className="place-ctls">
           <button type="button" className="place-ctl" aria-label={tr('Zoom in')} title={tr('Zoom in')} onClick={() => zoom(1.3)}><Icon name="plus" size={15} /></button>

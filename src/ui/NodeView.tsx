@@ -421,8 +421,8 @@ function NodeViewImpl({ node, def, selected, conn, prefix, ro }: Props) {
       body = (
         <div className="place-wrap">
           {def.type === 'map'
-            ? <MapView place={pl} fit={params.fit !== false} zoom={Number(params.zoom) || 16} marker={params.marker !== false} style={String(params.style ?? 'dark')} />
-            : <GlobeView place={pl} borders={params.borders !== false} grid={params.grid !== false} marker={params.marker !== false} spin={params.spin === true} />}
+            ? <MapView place={pl} fit={params.fit !== false} zoom={Number(params.zoom) || 16} marker={params.marker !== false} style={String(params.style ?? 'dark')} mode={String(params.mode ?? 'street')} labels={params.labels !== false} />
+            : <GlobeView place={pl} borders={params.borders !== false} grid={params.grid !== false} marker={params.marker !== false} spin={params.spin === true} mode={String(params.mode ?? 'street')} labels={params.labels !== false} />}
           {!pl && view.state === 'loading' && <div className="place-note">{tr('Looking up…')}</div>}
           {more && pl && <div className="place-cap"><b className="clamp1" title={placeLabel(pl, getLang())}>{placeLabel(pl, getLang())}</b><span className="clamp1">{fmtCoords(pl.lat, pl.lon)}</span></div>}
           {!ro && <button className="expand" data-interactive aria-label={tr(def.type === 'map' ? "Open the map full size" : "Open the globe full size")} title={tr(def.type === 'map' ? "Open the map full size" : "Open the globe full size")} onClick={() => useStore.getState().openDialog(def.type === 'map' ? 'map' : 'globe', rid)}><Icon name="expand" /></button>}

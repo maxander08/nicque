@@ -1,0 +1,224 @@
+// NMS — the geocoder. Turns what a person typed into a Place, and for a road finds every stretch of it in OpenStreetMap's data:
+//   “Zhongxiao E Rd, Taipei”, “台北市忠孝東路” and “台北市忠孝东路” are the same road: every way called 忠孝東路 (Zhongxiao East Road), whatever
+//   its section, and not 忠孝西路 (Zhongxiao West Road). “Zhongxiao E Rd Sec 3” or “忠孝東路三段” is only section 3, and “忠孝東路四段181巷” only that lane.
+// The pieces that need the network (Nominatim to find the place a road is in, Overpass for its geometry) come in through `NmsIo`, so the logic
+// can be tested with recorded answers.
+import { readOutline, type BBox, type Place, type Ring } from '../core/geo';
+import { allNames, baseSet, normTags, overpassPattern, parseStreetQuery, pickName, roadKey, wayMatches, type NameLang, type RoadTarget, type StreetQuery, type Tags } from './names';
+import { hasCJK, toHans, toHant } from './script';
+import type { OvElement, OvResult } from './overpass';
+
+export interface Hit {
+  osm_type?: string; osm_id?: number; name?: string; display_name?: string; lat: string; lon: string; boundingbox?: string[];
+  addresstype?: string; type?: string; class?: string; category?: string; geojson?: unknown; namedetails?: Tags;
+}
+
+export interface NmsIo {
+  /** Nominatim search. `q` is the text; the other parameters are added by the geocoder. */
+  nominatim(q: string, lang: NameLang, o?: { polygon?: boolean; limit?: number }): Promise<Hit[]>;
+  overpass(ql: string): Promise<OvResult>;
+}
+
+const bboxOf = (h: Hit, lat: number, lon: number): BBox => h.boundingbox?.length === 4
+  ? [Number(h.boundingbox[0]), Number(h.boundingbox[2]), Number(h.boundingbox[1]), Number(h.boundingbox[3])]
+  : [lat - 0.01, lon - 0.01, lat + 0.01, lon + 0.01];
+
+/** The queries to try for one text: as typed, then in the other Chinese script (Nominatim matches a name in the script it holds). */
+export function variants(q: string): string[] {
+  if (!hasCJK(q)) return [q];
+  const out = [q, toHant(q), toHans(q)];
+  return out.filter((v, i) => out.indexOf(v) === i);
+}
+
+async function search(io: NmsIo, q: string, lang: NameLang, o?: { polygon?: boolean; limit?: number }): Promise<Hit[]> {
+  for (const v of variants(q)) {
+    const r = await io.nominatim(v, lang, o);
+    if (r.length) return r;
+  }
+  return [];
+}
+
+/** Nominatim's name details leave the “name:” off every key but “name”: de → name:de, but alt_name:de stays. */
+const hitTags = (t: Tags): Tags => Object.fromEntries(Object.entries(t).map(([k, v]) => [/^(?:name|alt_name|official_name|old_name|short_name|loc_name|int_name)(?::|$)/.test(k) ? k : 'name:' + k, v]));
+
+/** The name of a hit in a language: its name details first, then the name it was answered with. */
+export function hitName(h: Hit, lang: NameLang): string {
+  const t = h.namedetails;
+  if (t && Object.keys(t).length) {
+    const n = pickName(normTags(hitTags(t)), lang);
+    if (n) return n;
+  }
+  return h.name || (h.display_name ?? '').split(',')[0].trim();
+}
+
+// ---- roads -------------------------------------------------------------------------------------------------------------------------
+
+const esc = (s: string) => s.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+/** The name keys searched on the server: each one is looked up on its own, which is much faster there than one pattern over every key. */
+const NAME_KEYS = ['name', 'name:en', 'name:zh', 'name:zh-Hant', 'name:zh-Hans', 'alt_name', 'official_name', 'int_name'];
+
+/** The Overpass query for every way that may be the road. */
+export function roadQuery(pattern: string, region: { area: number } | { bbox: BBox }): string {
+  const where = 'area' in region ? '(area.a)' : `(${region.bbox.map((v) => v.toFixed(5)).join(',')})`;
+  const head = 'area' in region ? `area(id:${region.area})->.a;` : '';
+  return `[out:json][timeout:60];${head}(${NAME_KEYS.map((k) => `way["highway"]["${k}"~"${esc(pattern)}",i]${where};`).join('')});out tags geom;`;
+}
+
+const areaId = (h: Hit): number | null => {
+  const id = Number(h.osm_id);
+  if (!id) return null;
+  if (h.osm_type === 'relation') return 3600000000 + id;
+  if (h.osm_type === 'way') return 2400000000 + id;
+  return null;
+};
+
+const dist = (a: [number, number], b: [number, number]) => {
+  const dx = (a[0] - b[0]) * Math.cos(((a[1] + b[1]) / 2) * Math.PI / 180) * 111320, dy = (a[1] - b[1]) * 110540;
+  return Math.hypot(dx, dy);
+};
+
+/** Keeps the ways that join (within `gap` metres) the ways nearest to the seed point: a road in this city, not one of the same name elsewhere. */
+export function connected(ways: { pts: [number, number][] }[], seed: [number, number], gap = 350): number[] {
+  if (!ways.length) return [];
+  let start = 0, best = Infinity;
+  ways.forEach((w, i) => { for (const p of w.pts) { const d = dist(p, seed); if (d < best) { best = d; start = i; } } });
+  const ends = ways.map((w) => [w.pts[0], w.pts[w.pts.length - 1]] as [number, number][]);
+  const bb = ways.map((w) => { let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (const [x, y] of w.pts) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } return [x0, y0, x1, y1]; });
+  const pad = (gap / 111320) * 1.5;
+  const seen = new Set<number>([start]);
+  const todo = [start];
+  while (todo.length) {
+    const a = todo.pop()!;
+    for (let b = 0; b < ways.length; b++) {
+      if (seen.has(b)) continue;
+      if (bb[b][0] > bb[a][2] + pad || bb[b][2] < bb[a][0] - pad || bb[b][1] > bb[a][3] + pad || bb[b][3] < bb[a][1] - pad) continue;
+      let near = false;
+      for (const ea of ends[a]) { for (const eb of ends[b]) if (dist(ea, eb) <= gap) { near = true; break; } if (near) break; }
+      if (!near) for (const p of ways[b].pts) { for (const ea of ends[a]) if (dist(ea, p) <= 25) { near = true; break; } if (near) break; }
+      if (!near) for (const p of ways[a].pts) { for (const eb of ends[b]) if (dist(eb, p) <= 25) { near = true; break; } if (near) break; }
+      if (near) { seen.add(b); todo.push(b); }
+    }
+  }
+  return [...seen];
+}
+
+/** “忠孝東路三段” → “忠孝東路”, “Section 3, Zhongxiao East Road” → “Zhongxiao East Road”. */
+export function stripSection(name: string): string {
+  return name
+    .replace(/第?\s*[零〇一二三四五六七八九十百兩两\d]+\s*段/g, '')
+    .replace(/\b(?:section|sec)\.?\s*\d+\s*,?\s*/gi, '')
+    .replace(/,\s*$/, '').trim();
+}
+
+const asRoadName = (tags: Tags, lang: NameLang, whole: boolean) => {
+  const n = pickName(tags, lang);
+  return whole ? stripSection(n) || n : n;
+};
+
+/**
+ * Finds a road. Returns null when the text is not a road, or when no stretch of it can be found (the caller then shows the place Nominatim
+ * found, as a point). Throws when the network fails.
+ */
+export async function resolveRoad(raw: string, lang: NameLang, io: NmsIo, sq: StreetQuery | null = parseStreetQuery(raw)): Promise<Place | null> {
+  if (!sq || sq.number) return null;
+  // 1. the place the road is in
+  let ctxHit: Hit | null = null;
+  if (sq.context) ctxHit = (await search(io, sq.context, lang, { limit: 1 }))[0] ?? null;
+  // 2. a hit for the road itself: its names in every language, and where it is
+  const seeds = await search(io, sq.context ? `${sq.road}, ${sq.context}` : sq.road, lang, { limit: 5 });
+  const seed = seeds.find((h) => (h.class ?? h.category) === 'highway') ?? null;
+  const target: RoadTarget = { bases: new Set([sq.key.base]), section: sq.key.section, tail: sq.key.tail };
+  if (seed?.namedetails) {
+    const names = allNames(normTags(hitTags(seed.namedetails)));
+    const bases = baseSet(names);
+    // the hit is trusted for its names only when it is called what was asked for (in some language)
+    if (bases.has(sq.key.base) || [...bases].some((b) => roadKey(b).base === sq.key.base)) for (const b of bases) target.bases.add(b);
+  }
+  // 3. the ways
+  const pattern = overpassPattern(target.bases, sq.road);
+  let region: { area: number } | { bbox: BBox } | null = null;
+  const area = ctxHit ? areaId(ctxHit) : null;
+  if (area !== null) region = { area };
+  else if (ctxHit) { const b = bboxOf(ctxHit, Number(ctxHit.lat), Number(ctxHit.lon)); region = { bbox: [b[0] - 0.02, b[1] - 0.02, b[2] + 0.02, b[3] + 0.02] }; }
+  else if (seed) { const la = Number(seed.lat), lo = Number(seed.lon), dl = 0.3 / Math.max(0.2, Math.cos(la * Math.PI / 180)); region = { bbox: [la - 0.3, lo - dl, la + 0.3, lo + dl] }; }
+  if (!region) return null;
+  let result = await io.overpass(roadQuery(pattern, region));
+  let ways = pickWays(result.elements, target);
+  // The context may be a city whose area does not contain the road (or is not a relation): look around the road's hit instead.
+  if (!ways.length && seed && 'area' in region) {
+    const la = Number(seed.lat), lo = Number(seed.lon), dl = 0.3 / Math.max(0.2, Math.cos(la * Math.PI / 180));
+    result = await io.overpass(roadQuery(pattern, { bbox: [la - 0.3, lo - dl, la + 0.3, lo + dl] }));
+    ways = pickWays(result.elements, target);
+  }
+  if (!ways.length) return null;
+  // Without a place to keep to, only the road that joins the hit is meant (a road of the same name in another city is another road).
+  if (!ctxHit && seed) {
+    const keep = connected(ways, [Number(seed.lon), Number(seed.lat)]);
+    ways = keep.map((i) => ways[i]);
+  } else if (ctxHit && ways.length > 1) {
+    // inside a big context there may be several roads of the same name: keep those near the biggest group
+    const centre: [number, number] = seed ? [Number(seed.lon), Number(seed.lat)] : [Number(ctxHit.lon), Number(ctxHit.lat)];
+    if (seed && !('area' in region)) ways = connected(ways, centre).map((i) => ways[i]);
+  }
+  return placeOfRoad(raw, sq, lang, ways, ctxHit);
+}
+
+interface Way { tags: Tags; pts: [number, number][] }
+
+function pickWays(els: OvElement[], target: RoadTarget): Way[] {
+  const out: Way[] = [];
+  for (const e of els) {
+    if (e.type !== 'way' || !e.geometry || e.geometry.length < 2 || !e.tags) continue;
+    if (!wayMatches(e.tags, target)) continue;
+    out.push({ tags: e.tags, pts: e.geometry.map((g) => [g.lon, g.lat] as [number, number]) });
+  }
+  return out;
+}
+
+function placeOfRoad(raw: string, sq: StreetQuery, lang: NameLang, ways: Way[], ctxHit: Hit | null): Place {
+  const lines: Ring[] = ways.map((w) => w.pts);
+  let s = 90, w = 180, n = -90, e = -180;
+  for (const l of lines) for (const [x, y] of l) { if (y < s) s = y; if (y > n) n = y; if (x < w) w = x; if (x > e) e = x; }
+  // the point of the road nearest to the middle of it
+  const mid: [number, number] = [(w + e) / 2, (s + n) / 2];
+  let at = lines[0][0], best = Infinity;
+  for (const l of lines) for (const p of l) { const d = dist(p, mid); if (d < best) { best = d; at = p; } }
+  const whole = sq.key.section === null && !sq.key.tail;
+  // the name: the way that is called what was asked for, written in the language
+  const first = ways[0].tags;
+  const name = asRoadName(first, lang, whole) || sq.road;
+  const ctxName = ctxHit ? hitName(ctxHit, lang) : '';
+  const label = ctxName ? (lang === 'en' ? `${name}, ${ctxName}` : `${ctxName}${name}`) : name;
+  return { query: raw, name, label, lat: at[1], lon: at[0], bbox: [s, w, n, e], kind: sq.key.tail ? 'lane' : sq.key.section !== null ? 'road section' : 'road', lines, source: 'osm' };
+}
+
+// ---- other places -------------------------------------------------------------------------------------------------------------------
+
+/** A district, a city, a province, a landmark, an address: the first hit of Nominatim, with its outline when it is an area. */
+export async function resolvePlace(raw: string, lang: NameLang, io: NmsIo): Promise<Place | null> {
+  const hits = await search(io, raw, lang, { polygon: true, limit: 1 });
+  const h = hits[0];
+  if (!h) return null;
+  const lat = Number(h.lat), lon = Number(h.lon);
+  let bbox = bboxOf(h, lat, lon);
+  const o = readOutline(h.geojson);
+  if (o) bbox = o.main;
+  const parts = (h.display_name ?? '').split(',').map((x) => x.trim()).filter(Boolean);
+  const pick = (x: string) => { const p = x.split('/').map((y) => y.trim()).filter(Boolean); return lang === 'zh-Hant' && p.length > 1 ? p[p.length - 1] : p[0] ?? x; };
+  const name = pick(hitName(h, lang) || parts[0] || raw);
+  const country = parts.length > 1 ? pick(parts[parts.length - 1]) : '';
+  const label = country && country !== name ? `${name}, ${country}` : name;
+  return { query: raw, name, label, lat, lon, bbox, kind: h.addresstype || h.type || 'place', outline: o?.rings, source: 'osm' };
+}
+
+/** Looks a text up: a road when it is one, otherwise a place. A road that cannot be found falls back to the place Nominatim knows. */
+export async function geocode(raw: string, lang: NameLang, io: NmsIo): Promise<Place | null> {
+  const sq = parseStreetQuery(raw);
+  if (sq && !sq.number) {
+    try {
+      const r = await resolveRoad(raw, lang, io, sq);
+      if (r) return r;
+    } catch (e) { if (e instanceof Error && e.message === 'superseded') throw e; /* Overpass did not answer: show the place instead */ }
+  }
+  return resolvePlace(raw, lang, io);
+}

@@ -180,8 +180,8 @@ export function PlaceWindow({ kind, onClose }: { kind: 'map' | 'globe'; onClose:
         </div>
         <div className="pw-stage place-stage">
           {kind === 'map'
-            ? <MapView interactive place={place} fit={params.fit !== false} zoom={Number(params.zoom) || 16} marker={params.marker !== false} style={String(params.style ?? 'dark')} />
-            : <GlobeView interactive place={place} borders={params.borders !== false} grid={params.grid !== false} marker={params.marker !== false} spin={params.spin === true} />}
+            ? <MapView interactive place={place} fit={params.fit !== false} zoom={Number(params.zoom) || 16} marker={params.marker !== false} style={String(params.style ?? 'dark')} mode={String(params.mode ?? 'street')} labels={params.labels !== false} />
+            : <GlobeView interactive place={place} borders={params.borders !== false} grid={params.grid !== false} marker={params.marker !== false} spin={params.spin === true} mode={String(params.mode ?? 'street')} labels={params.labels !== false} />}
         </div>
       </div>
     </FullWindow>

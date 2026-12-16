@@ -526,13 +526,11 @@ fieldset.driven { margin: 0; padding: 0; border: 0; min-width: 0; opacity: 0.5; 
 .mapv.live, .globev.live { cursor: grab; touch-action: none; user-select: none; flex: 1 1 auto; min-height: 0; height: auto; } .mapv.live:active, .globev.live:active { cursor: grabbing; }
 .mapv.dark { background: #0b0b0b; } .mapv.light { background: #e8e4dc; }
 .mapv-tiles { position: absolute; inset: 0; }
-.mapv-tiles img { position: absolute; width: 256px; height: 256px; max-width: none; user-select: none; pointer-events: none; }
-.mapv.dark .mapv-tiles img, .mapv.dark .mapv-tiles canvas { filter: grayscale(1) invert(1) brightness(0.92) contrast(1.15); }
-.mapv-gl { position: absolute; inset: 0; pointer-events: none; } .mapv-gl .maplibregl-map { position: absolute; inset: 0; width: 100%; height: 100%; } .mapv-gl canvas { outline: none; }
-/* The vector map stays hidden until it has drawn its first picture. */
-.mapv-tiles .mapv-gl { opacity: 0; transition: opacity var(--dur-micro, 120ms); } .mapv-tiles.drawn .mapv-gl { opacity: 1; }
+.mapv-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; user-select: none; }
 .mapv-over { position: absolute; inset: 0; pointer-events: none; overflow: visible; }
 .mapv-area { fill: rgba(255, 255, 255, 0.12); stroke: #fff; stroke-width: 1.6; stroke-linejoin: round; }
+/* The road, the section or the lane that was asked for: NMS highlights it in the accent colour of the program. */
+.mapv-road { fill: none; stroke: #ED734B; stroke-width: 4.5; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 2px #0009); }
 .mapv-pin { fill: #fff; stroke: #000; stroke-width: 1.3; } .mapv-pin-dot { fill: #000; } .mapv-spot { fill: none; stroke: #fff; stroke-width: 1.4; }
 .mapv.light .mapv-area { fill: rgba(0, 0, 0, 0.08); stroke: #000; }
 .mapv.light .mapv-pin { fill: #111; stroke: #fff; } .mapv.light .mapv-pin-dot { fill: #fff; } .mapv.light .mapv-spot { stroke: #000; }
@@ -540,6 +538,8 @@ fieldset.driven { margin: 0; padding: 0; border: 0; min-width: 0; opacity: 0.5; 
 .mapv.live .mapv-credit { pointer-events: auto; }
 .mapv-credit a { color: inherit; text-decoration: underline; text-underline-offset: 1px; }
 .mapv.light .mapv-credit { color: #000b; text-shadow: 0 0 3px #fff; }
+.mapv-credit { max-width: calc(100% - 8px); overflow: hidden; text-overflow: ellipsis; }
+.globev { position: relative; } .globev .globe-credit { left: 4px; bottom: 2px; }
 .globev canvas { width: 100%; height: 100%; display: block; }
 .place-ctls { position: absolute; top: 8px; right: 8px; display: flex; flex-direction: column; gap: 4px; z-index: 2; }
 .place-ctl { width: 30px; height: 30px; display: grid; place-items: center; background: #000c; color: #fff; border: 1px solid #ffffff55; border-radius: 6px; padding: 0; }

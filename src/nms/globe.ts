@@ -1,0 +1,266 @@
+// NMS — the globe renderer. The same system as the Map, seen from space: it holds no street data, only what a planet shows: coastlines, country
+// borders, rivers and lakes, mountain ranges and the names of oceans, countries and natural features. In the four modes:
+//   street     the program's wire-frame: thin white lines on black
+//   night      a filled night map: deep blue land, teal oceans, glowing coasts
+//   satellite  Copernicus Sentinel-2 imagery wrapped round the sphere
+//   terrain    relief: elevation colours and hill shade wrapped round the sphere
+// The filled modes paint a texture of the whole planet (equirectangular) and look every pixel of the sphere up in it.
+import { clamp, orthographic, type Place } from '../core/geo';
+import type { Lang } from '../i18n';
+import { worldBase, worldCities, worldCountries, worldFeatures } from './base';
+import { drawLabels, type Cand } from './render';
+import { terrainTile, tileFailed, tileImage, satelliteSource, TERRAIN_SOURCE, rasterCredit } from './raster';
+import { ACCENT, paletteFor, type Mode } from './style';
+
+export interface GlobeOpts { place?: Place; borders?: boolean; grid?: boolean; marker?: boolean; spin?: boolean; mode: Mode; labels: boolean; lang: Lang; font: string }
+export interface GlobeFacing { lat: number; lon: number; k: number }
+export interface GlobeStatus { busy: boolean; credit: string }
+
+const INK = '255,255,255';
+const TW = 1024, TH = 512;
+
+interface Tex { canvas: HTMLCanvasElement; data: Uint32Array | null; version: number; done: boolean; have: number }
+const textures = new Map<string, Tex>();
+
+function vectorTexture(mode: Mode): Tex {
+  const key = `vec:${mode}`;
+  let t = textures.get(key);
+  if (t) return t;
+  const c = document.createElement('canvas');
+  c.width = TW; c.height = TH;
+  const g = c.getContext('2d', { willReadFrequently: true })!;
+  const pal = paletteFor(mode);
+  g.fillStyle = pal.water; g.fillRect(0, 0, TW, TH);
+  const b = worldBase();
+  const X = (lon: number) => ((lon + 180) / 360) * TW, Y = (lat: number) => ((90 - lat) / 180) * TH;
+  const fill = (rings: Float32Array[], color: string) => {
+    g.beginPath();
+    for (const r of rings) { for (let i = 0; i < r.length; i += 2) { if (i === 0) g.moveTo(X(r[i]), Y(r[i + 1])); else g.lineTo(X(r[i]), Y(r[i + 1])); } g.closePath(); }
+    g.fillStyle = color; g.fill();
+  };
+  fill(b.land, pal.land);
+  // ice caps: the polygons of Antarctica end at the pole line
+  g.fillStyle = pal.land; g.fillRect(0, Y(-89), TW, TH - Y(-89));
+  fill(b.lakes, pal.water);
+  t = { canvas: c, data: null, version: 1, done: true, have: 0 };
+  textures.set(key, t);
+  return t;
+}
+
+/** The Sentinel-2 or relief texture, assembled from the few tiles that cover the planet at a low zoom. Rebuilt as tiles arrive. */
+function rasterTexture(mode: 'satellite' | 'terrain'): { tex: Tex; busy: boolean } {
+  const key = `ras:${mode}:${mode === 'satellite' ? satelliteSource().id : ''}`;
+  let t = textures.get(key);
+  if (!t) {
+    const c = document.createElement('canvas');
+    c.width = TW; c.height = TH;
+    t = { canvas: c, data: null, version: 0, done: false, have: -1 };
+    textures.set(key, t);
+  }
+  if (t.done) return { tex: t, busy: false };
+  const z = mode === 'satellite' ? 3 : 2, n = 2 ** z;
+  const src = mode === 'satellite' ? satelliteSource() : TERRAIN_SOURCE;
+  const imgs: (CanvasImageSource | null)[] = [];
+  let have = 0, failed = 0;
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const img = mode === 'terrain' ? terrainTile(z, x, y) : tileImage(src, z, x, y);
+    imgs.push(img);
+    if (img) have++; else if (tileFailed(src, z, x, y)) failed++;
+  }
+  t.done = have + failed === n * n;
+  if (have === t.have && !t.done) return { tex: t, busy: true };
+  t.have = have;
+  const mosaic = (mosaicCanvas ??= document.createElement('canvas'));
+  mosaic.width = mosaic.height = 256 * n;
+  const mg = mosaic.getContext('2d')!;
+  mg.fillStyle = paletteFor(mode).bg; mg.fillRect(0, 0, mosaic.width, mosaic.height);
+  imgs.forEach((img, i) => { if (img) mg.drawImage(img, (i % n) * 256, Math.floor(i / n) * 256, 256, 256); });
+  const g = t.canvas.getContext('2d', { willReadFrequently: true })!;
+  g.fillStyle = mode === 'terrain' ? '#f4f6f8' : '#dfe6ee'; g.fillRect(0, 0, TW, TH);
+  // equirectangular rows from the Web Mercator mosaic
+  for (let row = 0; row < TH; row++) {
+    const lat = 90 - ((row + 0.5) / TH) * 180;
+    if (Math.abs(lat) > 85.05) continue;
+    const sn = Math.sin((lat * Math.PI) / 180);
+    const my = (0.5 - Math.log((1 + sn) / (1 - sn)) / (4 * Math.PI)) * mosaic.height;
+    g.drawImage(mosaic, 0, clamp(my, 0, mosaic.height - 1), mosaic.width, 1, 0, row, TW, 1);
+  }
+  t.data = null; t.version++;
+  return { tex: t, busy: !t.done };
+}
+let mosaicCanvas: HTMLCanvasElement | null = null;
+
+const pix = (t: Tex): Uint32Array => {
+  if (!t.data) { const g = t.canvas.getContext('2d', { willReadFrequently: true })!; t.data = new Uint32Array(g.getImageData(0, 0, TW, TH).data.buffer.slice(0)); }
+  return t.data;
+};
+
+let scratch: HTMLCanvasElement | null = null;
+
+/** Paints the sphere of a filled mode: every pixel looked up in the texture. */
+function paintSphere(g: CanvasRenderingContext2D, tex: Tex, cx: number, cy: number, R: number, f: GlobeFacing, dpr: number) {
+  const size = Math.max(2, Math.min(Math.ceil(R * 2 * dpr), 560));
+  const r = size / 2;
+  scratch ??= document.createElement('canvas');
+  if (scratch.width !== size || scratch.height !== size) { scratch.width = size; scratch.height = size; }
+  const sg = scratch.getContext('2d', { willReadFrequently: true })!;
+  const img = sg.createImageData(size, size);
+  const out = new Uint32Array(img.data.buffer);
+  const src = pix(tex);
+  const la0 = (f.lat * Math.PI) / 180, sl = Math.sin(la0), cl = Math.cos(la0);
+  const lightX = -0.45, lightY = 0.5;
+  for (let y = 0; y < size; y++) {
+    const yy = -(y + 0.5 - r) / r;
+    for (let x = 0; x < size; x++) {
+      const xx = (x + 0.5 - r) / r;
+      const rho2 = xx * xx + yy * yy;
+      if (rho2 > 1) continue;
+      const zz = Math.sqrt(1 - rho2);
+      const lat = Math.asin(clamp(zz * sl + yy * cl, -1, 1));
+      let lon = f.lon * Math.PI / 180 + Math.atan2(xx, zz * cl - yy * sl);
+      lon = ((lon + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+      const u = Math.min(TW - 1, Math.floor(((lon + Math.PI) / (Math.PI * 2)) * TW)), v = Math.min(TH - 1, Math.floor(((Math.PI / 2 - lat) / Math.PI) * TH));
+      const c = src[v * TW + u];
+      // the light comes from the upper left; the limb is darker
+      const lit = clamp(0.55 + 0.45 * (xx * lightX + yy * lightY + zz * 0.75) / 0.9, 0.35, 1.08) * (0.6 + 0.4 * Math.sqrt(zz));
+      const rr = Math.min(255, (c & 255) * lit), gg = Math.min(255, ((c >> 8) & 255) * lit), bb = Math.min(255, ((c >> 16) & 255) * lit);
+      out[y * size + x] = (255 << 24) | (bb << 16) | (gg << 8) | rr;
+    }
+  }
+  sg.putImageData(img, 0, 0);
+  g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+  g.drawImage(scratch, cx - R, cy - R, R * 2, R * 2);
+}
+
+export function drawGlobe(cv: HTMLCanvasElement, w: number, h: number, f: GlobeFacing, o: GlobeOpts, t: number, dpr: number): GlobeStatus {
+  if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+  const g = cv.getContext('2d');
+  if (!g) return { busy: false, credit: '' };
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, w, h);
+  const mode = o.mode;
+  const pal = paletteFor(mode);
+  const R = (Math.min(w, h) / 2 - 3) * f.k, cx = w / 2, cy = h / 2;
+  const P = (lat: number, lon: number) => { const q = orthographic(lat, lon, f.lat, f.lon); return { x: cx + q.x * R, y: cy - q.y * R, z: q.z }; };
+  g.lineJoin = 'round'; g.lineCap = 'round';
+  let busy = false;
+  const wire = mode === 'street';
+  // the sphere
+  if (wire) {
+    g.beginPath(); g.arc(cx, cy, R, 0, Math.PI * 2); g.fillStyle = '#000'; g.fill();
+  } else {
+    let tex: Tex;
+    if (mode === 'night') tex = vectorTexture('night');
+    else { const r = rasterTexture(mode); tex = r.tex; busy = r.busy; }
+    // the glow of the atmosphere, then the planet
+    if (mode === 'night' || mode === 'satellite') {
+      const gr = g.createRadialGradient(cx, cy, R * 0.98, cx, cy, R * 1.08);
+      gr.addColorStop(0, mode === 'night' ? 'rgba(70,150,210,.45)' : 'rgba(120,170,230,.4)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = gr; g.beginPath(); g.arc(cx, cy, R * 1.08, 0, Math.PI * 2); g.fill();
+    }
+    paintSphere(g, tex, cx, cy, R, f, dpr);
+  }
+  g.save();
+  g.beginPath(); g.arc(cx, cy, R, 0, Math.PI * 2); g.clip();
+  const path = (pts: ArrayLike<number> | [number, number][], close = false, flat = false) => {
+    g.beginPath();
+    let pen = false, first: { x: number; y: number } | null = null;
+    const n = flat ? (pts as ArrayLike<number>).length : (pts as [number, number][]).length;
+    for (let i = 0; i < n; i += flat ? 2 : 1) {
+      const lo = flat ? (pts as ArrayLike<number>)[i] : (pts as [number, number][])[i][0], la = flat ? (pts as ArrayLike<number>)[i + 1] : (pts as [number, number][])[i][1];
+      const p = P(la, lo);
+      if (p.z > 0) { if (pen) g.lineTo(p.x, p.y); else { g.moveTo(p.x, p.y); pen = true; first = first ?? p; } } else pen = false;
+    }
+    if (close && pen && first) g.closePath();
+  };
+  const b = worldBase();
+  const ink = wire ? `rgba(${INK},` : '';
+  if (o.grid !== false) {
+    g.strokeStyle = wire ? `${ink}0.16)` : mode === 'terrain' ? 'rgba(60,50,40,.18)' : 'rgba(255,255,255,.12)'; g.lineWidth = 0.8;
+    for (let lat = -60; lat <= 60; lat += 30) { const pts: [number, number][] = []; for (let lo = -180; lo <= 180; lo += 5) pts.push([lo, lat]); path(pts); g.stroke(); }
+    for (let lon = -180; lon < 180; lon += 30) { const pts: [number, number][] = []; for (let la = -90; la <= 90; la += 5) pts.push([lon, la]); path(pts); g.stroke(); }
+  }
+  const stroke = (lines: ArrayLike<number>[], style: string, width: number, jump = true) => {
+    g.beginPath();
+    for (const l of lines) {
+      let pen = false;
+      for (let i = 0; i < l.length; i += 2) {
+        if (jump && i > 0 && Math.abs(l[i] - l[i - 2]) > 180) pen = false;
+        const p = P(l[i + 1], l[i]);
+        if (p.z > 0) { if (pen) g.lineTo(p.x, p.y); else { g.moveTo(p.x, p.y); pen = true; } } else pen = false;
+      }
+    }
+    g.strokeStyle = style; g.lineWidth = width; g.stroke();
+  };
+  // natural features: rivers and lakes, then borders, then the coast
+  stroke(b.rivers, wire ? `${ink}0.38)` : mode === 'terrain' ? 'rgba(80,140,185,.9)' : mode === 'night' ? 'rgba(60,150,200,.85)' : 'rgba(110,170,230,.7)', wire ? 0.7 : 0.9);
+  if (wire || mode === 'night') stroke(b.lakes, wire ? `${ink}0.6)` : 'rgba(60,150,200,.8)', 0.7);
+  if (o.borders !== false) stroke(b.borders, wire ? `${ink}0.32)` : pal.boundary, wire ? 0.7 : 0.8);
+  if (wire) stroke(b.land, `${ink}0.92)`, 1.1, false);
+  else if (mode === 'night') { stroke(b.land, 'rgba(80,170,230,.35)', 3); stroke(b.land, 'rgba(120,200,255,.9)', 0.9, false); }
+  else if (mode === 'satellite') stroke(b.land, 'rgba(255,255,255,.25)', 0.7, false);
+  // mountains: a small ridge symbol on every range
+  const feats = worldFeatures();
+  for (const ft of feats) {
+    if (ft.kind !== 'r') continue;
+    const p = P(ft.lat, ft.lon);
+    if (p.z <= 0.05) continue;
+    const s = 3.2 * clamp(Math.sqrt(f.k), 1, 2.2) * (0.6 + 0.4 * p.z);
+    g.beginPath(); g.moveTo(p.x - s * 1.3, p.y + s * 0.7); g.lineTo(p.x - s * 0.4, p.y - s * 0.8); g.lineTo(p.x + s * 0.2, p.y + s * 0.2); g.lineTo(p.x + s * 0.7, p.y - s * 0.4); g.lineTo(p.x + s * 1.4, p.y + s * 0.7);
+    g.strokeStyle = wire ? `${ink}0.7)` : mode === 'terrain' ? 'rgba(90,60,40,.8)' : 'rgba(255,255,255,.75)'; g.lineWidth = 1; g.stroke();
+  }
+  // the place: the outline of an area
+  const pl = o.place;
+  if (pl && o.marker !== false) {
+    if (pl.outline) { g.strokeStyle = '#fff'; g.lineWidth = 1.6; g.fillStyle = `rgba(${INK},0.22)`; for (const r of pl.outline) { path(r, true); g.fill(); g.stroke(); } }
+    if (pl.lines) { g.strokeStyle = ACCENT; g.lineWidth = 2.2; for (const l of pl.lines) { path(l); g.stroke(); } }
+  }
+  g.restore();
+  // the rim
+  g.beginPath(); g.arc(cx, cy, R, 0, Math.PI * 2); g.strokeStyle = wire ? `rgba(${INK},0.95)` : mode === 'night' ? 'rgba(120,200,255,.7)' : 'rgba(255,255,255,.55)'; g.lineWidth = wire ? 1.4 : 1; g.stroke();
+
+  // names: oceans, countries, ranges, rivers, cities, as the globe is zoomed in
+  if (o.labels) {
+    const cand: Cand[] = [];
+    const lab = (en: string, hans: string, hant: string) => (o.lang === 'zh-Hans' ? hans : o.lang === 'zh-Hant' ? hant : en);
+    const col = wire ? 'rgba(255,255,255,.85)' : pal.placeLabel;
+    const dim = wire ? 'rgba(255,255,255,.6)' : pal.dim;
+    for (const ft of feats) {
+      if (ft.kind === 'v' && f.k < 2.4) continue;
+      if ((ft.kind === 'd' || ft.kind === 'p') && f.k < 2) continue;
+      if (ft.kind === 'r' && f.k < 1.35) continue;
+      const p = P(ft.lat, ft.lon);
+      if (p.z < 0.25) continue;
+      const water = ft.kind === 'o' || ft.kind === 's' || ft.kind === 'g';
+      if ((ft.kind === 's' || ft.kind === 'g') && f.k < 1.6) continue;
+      cand.push({ text: lab(ft.en, ft.hans, ft.hant), sub: '', x: p.x, y: p.y + (ft.kind === 'r' ? 10 : 0), size: ft.kind === 'o' ? 11 : 10, prio: ft.kind === 'o' ? 60 : 30, color: water ? (mode === 'night' ? '#6fb4dd' : wire ? 'rgba(160,200,230,.8)' : '#8fb6d4') : dim, upper: ft.kind === 'o' && o.lang === 'en' });
+    }
+    if (f.k >= 1.2) for (const c of worldCountries()) {
+      const p = P(c.lat, c.lon);
+      if (p.z < 0.3) continue;
+      cand.push({ text: lab(c.name, c.hans, c.hant), sub: '', x: p.x, y: p.y, size: 10, prio: 50, color: col, upper: o.lang === 'en' });
+    }
+    if (f.k >= 2.6) for (const c of worldCities()) {
+      if (c.pop < (f.k >= 5 ? 5e5 : 2e6)) break;
+      const p = P(c.lat, c.lon);
+      if (p.z < 0.4) continue;
+      g.fillStyle = col; g.beginPath(); g.arc(p.x, p.y, 1.6, 0, Math.PI * 2); g.fill();
+      cand.push({ text: lab(c.name, c.hans, c.hant), sub: '', x: p.x, y: p.y - 7, size: 10, prio: 40, color: col });
+    }
+    drawLabels(g, cand, w, h, { mode, lang: o.lang, labels: true, light: false, font: o.font, dpr }, wire ? { ...pal, halo: '#000' } : pal);
+  }
+
+  // the marker
+  if (pl && o.marker !== false) {
+    const p = P(pl.lat, pl.lon);
+    if (p.z > 0) {
+      const pulse = (t % 2400) / 2400;
+      g.strokeStyle = `rgba(${INK},${0.8 * (1 - pulse)})`; g.lineWidth = 1.3;
+      g.beginPath(); g.arc(p.x, p.y, 4 + pulse * 12, 0, Math.PI * 2); g.stroke();
+      g.strokeStyle = '#fff'; g.lineWidth = 1.2;
+      g.beginPath(); g.moveTo(p.x - 11, p.y); g.lineTo(p.x - 5, p.y); g.moveTo(p.x + 5, p.y); g.lineTo(p.x + 11, p.y); g.moveTo(p.x, p.y - 11); g.lineTo(p.x, p.y - 5); g.moveTo(p.x, p.y + 5); g.lineTo(p.x, p.y + 11); g.stroke();
+      g.beginPath(); g.arc(p.x, p.y, 3, 0, Math.PI * 2); g.fillStyle = '#fff'; g.fill(); g.strokeStyle = '#000'; g.lineWidth = 1; g.stroke();
+    }
+  }
+  return { busy, credit: mode === 'satellite' || mode === 'terrain' ? rasterCredit(mode) : '' };
+}

@@ -26,7 +26,7 @@ document.body.appendChild(host);
 const DATA_FACES: Record<string, RegExp> = {
   string: /^"?hello"?$/i, info: /^hello$/, event: /^go$/, boolean: /^(true|false|yes|no|on|off)$/, equation: /^sin(?:\s*\(x\))?$/i,
   setlanguage: /^English$/, // a language's own name is always written in that language
-  map: /^© OpenStreetMap contributors(?: · OpenFreeMap · © OpenMapTiles)?$/, // required source attribution; provider names stay in their official form in every language
+  map: /^© OpenStreetMap contributors(?: · NMS(?: · .*)?)?$/, // required source attribution; provider names stay in their official form in every language
 };
 // Third-party nodes show the brand's own logo: a service's name stays in its official form in every language.
 for (const t of ['tp-applemusic', 'tp-spotify', 'tp-tidal', 'tp-youtubemusic', 'tp-deezer', 'tp-soundcloud', 'tp-youtube', 'tp-vimeo', 'tp-x', 'tp-instagram', 'tp-tiktok']) DATA_FACES[t] = /^(Apple Music|Spotify|TIDAL|YouTube Music|Deezer|SoundCloud|YouTube|Vimeo|X|Instagram|TikTok)$/;
