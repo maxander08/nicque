@@ -8,6 +8,8 @@ import App from "./App";
 import "./runtime/convert";
 // Map and Globe: registers the place look-up (OpenStreetMap Nominatim).
 import "./runtime/geocode";
+// The tiles' address (TileJSON): asked for now, so that the first map does not wait for it.
+import { warmTiles } from "./nms/tiles";
 // Connected Services (music: Apple Music, Spotify, TIDAL, YouTube Music, Deezer, SoundCloud; video: YouTube, Vimeo, X, Instagram, TikTok):
 // registers the song, album and video look-up and the Apple Music sign-in.
 import "./runtime/thirdparty";
@@ -27,6 +29,8 @@ import "./ui/geometry.css";
 import "./ui/docs/docs-rhythm.css";
 // Typography layer: loaded after everything else. Single source of every font stack; Chinese = Noto Sans SC / TC only.
 import "./ui/typography.css";
+
+warmTiles();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

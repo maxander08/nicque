@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { Engine } from './engine';
 import { addNode, connect, emptyGraph, flatten } from './graph';
-import { clearPlaces, fitZoom, fromPixel, localPlace, orthographic, parseCoords, readOutline, requestPlace, setPlaceRunner, toPixel, unproject, zoomFor } from './geo';
+import { clearPlaces, fitZoom, fromPixel, localPlace, orthographic, parseCoords, readOutline, requestPlace, setPlaceRunner, subscribePlaces, toPixel, upgradePlace, unproject, zoomFor, type Place } from './geo';
 import { cityLabels, findCity } from './worldclock';
 import { getDef } from './registry';
 import { setActiveLang, trIn, trPlace } from '../i18n';
@@ -68,6 +68,27 @@ describe('places', () => {
     await new Promise((r) => setTimeout(r, 10));
     expect(requestPlace('Atlantis', 'en').status).toBe('error');
     expect(calls).toContain('Tokyo');
+  });
+  it('sharpens the outline of a place that is on the screen, and leaves a lookup that is gone alone', async () => {
+    const ring: [number, number][] = [[0, 0], [3, 0], [3, 3], [0, 3], [0, 0]];
+    const base: Place = { query: 'Xanadu', name: 'Xanadu', label: 'Xanadu, Nowhere', lat: 1.5, lon: 1.5, bbox: [0, 0, 3, 3], kind: 'city', outline: [ring], admin: true, source: 'osm' };
+    setPlaceRunner(async () => base);
+    let seen = 0;
+    const off = subscribePlaces(() => seen++);
+    expect(requestPlace('Xanadu').status).toBe('pending');
+    await new Promise((r) => setTimeout(r, 10));
+    expect(requestPlace('Xanadu').status).toBe('ready');
+    upgradePlace('Xanadu', 'en', { ...base, outline: [[...ring, [1.5, 1.5]]] });
+    const after = requestPlace('Xanadu');
+    if (after.status !== 'ready') throw new Error('the place should still be on the screen');
+    expect(after.place.outline![0].length).toBeGreaterThan(ring.length);
+    expect(seen).toBeGreaterThan(0);
+    off();
+    // a lookup that is no longer on the screen is not brought back
+    clearPlaces();
+    const kept = seen;
+    upgradePlace('Xanadu', 'en', base);
+    expect(seen).toBe(kept);
   });
 });
 

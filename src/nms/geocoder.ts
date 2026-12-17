@@ -235,32 +235,47 @@ function placeOfRoad(raw: string, sq: StreetQuery, lang: NameLang, ways: Way[], 
 // ---- other places -------------------------------------------------------------------------------------------------------------------
 
 /** A district, a city, a province, a landmark, an address: the first hit of Nominatim, with its outline when it is an area. */
-export async function resolvePlace(raw: string, lang: NameLang, io: NmsIo): Promise<Place | null> {
+export async function resolvePlace(raw: string, lang: NameLang, io: NmsIo, onUpgrade?: (p: Place) => void): Promise<Place | null> {
   const hits = await search(io, raw, lang, { polygon: true, limit: 1 });
   const h = hits[0];
   if (!h) return null;
   const lat = Number(h.lat), lon = Number(h.lon);
-  let bbox = bboxOf(h, lat, lon);
-  let o = readOutline(h.geojson);
-  // A search answers with a simplified outline. The outline of a district, a city or a small province is asked for again at full detail, so that its border keeps its shape however far the map is zoomed in.
-  if (o && io.lookup && h.osm_id && h.osm_type && Math.max(o.main[2] - o.main[0], o.main[3] - o.main[1]) <= 1.5) {
-    try {
-      const full = readOutline((await io.lookup(h.osm_type, Number(h.osm_id), lang))[0]?.geojson);
-      if (full && full.rings.reduce((n, r) => n + r.length, 0) > o.rings.reduce((n, r) => n + r.length, 0)) o = full;
-    } catch { /* the simplified outline stays */ }
-  }
-  if (o) bbox = o.main;
+  const base = bboxOf(h, lat, lon);
   const cat = h.category ?? h.class;
   const parts = (h.display_name ?? '').split(',').map((x) => x.trim()).filter(Boolean);
   const pick = (x: string) => { const p = x.split('/').map((y) => y.trim()).filter(Boolean); return lang === 'zh-Hant' && p.length > 1 ? p[p.length - 1] : p[0] ?? x; };
   const name = pick(hitName(h, lang) || parts[0] || raw);
   const country = parts.length > 1 ? pick(parts[parts.length - 1]) : '';
   const label = country && country !== name ? `${name}, ${country}` : name;
-  return { query: raw, name, label, lat, lon, bbox, kind: h.addresstype || h.type || 'place', outline: o?.rings, admin: o && (cat === 'boundary' || cat === 'place') ? true : undefined, source: 'osm' };
+  const kind = h.addresstype || h.type || 'place';
+  const build = (o: { rings: Ring[]; main: BBox } | null): Place => ({ query: raw, name, label, lat, lon, bbox: o ? o.main : base, kind, outline: o?.rings, admin: o && (cat === 'boundary' || cat === 'place') ? true : undefined, source: 'osm' });
+  let o = readOutline(h.geojson);
+  // A search answers with a simplified outline. The outline of a district, a city or a small province is asked for again at full detail, so that its border keeps its shape
+  // however far the map is zoomed in. The map does not wait for it: the simplified border is on the screen with the place as soon as it is found, and the fuller one replaces
+  // it when it arrives (upgradePlace in core/geo.ts) — the border of a typed name is drawn as soon as the name is found.
+  if (o && io.lookup && h.osm_id && h.osm_type && Math.max(o.main[2] - o.main[0], o.main[3] - o.main[1]) <= 1.5) {
+    const simplified = o;
+    const detail = async () => {
+      try {
+        const full = readOutline((await io.lookup!(h.osm_type!, Number(h.osm_id), lang))[0]?.geojson);
+        if (full && full.rings.reduce((n, r) => n + r.length, 0) > simplified.rings.reduce((n, r) => n + r.length, 0)) return full;
+      } catch { /* the simplified outline stays */ }
+      return null;
+    };
+    if (onUpgrade) {
+      const first = build(simplified);
+      void detail().then((full) => { if (full) onUpgrade(build(full)); });
+      return first;
+    }
+    const full = await detail();
+    if (full) o = full;
+  }
+  return build(o);
 }
 
-/** Looks a text up: a road when it is one, otherwise a place. A road that cannot be found falls back to the place Nominatim knows. */
-export async function geocode(raw: string, lang: NameLang, io: NmsIo): Promise<Place | null> {
+/** Looks a text up: a road when it is one, otherwise a place. A road that cannot be found falls back to the place Nominatim knows. `onUpgrade` receives the fuller outline of
+ *  the place when it arrives, so that the caller can put it on the screen without the first answer having waited for it. */
+export async function geocode(raw: string, lang: NameLang, io: NmsIo, onUpgrade?: (p: Place) => void): Promise<Place | null> {
   // a metro line (“Bannan Line”, “西安地铁2号线”) and an airport (“TPE airport”, “LaGuardia Airport”) are looked for before anything else
   const special = await resolveSpecial(raw, lang, io, { search, resolvePlace, hitName });
   if (special) return special;
@@ -275,5 +290,5 @@ export async function geocode(raw: string, lang: NameLang, io: NmsIo): Promise<P
     if (p && (p.outline || p.admin)) { const { outline: _o, admin: _a, ...rest } = p; void _o; void _a; return rest; }
     return p;
   }
-  return resolvePlace(raw, lang, io);
+  return resolvePlace(raw, lang, io, onUpgrade);
 }

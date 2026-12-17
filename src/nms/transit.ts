@@ -14,7 +14,12 @@ import { onlineServices } from './online';
 import { browserKV, type KV } from './persist';
 
 export interface TransitSeg { id: string; color: string; ref: string; name: string; xy: Float64Array; box: [number, number, number, number] }
-export const TRANSIT_MIN_Z = 11;
+/** The zoom from which the lines are looked for. A place is fitted at this zoom or above it (a node fits a city at z 8, a window at z 9 or 10), so typing a name draws its
+ *  metro without zooming in first; below it the map is too far out for a line to be read. */
+export const TRANSIT_MIN_Z = 8;
+/** The most cells one view asks for. A view fitted to a city covers a few dozen; a country view covers hundreds — it draws the lines that are already here and asks for
+ *  nothing new, so that one zoomed-out frame cannot ask Overpass for the whole country. */
+const TRANSIT_MAX_VIEW_CELLS = 144;
 const CELL_Z = 10;
 export const METRO_KINDS = 'subway|light_rail|monorail';
 
@@ -215,8 +220,9 @@ function ask(key: string, x: number, y: number) {
 export interface TransitView { segs: TransitSeg[]; /** a cell under the view could not be had (every mirror failed, or none gave geometry) */ failed: boolean }
 
 /**
- * The metro segments of a view: the cells under it are asked for (the nearest first, at most a dozen), the ones that are here are returned, and `failed` says
- * whether a cell under the view could not be had. `w`, `h` are the size of the picture, (ox, oy) its world pixel at zoom `z`. Nothing is asked while the online services are off.
+ * The metro segments of a view: the cells under it are asked for (the nearest first, at most a dozen — and none at all when the view covers more of the map than lines could
+ * be read on, see TRANSIT_MAX_VIEW_CELLS), the ones that are here are returned, and `failed` says whether a cell under the view could not be had. `w`, `h` are the size of
+ * the picture, (ox, oy) its world pixel at zoom `z`. Nothing is asked while the online services are off.
  */
 export function transitView(z: number, ox: number, oy: number, w: number, h: number): TransitView {
   if (z < TRANSIT_MIN_Z || typeof fetch === 'undefined' || !onlineServices()) return { segs: [], failed: false };
@@ -228,6 +234,7 @@ export function transitView(z: number, ox: number, oy: number, w: number, h: num
     want.push({ key: `${wx}/${y}`, x: wx, y, d: Math.hypot((x + 0.5) * size - ox - w / 2, (y + 0.5) * size - oy - h / 2) });
   }
   want.sort((a, b) => a.d - b.d);
+  const flood = want.length > TRANSIT_MAX_VIEW_CELLS;
   const out: TransitSeg[] = [];
   // a way that crosses the edge of a cell is in both cells: it is drawn once
   const seen = new Set<string>();
@@ -238,7 +245,7 @@ export function transitView(z: number, ox: number, oy: number, w: number, h: num
     if (Array.isArray(hit)) { for (const sg of hit) if (!seen.has(sg.id)) { seen.add(sg.id); out.push(sg); } continue; }
     if (hit === 'loading') continue;
     if (hit === 'failed') { failed = true; if (Date.now() - (failedAt.get(c.key) ?? 0) < 60000) continue; }
-    if (asked < 12) { ask(c.key, c.x, c.y); asked++; }
+    if (!flood && asked < 12) { ask(c.key, c.x, c.y); asked++; }
   }
   return { segs: out, failed };
 }

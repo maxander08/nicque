@@ -238,6 +238,10 @@ function tileTemplate(): Promise<string> {
   return template;
 }
 
+/** The first map on a page waits for the TileJSON answer before it can ask for a single tile; ask for it as soon as the app starts, so that by the time a map opens the
+ *  address of the tiles is already known and the first tile goes out with no round trip of its own. */
+export const warmTiles = () => { if (onlineServices()) void tileTemplate(); };
+
 const cache = new Map<string, VTile | 'loading' | 'failed'>();
 const stamp = new Map<string, number>();
 const failedAt = new Map<string, number>();

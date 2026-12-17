@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { connected, geocode, stripSection, type Hit, type NmsIo } from './geocoder';
+import type { Place } from '../core/geo';
 import type { OvElement } from './overpass';
 
 // A small Taipei: sections of Zhongxiao East Road in a row, the road west of it, a lane off it, and a road of the same name far away.
@@ -60,5 +61,37 @@ describe('NMS geocoder with a recorded Taipei', () => {
   it('keeps the stretches that join the seed', () => {
     const ws = [{ pts: [[0, 0], [0.01, 0]] as [number, number][] }, { pts: [[0.01, 0], [0.02, 0]] as [number, number][] }, { pts: [[5, 5], [5.1, 5]] as [number, number][] }];
     expect(connected(ws, [0, 0]).sort()).toEqual([0, 1]);
+  });
+  it('answers with the outline of the search at once and sharpens it when the full detail arrives', async () => {
+    // The outline of an area as a square; the fuller one has a point on every edge, far past the tolerance readOutline drops points by, so it keeps them all.
+    const jag = (per: number): [number, number][] => {
+      const corners: [number, number][] = [[121.5, 25], [121.7, 25], [121.7, 25.2], [121.5, 25.2], [121.5, 25]];
+      if (!per) return corners;
+      const out: [number, number][] = [];
+      for (let i = 0; i < 4; i++) {
+        const a = corners[i], b = corners[i + 1];
+        for (let k = 0; k < per; k++) { const t = k / per; out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t + (k % 2 ? 0.001 : -0.001)]); }
+      }
+      out.push(out[0]);
+      return out;
+    };
+    const hit: Hit = { ...taipei, geojson: { type: 'Polygon', coordinates: [jag(1)] } };
+    const io2: NmsIo = {
+      ...io,
+      nominatim: async () => [hit],
+      // the full detail takes a moment, as it does on the wire
+      lookup: () => new Promise((r) => setTimeout(() => r([{ ...hit, geojson: { type: 'Polygon', coordinates: [jag(8)] } }]), 20)),
+    };
+    const ups: Place[] = [];
+    const p = await geocode('Taipei', 'en', io2, (x) => ups.push(x));
+    const simpleN = p!.outline![0].length;
+    expect(simpleN).toBeGreaterThan(3);
+    expect(ups).toHaveLength(0); // the fuller outline is still on its way; the border is on the screen already
+    await new Promise((r) => setTimeout(r, 40));
+    expect(ups).toHaveLength(1);
+    expect(ups[0].outline![0].length).toBeGreaterThan(simpleN);
+    // with nobody to hand the upgrade to, the fuller outline is awaited, as it always was
+    const io3: NmsIo = { ...io, nominatim: async () => [hit], lookup: async () => [{ ...hit, geojson: { type: 'Polygon', coordinates: [jag(8)] } }] };
+    expect((await geocode('Taipei', 'en', io3))!.outline![0].length).toBeGreaterThan(simpleN);
   });
 });

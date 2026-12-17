@@ -4,7 +4,7 @@
 // NMS finds places and roads in OpenStreetMap data (Nominatim for the place, Overpass for the line of a road). Nominatim's usage policy asks for at
 // most one request a second, which NMS keeps (nms/io.ts). A lookup that is replaced by a newer one while it waits (a name being typed into the
 // inspector) is dropped before it is sent.
-import { retryFailedPlaces, setPlaceRunner, subscribePlaces, type Place } from '../core/geo';
+import { retryFailedPlaces, setPlaceRunner, subscribePlaces, upgradePlace, type Place } from '../core/geo';
 import { OfflineError, onOnlineChange, onlineServices } from '../nms/online';
 type Io = import('../nms/geocoder').NmsIo;
 import { engine } from './session';
@@ -31,7 +31,8 @@ async function lookup(q: string, lang: string): Promise<Place | null> {
   if (!onlineServices()) throw new OfflineError(); // nothing is sent while “Show online map services” is off
   const l = lang === 'zh-Hans' || lang === 'zh-Hant' ? lang : 'en';
   const { geocode, io } = await loadNms();
-  return geocode(q, l, io);
+  // The place is drawn with the outline the search found; the fuller one replaces it when it arrives (upgradePlace), so the border is on the map as soon as the name is.
+  return geocode(q, l, io, (p) => upgradePlace(q, lang, p));
 }
 
 setPlaceRunner(lookup);

@@ -195,6 +195,8 @@ export function unproject(x: number, y: number, lat0: number, lon0: number): { l
 export type Runner = (query: string, lang: string) => Promise<Place | null>;
 
 const results = new Map<string, PlaceResult>();
+/** A fuller answer for a lookup whose first answer has not landed yet (see `upgradePlace`): applied the moment it does. */
+const upgrades = new Map<string, Place>();
 const subs = new Set<() => void>();
 let runner: Runner | undefined;
 const KEEP = 60;
@@ -228,7 +230,7 @@ export function requestPlace(query: string, lang = 'en'): PlaceResult {
   try { job = runner(q, lang); } catch (e) { job = Promise.reject(e); }
   job.then(
     (p) => {
-      if (p) results.set(key, { status: 'ready', place: p });
+      if (p) { const up = upgrades.get(key); upgrades.delete(key); results.set(key, { status: 'ready', place: up ?? p }); }
       else if (!local) results.set(key, { status: 'error', message: `Couldn’t find “${q.slice(0, 40)}”. Try the name of a city, country, province or address, or write coordinates like 35.68, 139.76.` });
       trim(); notify();
     },
@@ -243,6 +245,17 @@ export function requestPlace(query: string, lang = 'en'): PlaceResult {
   return first;
 }
 
+/** A fuller answer for a lookup whose first result is already on the screen: the same query's stored place is replaced — only while it is still the one being shown — and every
+ *  Map and Globe runs again, so that the border of a place sharpens without the map having waited for it. Used by the geocoder, which draws the simplified outline of a search
+ *  at once and asks for the full detail beside it (see resolvePlace in nms/geocoder.ts). */
+export function upgradePlace(query: string, lang: string, place: Place): void {
+  const key = keyOf(query, lang);
+  const cur = results.get(key);
+  if (!cur) return; // superseded or forgotten: what is on the screen stays
+  if (cur.status === 'ready') { results.set(key, { status: 'ready', place }); trim(); notify(); return; }
+  upgrades.set(key, place); // the first answer is still on its way: it is applied where that lands
+}
+
 /** Forgets the lookups that failed (not the ones that found a place), so that the next ask is a new lookup: used when the online map services are switched on again. */
 export function retryFailedPlaces() {
   for (const [k, v] of [...results]) if (v.status === 'error') results.delete(k);
@@ -250,4 +263,4 @@ export function retryFailedPlaces() {
 }
 
 /** Forget every lookup (used by tests). */
-export const clearPlaces = () => results.clear();
+export const clearPlaces = () => { results.clear(); upgrades.clear(); };

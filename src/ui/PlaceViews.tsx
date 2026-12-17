@@ -121,6 +121,7 @@ export function MapView({ place, fit = true, zoom = 16, marker = true, style = '
   const batchN = useRef(2);
   const lastDrain = useRef(0);
   const labelFrame = useRef(0);
+  const labelTimer = useRef(0);
   const labelScene = useRef<{ ox: number; oy: number } | null>(null);
   const failedRef = useRef(false);
   const paint = useRef<() => void>(() => undefined);
@@ -149,14 +150,15 @@ export function MapView({ place, fit = true, zoom = 16, marker = true, style = '
     const now = performance.now(), dt = now - lastDrain.current;
     lastDrain.current = now;
     // as many blocks a frame as the frames can stand: more while they are quick, fewer when they are slow
-    batchN.current = dt < 17.5 ? Math.min(batchN.current + 1, 2) : dt >= 19 ? 1 : batchN.current;
+    batchN.current = dt < 17.5 ? Math.min(batchN.current + 1, 10) : dt >= 19 ? 1 : batchN.current;
     try { renderGeometry(c, gr.sw, gr.sh, gr.view, gr.opts, takeBatch()); } catch { pending.current = []; }
     if (pending.current.length) drainer.current = requestAnimationFrame(drain);
   };
   /** The names, the border of the place and the metro lines, laid out for the view the ground was drawn for. */
   const labelsPass = useRef<() => void>(() => undefined);
   labelsPass.current = () => {
-    labelFrame.current = 0;
+    if (labelFrame.current) { cancelAnimationFrame(labelFrame.current); labelFrame.current = 0; }
+    if (labelTimer.current) { clearTimeout(labelTimer.current); labelTimer.current = 0; }
     const l = lv.current, gr = ground.current;
     if (!l || !gr) return;
     const d = gr.opts.dpr, light2 = gr.opts.light;
@@ -170,6 +172,14 @@ export function MapView({ place, fit = true, zoom = 16, marker = true, style = '
     labelScene.current = { ox: gr.ox, oy: gr.oy };
     l.style.transform = '';
     lastLabels.current = performance.now();
+  };
+  /** Lays the names out again at most a few times a second: what fits beside what is measured anew every time, and a map that is scrolling, dragging or receiving tiles
+   *  must not pay for that measurement on every frame. The trailing timer makes sure that the last change always lands. */
+  const scheduleLabels = () => {
+    if (labelFrame.current || labelTimer.current) return;
+    const wait = 150 - (performance.now() - lastLabels.current);
+    if (wait <= 0) labelFrame.current = requestAnimationFrame(() => labelsPass.current());
+    else labelTimer.current = window.setTimeout(() => { labelTimer.current = 0; scheduleLabels(); }, wait);
   };
   paint.current = () => {
     const c = cv.current, l = lv.current, v0 = cur.current;
@@ -204,9 +214,17 @@ export function MapView({ place, fit = true, zoom = 16, marker = true, style = '
     const full = regions === null;
     let st: MapStatus;
     ground.current = { key, z: v0.z, ox, oy, view, opts, sw, sh };
+    // The canvas starts at the browser's default size: size it before the first draw, so that even the first picture goes on block by block instead of one frame drawing all of it.
+    if (c.width !== Math.round(sw * d) || c.height !== Math.round(sh * d)) { c.width = Math.round(sw * d); c.height = Math.round(sh * d); }
     try {
-      let batch: Rect[] | null = null;
-      if (regions) { const blocks: Rect[] = []; for (const r of regions) blocksOf(r, d, blocks); pending.current.push(...blocks); batch = takeBatch(); } else pending.current = [];
+      let batch: Rect[];
+      if (regions) { const blocks: Rect[] = []; for (const r of regions) blocksOf(r, d, blocks); pending.current.push(...blocks); batch = takeBatch(); }
+      else {
+        // the whole picture, cut into blocks: a frame draws a few of them, the middle of the window first, so that no single frame has to draw a whole map at once
+        pending.current = [];
+        blocksOf({ x0: 0, y0: 0, x1: sw, y1: sh }, d, pending.current);
+        batch = takeBatch();
+      }
       st = renderGeometry(c, sw, sh, view, opts, batch);
     } catch { st = { busy: false, failed: true, credit: '' }; } // a canvas that cannot draw leaves the locator in place
     failedRef.current = st.failed;
@@ -215,10 +233,11 @@ export function MapView({ place, fit = true, zoom = 16, marker = true, style = '
     if (pending.current.length && !drainer.current) drainer.current = requestAnimationFrame(drain);
     if (full || !labelScene.current) labelsPass.current();
     else {
-      // the names follow in the next frame; until then the old ones are held where they belong
+      // the names follow in a moment; until then the old ones are held where they belong
       const ls = labelScene.current;
       l.style.transform = ls.ox !== ox || ls.oy !== oy ? `translate(${ls.ox - ox}px,${ls.oy - oy}px)` : '';
-      if (!labelFrame.current) labelFrame.current = requestAnimationFrame(() => labelsPass.current());
+      // while a drag runs the whole layer moves with the picture: the names are laid out again when it ends, not on every strip it uncovers
+      if (!drag.current) scheduleLabels();
     }
     const perf = (globalThis as { __nmsPerf?: number[] }).__nmsPerf;
     if (perf) perf.push(performance.now() - t0);
@@ -282,7 +301,7 @@ export function MapView({ place, fit = true, zoom = 16, marker = true, style = '
   useEffect(() => { schedule(); }, [schedule, v?.lat, v?.lon, v?.z, size.w, size.h, mode, lang, labels, style, place, marker, transit]);
   useEffect(() => {
     const a = onTileLoad(scheduleData), b = onRasterLoad(() => { dirtyAll.current = true; scheduleData(); }), c = onFontLoad(() => scheduleData(0, 0, 0)), t = onTransitLoad(() => scheduleData(0, 0, 0)), o = onOnlineChange(() => scheduleData());
-    return () => { a(); b(); c(); t(); o(); if (frame.current) cancelAnimationFrame(frame.current); frame.current = 0; if (drainer.current) cancelAnimationFrame(drainer.current); drainer.current = 0; if (labelFrame.current) cancelAnimationFrame(labelFrame.current); labelFrame.current = 0; };
+    return () => { a(); b(); c(); t(); o(); if (frame.current) cancelAnimationFrame(frame.current); frame.current = 0; if (drainer.current) cancelAnimationFrame(drainer.current); drainer.current = 0; if (labelFrame.current) cancelAnimationFrame(labelFrame.current); labelFrame.current = 0; if (labelTimer.current) clearTimeout(labelTimer.current); labelTimer.current = 0; };
   }, [scheduleData]);
   // While data is still on its way the picture is asked again now and then, so that a name or a street that arrives is never left out.
   useEffect(() => {
