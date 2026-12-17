@@ -6,7 +6,7 @@
 import { readOutline, type BBox, type Place, type Ring } from '../core/geo';
 import { allNames, baseSet, expandBases, normTags, overpassPattern, parseStreetQuery, pickName, roadKey, wayMatches, type NameLang, type RoadTarget, type StreetQuery, type Tags } from './names';
 import { hasCJK, toHans, toHant } from './script';
-import type { OvElement, OvResult } from './overpass';
+import { geometryCheck, type OvElement, type OvOptions, type OvResult } from './overpass';
 import { resolveSpecial } from './special';
 
 export interface Hit {
@@ -19,7 +19,8 @@ export interface NmsIo {
   nominatim(q: string, lang: NameLang, o?: { polygon?: boolean; limit?: number }): Promise<Hit[]>;
   /** One OpenStreetMap object by id, with its outline in full detail (Nominatim's lookup). Optional: without it the outline of the search is used. */
   lookup?(osmType: string, osmId: number, lang: NameLang): Promise<Hit[]>;
-  overpass(ql: string): Promise<OvResult>;
+  /** Runs an Overpass query. `o.check` / `o.confirmEmpty` are how the answer is judged (see overpass.ts); an implementation that has no servers to rotate through may ignore them. */
+  overpass(ql: string, o?: OvOptions): Promise<OvResult>;
 }
 
 const bboxOf = (h: Hit, lat: number, lon: number): BBox => h.boundingbox?.length === 4
@@ -60,11 +61,14 @@ const esc = (s: string) => s.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
 /** The name keys searched on the server: each one is looked up on its own, which is much faster there than one pattern over every key. */
 const NAME_KEYS = ['name', 'name:en', 'name:zh', 'name:zh-Hant', 'name:zh-Hans', 'alt_name', 'official_name', 'int_name'];
 
+/** A road answer that has ways without their geometry is a mirror that did not run `out geom` properly: the next one is asked. (A road that is not there is an empty answer, and is believed.) */
+const ROAD_CHECK: OvOptions = { check: geometryCheck };
+
 /** The Overpass query for every way that may be the road. */
 export function roadQuery(pattern: string, region: { area: number } | { bbox: BBox }): string {
   const where = 'area' in region ? '(area.a)' : `(${region.bbox.map((v) => v.toFixed(5)).join(',')})`;
   const head = 'area' in region ? `area(id:${region.area})->.a;` : '';
-  return `[out:json][timeout:60];${head}(${NAME_KEYS.map((k) => `way["highway"]["${k}"~"${esc(pattern)}",i]${where};`).join('')});out tags geom;`;
+  return `[out:json][timeout:60];${head}(${NAME_KEYS.map((k) => `way["highway"]["${k}"~"${esc(pattern)}",i]${where};`).join('')});out geom;`;
 }
 
 const areaId = (h: Hit): number | null => {
@@ -172,12 +176,12 @@ export async function resolveRoad(raw: string, lang: NameLang, io: NmsIo, sq: St
   for (const k of cacheKeys(rkey, target.bases, target.section, target.tail)) { ways = roadCache.get(k); if (ways) break; }
   if (!ways) {
     try {
-      let result = await io.overpass(roadQuery(pattern, region));
+      let result = await io.overpass(roadQuery(pattern, region), ROAD_CHECK);
       ways = pickWays(result.elements, target);
       // The context may be a city whose area does not contain the road (or is not a relation): look around the road's hit instead.
       if (!ways.length && seed && 'area' in region) {
         const la = Number(seed.lat), lo = Number(seed.lon), dl = 0.3 / Math.max(0.2, Math.cos(la * Math.PI / 180));
-        result = await io.overpass(roadQuery(pattern, { bbox: [la - 0.3, lo - dl, la + 0.3, lo + dl] }));
+        result = await io.overpass(roadQuery(pattern, { bbox: [la - 0.3, lo - dl, la + 0.3, lo + dl] }), ROAD_CHECK);
         ways = pickWays(result.elements, target);
       }
     } catch (e) {

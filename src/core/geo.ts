@@ -234,11 +234,19 @@ export function requestPlace(query: string, lang = 'en'): PlaceResult {
     },
     (e) => {
       if (e instanceof Error && e.message === 'superseded') { if (!local) results.delete(key); return; }
+      // the setting “Show online map services” is off: nothing was sent, and the message says why (see retryFailedPlaces)
+      if (e instanceof Error && e.name === 'OfflineError') { if (!local) results.set(key, { status: 'error', message: 'Online map services are off, so only the cities, countries and coordinates the program knows can be shown. Turn them on in Workspace settings to look up other places.' }); notify(); return; }
       if (!local) results.set(key, { status: 'error', message: 'Couldn’t look up that place because the map service didn’t answer. Check your connection, or use a city or country the app knows, or coordinates.' });
       notify();
     },
   );
   return first;
+}
+
+/** Forgets the lookups that failed (not the ones that found a place), so that the next ask is a new lookup: used when the online map services are switched on again. */
+export function retryFailedPlaces() {
+  for (const [k, v] of [...results]) if (v.status === 'error') results.delete(k);
+  notify();
 }
 
 /** Forget every lookup (used by tests). */

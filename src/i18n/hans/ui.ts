@@ -376,6 +376,8 @@ export const ui: Record<string, string> = {
   '(item {n})': '（第 {n} 项）',
   'Connected services are turned off in Settings, so this module doesn’t run and sends nothing.': '已连接服务已在设置中关闭，所以这个模块不会运行，也不会发出任何信号。',
   'Shows or hides the Connected services section in the library. While it is off, connected services on the workspace stay in place but don’t run.': '显示或隐藏库中的“已连接服务”分区。关闭期间，工作区里的已连接服务会留在原处，但不会运行。',
+  'Show online map services': '显示在线地图服务',
+  'The maps may fetch tiles, look places up and load typefaces from OpenFreeMap, Nominatim, Overpass, the imagery servers and Google Fonts. While it is off, the map is drawn from the program’s own baked data with its bundled typefaces.': '地图可以从 OpenFreeMap、Nominatim、Overpass、影像服务器和 Google Fonts 获取瓦片、查询地点和加载字体。关闭后，地图只用程序自带的烘焙数据和内置字体绘制。',
   'Output “{port}” isn’t a finite number.': '输出“{port}”不是有限数值。',
   'Input “{label}” received a value that can’t be converted to {type}.': '输入“{label}”收到了无法转换为 {type} 的值。',
   '{name}: waiting because upstream module “{up}” failed.': '{name}：因上游模块“{up}”失败而等待。',

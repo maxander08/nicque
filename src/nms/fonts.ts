@@ -7,6 +7,7 @@
 //     asked for the first time a label needs it. Google serves it in small unicode-range slices, so only the slices of the characters on screen are
 //     downloaded. Until a face has arrived, the label is drawn again as soon as it does (onFontLoad).
 import { asHans } from './script';
+import { onlineServices } from './online';
 
 const SCRIPTS: [RegExp, string][] = [
   [/[\u0370-\u03ff\u1f00-\u1fff\u0400-\u052f\u2de0-\u2dff\ua640-\ua69f]/, 'Noto Sans'], // Greek and Cyrillic
@@ -51,7 +52,8 @@ const later = () => { if (timer) return; timer = setTimeout(() => { timer = null
 
 /** Asks for the faces a text needs (once per family, ever). Answers true when a face is still on its way. */
 export function needFonts(text: string): boolean {
-  if (typeof document === 'undefined') return false;
+  // “Show online map services” off: no stylesheet is asked of Google. The label keeps the bundled faces (Instrument Sans, Noto Sans SC / TC) and the system's sans-serif.
+  if (typeof document === 'undefined' || !onlineServices()) return false;
   let waiting = false;
   for (const fam of familiesFor(text)) {
     if (ready.has(fam)) continue;

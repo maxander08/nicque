@@ -4,6 +4,7 @@
 //   both directions) and the Map draws it in the colour the operator gives the line. A line is found by its English name and by the name it has where it is, like a road is.
 //   Airports. “TPE airport”, “WSSS airport”, “New York JFK Airport”, “LaGuardia Airport”: a code (IATA or ICAO) next to the word airport finds the airport, and a name is looked up like any place.
 import type { Hit, NmsIo } from './geocoder';
+import { geometryCheck } from './overpass';
 import type { Place, Ring } from '../core/geo';
 import { allNames, cnNumber, normTags, pickName, type NameLang, type Tags } from './names';
 import { cjkPattern, fold, hasCJK } from './script';
@@ -71,7 +72,7 @@ export function lineQuery(q: LineQuery, bbox: [number, number, number, number] |
     if (!pat) return '';
     for (const k of ['name', 'name:en', 'name:zh', 'name:zh-Hant', 'name:zh-Hans', 'alt_name', 'official_name']) parts.push(`${base}["${k}"~"${pat.replace(/"/g, '\\"')}",i]${box};`);
   }
-  return `[out:json][timeout:60];(${parts.join('')});out tags geom;`;
+  return `[out:json][timeout:60];(${parts.join('')});out geom;`;
 }
 
 /** Does a route belong to the line that was asked for? */
@@ -134,7 +135,7 @@ export async function resolveMetroLine(raw: string, lang: NameLang, io: NmsIo, h
   const ask = async (extra: string[]) => {
     const ql = lineQuery(q, bbox, extra);
     if (!ql) return [];
-    return readRoutes((await io.overpass(ql)).elements).filter((r) => routeMatches(r.tags, q, !!bbox));
+    return readRoutes((await io.overpass(ql, { check: geometryCheck })).elements).filter((r) => routeMatches(r.tags, q, !!bbox));
   };
   routes = await ask([]);
   if (!routes.length && q.num === null) {

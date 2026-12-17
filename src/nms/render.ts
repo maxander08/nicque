@@ -10,6 +10,7 @@ import { fontStack, needFonts, onFontLoad } from './fonts';
 import { fold } from './script';
 import { localName, pickName, type Tags } from './names';
 import { drawRaster, rasterCredit } from './raster';
+import { onlineServices, onOnlineChange } from './online';
 import { paletteFor, type Mode, type Palette } from './style';
 import { dataZoom, getTile, peekTile, tileCells, tileState, type LineKind, type PolyKind, type VTile } from './tiles';
 
@@ -108,7 +109,7 @@ function cover(f: Frame, dz: number): { exact: Placed[]; under: Placed[]; waitin
       const wx = ((tx % n) + n) % n;
       const t = getTile(dz, wx, ty);
       if (t) { exact.push({ t, tx, ty, size, scale: size / t.extent }); continue; }
-      waiting = true;
+      waiting = onlineServices(); // with the online services off nothing is on its way: the baked base stands in
       if (tileState(dz, wx, ty) === 'failed') failed = true;
       let stood = false;
       for (let d = 1; d <= 6 && dz - d >= 0; d++) {
@@ -483,6 +484,8 @@ export function renderMap(cv: HTMLCanvasElement, w: number, h: number, view: Vie
 }
 
 const stacks = new Map<string, { stack: string; done: boolean }>();
+// switched on again: the faces the labels could not ask for are asked for now
+onOnlineChange(() => { stacks.clear(); });
 /** The font list of a text, worked out once (it only depends on the scripts in the text); the faces it needs are asked for until they are here. */
 function stackFor(text: string): string {
   let e = stacks.get(text);

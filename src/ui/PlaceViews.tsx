@@ -16,7 +16,8 @@ import { onFontLoad } from '../nms/fonts';
 import { onRasterLoad } from '../nms/raster';
 import { isMode, type Mode } from '../nms/style';
 import { dataZoom, onTileLoad } from '../nms/tiles';
-import { drawTransit, onTransitLoad, transitIn } from '../nms/transit';
+import { drawTransit, onTransitLoad, transitView } from '../nms/transit';
+import { onOnlineChange } from '../nms/online';
 import { Icon } from './icons';
 
 function useSize() {
@@ -90,6 +91,9 @@ export function MapView({ place, fit = true, zoom = 16, marker = true, style = '
   const cv = useRef<HTMLCanvasElement>(null);
   const mk = useRef<HTMLCanvasElement>(null);
   const [status, setStatus] = useState<MapStatus>({ busy: false, failed: false, credit: '' });
+  // the setting “Show online map services”, and whether the metro lines of the view could not be had (every mirror failed, or none gave their geometry)
+  const online = useStore((s) => s.settings.onlineMaps !== false);
+  const [transitDown, setTransitDown] = useState(false);
 
   // The view being looked at. While a finger or the mouse drags, it runs ahead of React: nothing but the position of the picture changes, so a drag costs no render at all.
   const cur = useRef<MapState | null>(v);
@@ -156,8 +160,10 @@ export function MapView({ place, fit = true, zoom = 16, marker = true, style = '
     const l = lv.current, gr = ground.current;
     if (!l || !gr) return;
     const d = gr.opts.dpr, light2 = gr.opts.light;
+    let down = false;
     try {
-      renderLabels(l, gr.sw, gr.sh, gr.view, gr.opts, true, transit ? (g3, f3) => drawTransit(g3, transitIn(f3.z, f3.ox, f3.oy, f3.w, f3.h), f3, light2) : undefined);
+      renderLabels(l, gr.sw, gr.sh, gr.view, gr.opts, true, transit ? (g3, f3) => { const tv = transitView(f3.z, f3.ox, f3.oy, f3.w, f3.h); down = tv.failed; drawTransit(g3, tv.segs, f3, light2); } : undefined);
+      setTransitDown((p) => (p === down ? p : down));
       const g = place && !failedRef.current ? l.getContext('2d') : null;
       if (g && place) { g.setTransform(d, 0, 0, d, 0, 0); try { drawPlaceLines(g, place, { W: 256 * 2 ** gr.z, ox: gr.ox, oy: gr.oy, w: gr.sw, h: gr.sh }, light); } catch { /* the map stays without its border */ } }
     } catch { /* a canvas that cannot draw leaves the locator in place */ }
@@ -275,8 +281,8 @@ export function MapView({ place, fit = true, zoom = 16, marker = true, style = '
   }, [schedule, visible]);
   useEffect(() => { schedule(); }, [schedule, v?.lat, v?.lon, v?.z, size.w, size.h, mode, lang, labels, style, place, marker, transit]);
   useEffect(() => {
-    const a = onTileLoad(scheduleData), b = onRasterLoad(() => { dirtyAll.current = true; scheduleData(); }), c = onFontLoad(() => scheduleData(0, 0, 0)), t = onTransitLoad(() => scheduleData(0, 0, 0));
-    return () => { a(); b(); c(); t(); if (frame.current) cancelAnimationFrame(frame.current); frame.current = 0; if (drainer.current) cancelAnimationFrame(drainer.current); drainer.current = 0; if (labelFrame.current) cancelAnimationFrame(labelFrame.current); labelFrame.current = 0; };
+    const a = onTileLoad(scheduleData), b = onRasterLoad(() => { dirtyAll.current = true; scheduleData(); }), c = onFontLoad(() => scheduleData(0, 0, 0)), t = onTransitLoad(() => scheduleData(0, 0, 0)), o = onOnlineChange(() => scheduleData());
+    return () => { a(); b(); c(); t(); o(); if (frame.current) cancelAnimationFrame(frame.current); frame.current = 0; if (drainer.current) cancelAnimationFrame(drainer.current); drainer.current = 0; if (labelFrame.current) cancelAnimationFrame(labelFrame.current); labelFrame.current = 0; };
   }, [scheduleData]);
   // While data is still on its way the picture is asked again now and then, so that a name or a street that arrives is never left out.
   useEffect(() => {
@@ -339,6 +345,9 @@ export function MapView({ place, fit = true, zoom = 16, marker = true, style = '
     if (d?.moved && cur.current) set(cur.current); // React learns where the view ended up
   };
 
+  // one line over the corner of the picture when something the map would show is missing, and why
+  const notice = !online ? tr('Online map services are off. Showing the built-in map only.') : transit && transitDown ? tr('Metro lines unavailable') : '';
+
   return (
     <div ref={ref} className={`mapv ${light ? 'light' : 'dark'} mode-${mode} ${interactive ? 'live' : ''}`}
       {...(interactive ? {
@@ -367,9 +376,10 @@ export function MapView({ place, fit = true, zoom = 16, marker = true, style = '
       </div>
       <span className="mapv-credit">
         {interactive
-          ? <><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer" title="© OpenStreetMap contributors">OSM</a> · NMS{status.credit ? ` · ${status.credit}` : ''}</>
-          : 'OSM · NMS'}
+          ? <>© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a> · NMS{status.credit ? ` · ${status.credit}` : ''}</>
+          : '© OpenStreetMap contributors · NMS'}
       </span>
+      {notice && <span className="mapv-status" role="status" title={notice}>{notice}</span>}
       {interactive && (
         <div className="place-ctls">
           <button type="button" className="place-ctl" aria-label={tr('Zoom in')} title={tr('Zoom in')} disabled={!v || v.z >= MAX_ZOOM} onClick={() => zoomBy(1)}><Icon name="plus" size={15} /></button>
@@ -404,6 +414,8 @@ export function GlobeView({ place, borders = true, grid = true, marker = true, s
   useEffect(() => { dirty.current = true; }, [mode, labels, lang, borders, grid, marker]);
   useEffect(() => onRasterLoad(() => { dirty.current = true; }), []);
   useEffect(() => onFontLoad(() => { dirty.current = true; }), []);
+  useEffect(() => onOnlineChange(() => { dirty.current = true; }), []);
+  const online = useStore((s) => s.settings.onlineMaps !== false);
   const onScreen = useVisible(ref, () => { dirty.current = true; });
 
   // A new place: turn to face it (an area is looked at from further away than a point).
@@ -479,6 +491,7 @@ export function GlobeView({ place, borders = true, grid = true, marker = true, s
       } : {})}>
       <canvas ref={cv} role="img" aria-label={place ? tr('Globe showing {place}', { place: placeLabel(place, getLang()) }) : tr('Globe')} />
       {credit && <span className="mapv-credit globe-credit">{credit}</span>}
+      {!online && (mode === 'satellite' || mode === 'terrain') && <span className="mapv-status" role="status" title={tr('Online map services are off. Showing the built-in map only.')}>{tr('Online map services are off. Showing the built-in map only.')}</span>}
       {interactive && (
         <div className="place-ctls">
           <button type="button" className="place-ctl" aria-label={tr('Zoom in')} title={tr('Zoom in')} onClick={() => zoom(1.3)}><Icon name="plus" size={15} /></button>

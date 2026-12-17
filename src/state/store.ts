@@ -6,14 +6,15 @@ import { getDef } from '../core/registry';
 import { cleanName, newProject } from '../core/project';
 import { autosave, settingsStore, storageAvailable, userLibrary } from './storage';
 import { detectLang, langInfo, normalizeLang, setActiveLang, tr, type Lang } from '../i18n';
+import { setOnlineServices } from '../nms/online';
 
 export interface Snapshot { graph: Graph; compounds: Record<string, CompoundDef>; name: string }
-export interface Settings { snap: boolean; motion: 'system' | 'reduced' | 'full'; minimap: boolean; /** Show the name of every setting pin while its module is highlighted. */ pinLabels: boolean; thirdParty: boolean; tickMs: number; speed: number; language: Lang }
+export interface Settings { snap: boolean; motion: 'system' | 'reduced' | 'full'; minimap: boolean; /** Show the name of every setting pin while its module is highlighted. */ pinLabels: boolean; thirdParty: boolean; /** Show online map services: the maps may fetch tiles, look places up and load typefaces from OpenFreeMap, Nominatim, Overpass, the imagery servers and Google Fonts (see nms/online.ts). */ onlineMaps: boolean; tickMs: number; speed: number; language: Lang }
 export type DialogKind = null | 'templates' | 'projects' | 'share' | 'docs' | 'settings' | 'compound' | 'meter' | 'projector' | 'image' | 'map' | 'globe' | 'confirm' | 'group';
 export interface Toast { id: number; msg: string; kind: 'info' | 'error' | 'ok' }
 export interface ConfirmArg { title: string; body: string; confirm: string; danger?: boolean; onConfirm: () => void }
 
-export const DEFAULT_SETTINGS: Settings = { snap: true, motion: 'system', minimap: true, pinLabels: false, thirdParty: true, tickMs: 50, speed: 1, language: detectLang() };
+export const DEFAULT_SETTINGS: Settings = { snap: true, motion: 'system', minimap: true, pinLabels: false, thirdParty: true, onlineMaps: true, tickMs: 50, speed: 1, language: detectLang() };
 
 export const TICK_CHOICES = [10, 20, 25, 50, 100, 200] as const;
 export const SPEED_CHOICES = [0.25, 0.5, 1, 2, 4] as const;
@@ -30,6 +31,7 @@ export function sanitizeSettings(raw: unknown, d: Settings = DEFAULT_SETTINGS): 
     minimap: bool('minimap', d.minimap),
     pinLabels: bool('pinLabels', d.pinLabels),
     thirdParty: bool('thirdParty', d.thirdParty),
+    onlineMaps: bool('onlineMaps', d.onlineMaps),
     tickMs: pick('tickMs', TICK_CHOICES, d.tickMs),
     speed: pick('speed', SPEED_CHOICES, d.speed),
     language: normalizeLang(r.language) ?? d.language,
@@ -351,3 +353,7 @@ export const bridge: {
   storedLang = l;
   if (useStore.getState().settings.language !== l) useStore.setState({ settings: { ...useStore.getState().settings, language: l } });
 }
+
+// The maps' online services (nms/online.ts) follow the setting “Show online map services”: set before the first map is drawn, and kept in step with every change.
+setOnlineServices(useStore.getState().settings.onlineMaps !== false);
+useStore.subscribe((s, p) => { if (s.settings.onlineMaps !== p.settings.onlineMaps) setOnlineServices(s.settings.onlineMaps !== false); });

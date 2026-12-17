@@ -4,6 +4,7 @@
 //     service itself. Without one it uses the Sentinel-2 cloudless mosaic, which is made from the same Copernicus Sentinel-2 data and needs no account.
 //   • Terrain: Terrarium-encoded elevation tiles (Mapterhorn). NMS computes the colours and the shading of the relief itself.
 import { clamp } from '../core/geo';
+import { onlineServices } from './online';
 
 export interface RasterSource {
   id: string;
@@ -59,7 +60,7 @@ export function tileImage(src: RasterSource, z: number, x: number, y: number): H
   const key = `${src.id}/${z}/${x}/${y}`;
   const s = images.get(key);
   if (s) { s.at = Date.now(); return s.state === 'ready' ? s.img : null; }
-  if (typeof Image === 'undefined') return null;
+  if (typeof Image === 'undefined' || !onlineServices()) return null; // with “Show online map services” off no picture is asked for
   const slot: Slot = { img: null, state: 'loading', at: Date.now() };
   images.set(key, slot);
   const img = new Image();
@@ -160,7 +161,7 @@ export function drawRaster(g: CanvasRenderingContext2D, mode: 'satellite' | 'ter
       const left = tx * size - ox, top = ty * size - oy;
       let img = get(tz, wx, ty);
       if (img) { g.drawImage(img, left, top, size + 0.5, size + 0.5); continue; }
-      missing = true;
+      missing = onlineServices();
       for (let up = 1; up <= 4 && tz - up >= 0; up++) {
         const pz = tz - up, px = wx >> up, py = ty >> up;
         const cached = mode === 'terrain' ? shaded.get(`${src.id}/${pz}/${px}/${py}`) : (images.get(`${src.id}/${pz}/${px}/${py}`)?.img ?? null);
@@ -176,4 +177,4 @@ export function drawRaster(g: CanvasRenderingContext2D, mode: 'satellite' | 'ter
   }
   return missing;
 }
-export const rasterCredit = (mode: 'satellite' | 'terrain') => (mode === 'satellite' ? satelliteSource().credit : TERRAIN_SOURCE.credit);
+export const rasterCredit = (mode: 'satellite' | 'terrain') => (!onlineServices() ? '' : mode === 'satellite' ? satelliteSource().credit : TERRAIN_SOURCE.credit);

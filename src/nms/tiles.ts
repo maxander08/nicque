@@ -7,6 +7,7 @@
 // download and one decode, and drawing a tile again is a matter of a transform and a stroke.
 import { decodeMvt, type MvtFeature, type MvtLayer } from './mvt';
 import type { Tags } from './names';
+import { onlineServices } from './online';
 
 export type PolyKind = 'water' | 'park' | 'wood' | 'landuse' | 'building' | 'airport' | 'apron' | 'sand' | 'farm' | 'ice';
 export type LineKind = 'motorway' | 'primary' | 'secondary' | 'tertiary' | 'street' | 'service' | 'path' | 'rail' | 'subway' | 'river' | 'stream' | 'runway' | 'taxiway' | 'ferry';
@@ -266,6 +267,7 @@ async function fetchTile(z: number, x: number, y: number): Promise<VTile> {
 function pump() {
   while (active < MAX_ACTIVE && queue.length) {
     const job = queue.pop()!; // the tile asked for last is the one the view needs now
+    if (!onlineServices()) { cache.delete(job.key); continue; } // switched off while it waited
     if (Date.now() - (stamp.get(job.key) ?? 0) > 4000) { cache.delete(job.key); continue; } // nobody looks at it any more
     active++;
     fetchTile(job.z, job.x, job.y).then(
@@ -289,6 +291,7 @@ export function getTile(z: number, x: number, y: number): VTile | null {
   if (hit && hit !== 'loading' && hit !== 'failed') return hit;
   if (hit === 'loading') return null;
   if (hit === 'failed' && Date.now() - (failedAt.get(key) ?? 0) < 20000) return null;
+  if (!onlineServices()) return null; // “Show online map services” is off: no tile is asked for
   cache.set(key, 'loading');
   queue.push({ key, z, x, y });
   evict();
