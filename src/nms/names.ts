@@ -62,6 +62,7 @@ const CANON: Record<string, string> = {
   rd: 'road', st: 'street', ave: 'avenue', av: 'avenue', blvd: 'boulevard', bvd: 'boulevard', dr: 'drive', ln: 'lane', hwy: 'highway', pkwy: 'parkway', ct: 'court', pl: 'place',
   sq: 'square', ter: 'terrace', terr: 'terrace', cir: 'circle', expy: 'expressway', fwy: 'freeway', aly: 'alley', mt: 'mount', ft: 'fort', str: 'strasse', strasse: 'strasse',
   bd: 'boulevard', bld: 'boulevard', chem: 'chemin', fg: 'faubourg', ul: 'ulitsa', pr: 'prospekt', pl_: 'ploshchad',
+  jl: 'jalan', jln: 'jalan', gg: 'gang', 'tn': 'taman',
 };
 /** The words that make a name the name of a road, in many languages. */
 const ROAD_WORDS = new Set([
@@ -112,13 +113,17 @@ export function roadKey(text: string): RoadKey {
   return { base: toks.join(' '), section, tail };
 }
 
+/** German compounds glue the road word to the name: “Hauptstraße”, “Bahnhofweg”. After fold() ß is ss, so the suffixes are written with ss. */
+const COMPOUND_SUFFIX = ['strasse', 'str', 'gasse', 'platz', 'chaussee', 'damm', 'ufer', 'steig', 'pfad', 'weg', 'allee'];
+
 /** Does a stretch of text look like the name of a road (a street, an avenue, 路, 街, a lane…)? */
 export function looksLikeRoad(text: string): boolean {
   const t = text.normalize('NFKC').trim();
   if (!t) return false;
   if (hasCJK(t)) return CJK_ROAD.test(t);
   const words = fold(t).split(' ');
-  return words.some((w, i) => (ROAD_WORDS.has(w) && !w.endsWith('_')) || (ROAD_ABBR.has(w) && !(w === 'st' && i === 0)));
+  if (words.some((w, i) => (ROAD_WORDS.has(w) && !w.endsWith('_')) || (ROAD_ABBR.has(w) && !(w === 'st' && i === 0)))) return true;
+  return words.some((w) => COMPOUND_SUFFIX.some((s) => w.length > s.length + 1 && w.endsWith(s)));
 }
 
 // ---- reading a query -----------------------------------------------------------------------------------------------------------------
@@ -185,7 +190,12 @@ export function parseStreetQuery(raw: string): StreetQuery | null {
 
 // ---- matching ways ---------------------------------------------------------------------------------------------------------------------
 
-const NAME_KEY = /^(?:name|alt_name|official_name|old_name|int_name|loc_name|short_name|name:[A-Za-z_@-]+|alt_name:[A-Za-z_@-]+|official_name:[A-Za-z_@-]+)$/;
+/**
+ * The names a road answers to: its name (the local, official one), its English name, and the other spellings of those two (alternative, official, short, local and international
+ * names; the Chinese scripts, which are one language written two ways). A name in some third language (the Japanese name of a road in Taipei, the French one in Berlin) is not one:
+ * a road is found by its English name and by the name it has where it is. Where there is no English name, the local one is the only one.
+ */
+const NAME_KEY = /^(?:name|alt_name|official_name|int_name|short_name|loc_name)(?::(?:en|zh|zh-Hans|zh-Hant|zh-CN|zh-TW|zh-HK|zh-SG|zh-MO))?$/;
 
 /** Every name a feature has, in every language (alternatives separated by “;” are split). */
 export function allNames(t: Tags): string[] {
@@ -202,6 +212,22 @@ export function baseSet(names: string[]): Set<string> {
   const s = new Set<string>();
   for (const n of names) { const k = roadKey(n); if (k.base) s.add(k.base); }
   return s;
+}
+
+const EN_TYPES = ['road', 'street', 'avenue', 'boulevard', 'drive', 'lane', 'highway', 'way', 'expressway', 'parkway', 'alley', 'place'];
+/**
+ * The other ways of saying the same road. In Indonesia and Malaysia a road is “Jalan Kayoon”, “Jl. Kayoon” and, in English, “Kayoon Street” or “Kayoon Road”: the three are one road,
+ * so a base that has Jalan also stands for the English forms and the other way round.
+ */
+export function expandBases(bases: Iterable<string>): Set<string> {
+  const out = new Set<string>(bases);
+  for (const b of [...out]) {
+    if (hasCJK(b)) continue;
+    const toks = b.split(' ');
+    if (toks[0] === 'jalan' && toks.length > 1) { const core = toks.slice(1).join(' '); for (const t of EN_TYPES.slice(0, 4)) out.add(`${core} ${t}`); }
+    else if (toks.length > 1 && EN_TYPES.includes(toks[toks.length - 1]) && !['east', 'west', 'north', 'south'].includes(toks[toks.length - 2] ?? '')) out.add(`jalan ${toks.slice(0, -1).join(' ')}`);
+  }
+  return out;
 }
 
 export interface RoadTarget { bases: Set<string>; section: number | null; tail: string }

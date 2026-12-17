@@ -16,6 +16,4 @@ export default defineConfig({
       "@": path.resolve(__dirname, "src"),
     },
   },
-  server: { allowedHosts: [".e2b.app"] },
-  preview: { allowedHosts: [".e2b.app"] },
 });

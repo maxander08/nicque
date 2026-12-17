@@ -9,13 +9,14 @@ import { MAX_ZOOM, clamp, fromPixel, placeLabel, toPixel, unproject, wrapLon, zo
 import { getLang, tr } from '../i18n';
 import { useStore } from '../state/store';
 import { drawGlobe, type GlobeFacing } from '../nms/globe';
-import { renderMap, sceneOrigin, type MapStatus } from '../nms/render';
+import { renderGeometry, renderLabels, sceneOrigin, type MapStatus, type Rect } from '../nms/render';
 import { drawLocator, drawPlaceLines, LOCATOR } from '../nms/overlay';
 import { isReducedMotion } from './motion';
 import { onFontLoad } from '../nms/fonts';
 import { onRasterLoad } from '../nms/raster';
 import { isMode, type Mode } from '../nms/style';
-import { onTileLoad } from '../nms/tiles';
+import { dataZoom, onTileLoad } from '../nms/tiles';
+import { drawTransit, onTransitLoad, transitIn } from '../nms/transit';
 import { Icon } from './icons';
 
 function useSize() {
@@ -54,7 +55,7 @@ function useVisible(ref: React.RefObject<HTMLElement | null>, onShow: () => void
 
 // ---- Map -----------------------------------------------------------------------------------------------------------------------
 
-interface MapProps { place?: Place; fit?: boolean; zoom?: number; marker?: boolean; style?: string; interactive?: boolean; mode?: string; labels?: boolean }
+interface MapProps { place?: Place; fit?: boolean; zoom?: number; marker?: boolean; style?: string; interactive?: boolean; mode?: string; labels?: boolean; transit?: boolean }
 interface MapState { lat: number; lon: number; z: number }
 
 /** The font stack of the surrounding interface, for the names NMS writes on a canvas. */
@@ -69,7 +70,7 @@ function scenePad(w: number, h: number, dpr: number): number {
   return pad;
 }
 
-export function MapView({ place, fit = true, zoom = 16, marker = true, style = 'dark', interactive = false, mode: modeProp = 'street', labels = true }: MapProps) {
+export function MapView({ place, fit = true, zoom = 16, marker = true, style = 'dark', interactive = false, mode: modeProp = 'street', labels = true, transit = true }: MapProps) {
   const [ref, size] = useSize();
   const lang = useStore((s) => s.settings.language);
   const mode: Mode = isMode(modeProp) ? modeProp : 'street';
@@ -98,18 +99,58 @@ export function MapView({ place, fit = true, zoom = 16, marker = true, style = '
   const pad = interactive && sized ? scenePad(size.w, size.h, dprNow()) : 0;
   const sw = size.w + 2 * pad, sh = size.h + 2 * pad;
 
-  // NMS draws the picture; it is drawn again when the view, the mode or the language changes, when data or imagery arrives, and when a drag nears the edge of the picture.
-  const visible = useVisible(ref, () => schedule());
+  // NMS draws the picture in two layers: the ground (streets, buildings, water, imagery) on one canvas and the names, the border and the road of the place on another one on top.
+  // The ground keeps its pixels: a drag shifts them and draws only the strip that has come into view, a tile that arrives is drawn in its own place, and nothing else is drawn
+  // again. The names are laid out again each time, because what fits beside what depends on the whole view.
+  const visible = useVisible(ref, () => { dirtyAll.current = true; schedule(); });
+  const lv = useRef<HTMLCanvasElement>(null);
+  /** What the ground canvas shows: the settings it was drawn with, its zoom and the world pixel of its top-left corner. */
+  const ground = useRef<{ key: string; z: number; ox: number; oy: number } | null>(null);
+  /** Places of the ground to draw again (world pixels at the zoom of the ground), or all of it. */
+  const dirty = useRef<{ x0: number; y0: number; x1: number; y1: number }[]>([]);
+  const dirtyAll = useRef(true);
+  const lastLabels = useRef(0);
   const paint = useRef<() => void>(() => undefined);
   paint.current = () => {
-    const c = cv.current, v0 = cur.current;
-    if (!c || !v0 || !sized || !visible.current) return;
+    const c = cv.current, l = lv.current, v0 = cur.current;
+    if (!c || !l || !v0 || !sized || !visible.current) return;
     const d = dprNow();
-    let st: MapStatus;
-    try { st = renderMap(c, sw, sh, v0, { mode, lang, labels, light: style === 'light', font: fontOf(ref.current), dpr: d }); } catch { st = { busy: false, failed: true, credit: '' }; } // a canvas that cannot draw leaves the locator in place
+    const opts = { mode, lang, labels, light: style === 'light', font: fontOf(ref.current), dpr: d };
+    const key = `${mode}|${lang}|${style}|${labels}|${sw}x${sh}|${d}`;
+    const t0 = performance.now();
     const { W, ox, oy } = sceneOrigin(v0, sw, sh);
+    const gr = ground.current;
+    let regions: Rect[] | null = null;
+    if (gr && !dirtyAll.current && gr.key === key && gr.z === v0.z) {
+      const dx = gr.ox - ox, dy = gr.oy - oy;
+      regions = [];
+      if (dx || dy) {
+        const g2 = c.getContext('2d');
+        if (Math.abs(dx) >= sw || Math.abs(dy) >= sh || !g2 || !Number.isInteger(dx * d) || !Number.isInteger(dy * d)) regions = null;
+        else {
+          // the picture moves with the view: its pixels are shifted, and only the strips that were not there are drawn
+          g2.save(); g2.setTransform(1, 0, 0, 1, 0, 0); g2.globalCompositeOperation = 'copy'; g2.drawImage(c, dx * d, dy * d); g2.restore();
+          if (dx > 0) regions.push({ x0: 0, y0: 0, x1: dx, y1: sh }); else if (dx < 0) regions.push({ x0: sw + dx, y0: 0, x1: sw, y1: sh });
+          if (dy > 0) regions.push({ x0: 0, y0: 0, x1: sw, y1: dy }); else if (dy < 0) regions.push({ x0: 0, y0: sh + dy, x1: sw, y1: sh });
+          // tiles that arrived and have not been drawn yet move with the picture
+          for (const q of dirty.current) regions.push({ x0: q.x0 - ox, y0: q.y0 - oy, x1: q.x1 - ox, y1: q.y1 - oy });
+          dirty.current = [];
+        }
+      }
+      if (regions && !(dx || dy)) { for (const q of dirty.current) regions.push({ x0: q.x0 - ox, y0: q.y0 - oy, x1: q.x1 - ox, y1: q.y1 - oy }); dirty.current = []; }
+    }
+    let st: MapStatus;
+    try {
+      st = renderGeometry(c, sw, sh, v0, opts, regions);
+      renderLabels(l, sw, sh, v0, opts, true, transit ? (g3, f3) => drawTransit(g3, transitIn(f3.z, f3.ox, f3.oy, f3.w, f3.h), f3, light) : undefined);
+    } catch { st = { busy: false, failed: true, credit: '' }; } // a canvas that cannot draw leaves the locator in place
+    dirtyAll.current = false; dirty.current = [];
+    ground.current = { key, z: v0.z, ox, oy };
+    lastLabels.current = performance.now();
+    const perf = (globalThis as { __nmsPerf?: number[] }).__nmsPerf;
+    if (perf) perf.push(performance.now() - t0);
     scene.current = { z: v0.z, ox, oy };
-    const g = place && !st.failed ? c.getContext('2d') : null;
+    const g = place && !st.failed ? l.getContext('2d') : null;
     if (g && place) { g.setTransform(d, 0, 0, d, 0, 0); try { drawPlaceLines(g, place, { W, ox, oy, w: sw, h: sh }, light); } catch { /* the map stays without its border */ } }
     setStatus((p) => (p.busy === st.busy && p.credit === st.credit && p.failed === st.failed ? p : st));
     placeLocator();
@@ -154,16 +195,24 @@ export function MapView({ place, fit = true, zoom = 16, marker = true, style = '
     if (frame.current) return;
     frame.current = requestAnimationFrame(() => { frame.current = 0; lastPaint.current = performance.now(); paint.current(); });
   }, []);
-  /** Data that arrives while the map is being dragged does not draw it again at once: at most ten times a second. */
-  const scheduleData = useCallback(() => {
+  /** A tile that arrives is drawn in its own place on the ground; the names are laid out again, while dragging at most ten times a second. */
+  const scheduleData = useCallback((tz?: number, tx?: number, ty?: number) => {
+    const s = ground.current;
+    if (!s || !visible.current) dirtyAll.current = true;
+    else if (tz === undefined || tx === undefined || ty === undefined) dirtyAll.current = true;
+    else if (tz === dataZoom(s.z)) {
+      const W = 256 * 2 ** s.z, size = W / 2 ** tz;
+      for (const k of [-W, 0, W]) dirty.current.push({ x0: tx * size + k, y0: ty * size, x1: (tx + 1) * size + k, y1: (ty + 1) * size });
+      if (dirty.current.length > 64) dirtyAll.current = true;
+    } else if (tz > dataZoom(s.z)) { /* a tile nobody looks at any more */ return; }
     if (!drag.current) { schedule(); return; }
     const wait = 100 - (performance.now() - lastPaint.current);
     if (wait <= 0) schedule(); else window.setTimeout(() => { if (drag.current) schedule(); }, wait);
-  }, [schedule]);
-  useEffect(() => { schedule(); }, [schedule, v?.lat, v?.lon, v?.z, size.w, size.h, mode, lang, labels, style, place, marker]);
+  }, [schedule, visible]);
+  useEffect(() => { schedule(); }, [schedule, v?.lat, v?.lon, v?.z, size.w, size.h, mode, lang, labels, style, place, marker, transit]);
   useEffect(() => {
-    const a = onTileLoad(scheduleData), b = onRasterLoad(scheduleData), c = onFontLoad(scheduleData);
-    return () => { a(); b(); c(); if (frame.current) cancelAnimationFrame(frame.current); frame.current = 0; };
+    const a = onTileLoad(scheduleData), b = onRasterLoad(() => { dirtyAll.current = true; scheduleData(); }), c = onFontLoad(() => scheduleData(0, 0, 0)), t = onTransitLoad(() => scheduleData(0, 0, 0));
+    return () => { a(); b(); c(); t(); if (frame.current) cancelAnimationFrame(frame.current); frame.current = 0; };
   }, [scheduleData]);
   // While data is still on its way the picture is asked again now and then, so that a name or a street that arrives is never left out.
   useEffect(() => {
@@ -249,6 +298,7 @@ export function MapView({ place, fit = true, zoom = 16, marker = true, style = '
       } : {})}>
       <div ref={pan} className="mapv-pan" style={{ left: -pad, top: -pad, width: sw, height: sh }}>
         <canvas ref={cv} className="mapv-canvas" role="img" aria-label={place ? placeLabel(place, getLang()) : tr('Map')} />
+        <canvas ref={lv} className="mapv-canvas mapv-names" aria-hidden="true" />
         <canvas ref={mk} className="mapv-locator" width={LOCATOR.w} height={LOCATOR.h} aria-hidden="true" style={{ display: 'none' }} />
       </div>
       <span className="mapv-credit">

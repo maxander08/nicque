@@ -9,6 +9,13 @@ export const nms: Record<string, string> = {
   'Map mode': '地图模式',
   'Street is the program’s own black map. Night is a dark blue night map. Satellite is Copernicus Sentinel-2 imagery. Terrain is relief: elevation and hill shade, with water.': '“街道”是程序自己的黑色地图；“夜间”是深蓝色的夜间地图；“卫星”是哥白尼 Sentinel-2 影像；“地形”是地势图：高程与山体阴影，并带有水系。',
   'Show labels': '显示标注',
+  'Show metro lines': '显示地铁线路',
+  'Draws the metro, subway, underground, MRT, U-Bahn and light-rail lines of a city in the colours of the lines themselves, from zoom 11. Off leaves them out.': '以线路自身的颜色绘出城市的地铁、地下铁、MRT、U-Bahn 和轻轨线路（缩放级别 11 起）。关闭则不显示。',
+  'Text “Bannan Line” → Map: the whole Taipei Metro line is drawn in its own blue.': '文本“Bannan Line”→ 地图：整条台北捷运线路以它自己的蓝色画出。',
+  'Text “TPE airport” → Map: Taiwan Taoyuan International Airport, with its runways and taxiways drawn to scale.': '文本“TPE airport”→ 地图：台湾桃园国际机场，跑道和滑行道按实际比例画出。',
+  '**Show metro lines** draws every metro, subway, MRT and U-Bahn line in its own colour from zoom 11. Type the name of a line (“Bannan Line”, “Xi’an Metro Line 2”, “板南線”, “西安地铁2号线”) to highlight all of it in that colour.': '**显示地铁线路**会以各自的颜色绘出每条地铁、MRT 和 U-Bahn 线路（缩放级别 11 起）。输入线路名称（“Bannan Line”、“Xi’an Metro Line 2”、“板南線”、“西安地铁2号线”），整条线路会以它的颜色高亮。',
+  'Type an airport by its name or its code: “TPE airport”, “WSSS airport”, “New York JFK Airport”, “LaGuardia Airport”.': '可以输入机场的名称或代码：“TPE airport”、“WSSS airport”、“New York JFK Airport”、“LaGuardia Airport”。',
+  'A road is found by its English name and by the name it has where it is (a German street by its German name when there is no English one). “Jalan Kayoon”, “Jl. Kayoon” and “Kayoon St” are one road; a name in a third language is not.': '道路可以用英文名称和它所在地的名称找到（没有英文名称的德国街道只用德文名称）。“Jalan Kayoon”、“Jl. Kayoon”和“Kayoon St”是同一条路；第三种语言的名称则不算。',
   'Writes the names of places, streets, water and natural features on the map, in the interface language and, under them, in the language of the place. Off shows the picture alone.': '在地图上写出地点、街道、水体和自然地物的名称，使用界面语言，其下方再写出当地语言的名称。关闭时只显示画面。',
   'Street': '街道', 'Night': '夜间', 'Satellite': '卫星', 'Terrain': '地形',
   // Globe

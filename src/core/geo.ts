@@ -34,6 +34,8 @@ export interface Place {
   admin?: boolean;
   /** The road (or the section of a road, or the lane) to highlight: every stretch of it, as lines of [lon, lat]. Present for streets only. */
   lines?: Ring[];
+  /** The colour to draw `lines` in (a metro line has the colour of its operator); the accent colour when absent. */
+  color?: string;
   source: 'coordinates' | 'builtin' | 'osm';
 }
 

@@ -34,9 +34,26 @@ function project(r: Ring): Proj {
 }
 
 /** The path of a set of rings or lines in the pixels of a picture, thinned to its level of detail. Returns the number of points kept. */
-export function tracePlace(path: Path2D, rings: Ring[], f: SceneFrame, lod = BORDER_LOD, pad = 12): number {
+export function tracePlace(path: Path2D, rings: Ring[], f: SceneFrame, smooth = false, lod = BORDER_LOD, pad = 12): number {
   const shifts = f.ox < 0 || f.ox + f.w > f.W ? [-f.W, 0, f.W] : [0];
   let kept = 0;
+  // A stretch of the border that is on the picture. Where the picture is closer than the data is (zoomed in beyond the detail OpenStreetMap holds, so that its points lie far apart),
+  // the corners are rounded through the middle of each segment, so that a border is smooth at every zoom and not a polygon; where the points are dense it is the polyline itself.
+  const run: number[] = [];
+  const flush = () => {
+    const n = run.length / 2;
+    if (n >= 2) {
+      let len = 0;
+      for (let i = 2; i < run.length; i += 2) len += Math.abs(run[i] - run[i - 2]) + Math.abs(run[i + 1] - run[i - 1]);
+      path.moveTo(run[0], run[1]);
+      if (smooth && n >= 3 && len / (n - 1) > 9) {
+        for (let i = 1; i < n - 1; i++) path.quadraticCurveTo(run[2 * i], run[2 * i + 1], (run[2 * i] + run[2 * i + 2]) / 2, (run[2 * i + 1] + run[2 * i + 3]) / 2);
+        path.lineTo(run[2 * n - 2], run[2 * n - 1]);
+      } else for (let i = 1; i < n; i++) path.lineTo(run[2 * i], run[2 * i + 1]);
+      kept += n;
+    }
+    run.length = 0;
+  };
   for (const ring of rings) {
     if (ring.length < 2) continue;
     const { xy, box } = project(ring);
@@ -51,11 +68,12 @@ export function tracePlace(path: Path2D, rings: Ring[], f: SceneFrame, lod = BOR
         const last = i >= n - 2;
         if (!last && Math.abs(x - px) + Math.abs(y - py) < lod) continue; // closer than the picture can show
         const c = code(x, y);
-        if (pc & c) { px = x; py = y; pc = c; down = false; continue; } // a stretch wholly outside, on the same side: not drawn
-        if (!down) { path.moveTo(px, py); down = true; kept++; }
-        path.lineTo(x, y); kept++;
+        if (pc & c) { flush(); px = x; py = y; pc = c; down = false; continue; } // a stretch wholly outside, on the same side: not drawn
+        if (!down) { run.push(px, py); down = true; }
+        run.push(x, y);
         px = x; py = y; pc = c;
       }
+      flush();
     }
   }
   return kept;
@@ -66,14 +84,15 @@ export function drawPlaceLines(g: CanvasRenderingContext2D, place: Place, f: Sce
   g.save();
   g.lineCap = 'round'; g.lineJoin = 'round';
   const halo = light ? 'rgba(255,255,255,.55)' : 'rgba(0,0,0,.5)';
-  const stroke = (rings: Ring[], width: number) => {
+  const stroke = (rings: Ring[], width: number, color: string, smooth: boolean) => {
     const path = new Path2D();
-    if (!tracePlace(path, rings, f)) return;
+    if (!tracePlace(path, rings, f, smooth)) return;
     g.strokeStyle = halo; g.lineWidth = width + 2.4; g.stroke(path);
-    g.strokeStyle = ACCENT; g.lineWidth = width; g.stroke(path);
+    g.strokeStyle = color; g.lineWidth = width; g.stroke(path);
   };
-  if (place.admin && place.outline?.length) stroke(place.outline, 2.2);
-  if (place.lines?.length) stroke(place.lines, 4.5);
+  // the border of an area is smoothed where the picture is closer than the data (see tracePlace); a road or a metro line follows its points exactly
+  if (place.admin && place.outline?.length) stroke(place.outline, 2.2, ACCENT, true);
+  if (place.lines?.length) stroke(place.lines, place.color ? 5 : 4.5, place.color ?? ACCENT, false);
   g.restore();
 }
 

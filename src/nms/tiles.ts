@@ -8,8 +8,8 @@
 import { decodeMvt, type MvtFeature, type MvtLayer } from './mvt';
 import type { Tags } from './names';
 
-export type PolyKind = 'water' | 'park' | 'wood' | 'landuse' | 'building' | 'airport' | 'sand' | 'farm' | 'ice';
-export type LineKind = 'motorway' | 'primary' | 'secondary' | 'tertiary' | 'street' | 'service' | 'path' | 'rail' | 'subway' | 'river' | 'stream' | 'runway' | 'ferry';
+export type PolyKind = 'water' | 'park' | 'wood' | 'landuse' | 'building' | 'airport' | 'apron' | 'sand' | 'farm' | 'ice';
+export type LineKind = 'motorway' | 'primary' | 'secondary' | 'tertiary' | 'street' | 'service' | 'path' | 'rail' | 'subway' | 'river' | 'stream' | 'runway' | 'taxiway' | 'ferry';
 export type PtKind = 'continent' | 'country' | 'state' | 'city' | 'town' | 'village' | 'suburb' | 'island' | 'poi' | 'station' | 'peak' | 'airport' | 'ocean' | 'water' | 'park';
 export interface PointLabel { k: PtKind; x: number; y: number; rank: number; t: Tags; iso?: string }
 export interface LineLabel { k: LineKind; p: number[]; t: Tags; ref?: string }
@@ -87,8 +87,11 @@ export function buildTile(key: string, z: number, x: number, y: number, layers: 
   }
   for (const f of layers.water?.features ?? []) if (f.type === 3) poly('water', f.geom);
   for (const f of layers.aeroway?.features ?? []) {
-    if (f.type === 3 && (f.props.class === 'aerodrome' || f.props.class === 'apron')) poly('airport', f.geom);
-    else if (f.type === 2 && (f.props.class === 'runway' || f.props.class === 'taxiway')) for (const g of f.geom) push(tile.lines, 'runway', g);
+    if (f.type === 3 && f.props.class === 'aerodrome') poly('airport', f.geom);
+    else if (f.type === 3 && f.props.class === 'apron') poly('apron', f.geom);
+    // a runway and a taxiway are kept apart: they are not drawn like roads (render.ts draws them at the width they have on the ground)
+    else if (f.type === 3 && (f.props.class === 'runway' || f.props.class === 'taxiway')) poly('apron', f.geom);
+    else if (f.type === 2 && (f.props.class === 'runway' || f.props.class === 'taxiway')) for (const g of f.geom) push(tile.lines, String(f.props.class), g);
   }
   for (const f of layers.building?.features ?? []) if (f.type === 3) poly('building', f.geom);
   for (const f of layers.waterway?.features ?? []) {
@@ -184,13 +187,14 @@ function tileTemplate(): Promise<string> {
 const cache = new Map<string, VTile | 'loading' | 'failed'>();
 const stamp = new Map<string, number>();
 const failedAt = new Map<string, number>();
-const subs = new Set<() => void>();
+const subs = new Set<(z: number, x: number, y: number) => void>();
 const MAX_TILES = 260;
 const MAX_ACTIVE = 8;
 let active = 0;
 const queue: { key: string; z: number; x: number; y: number }[] = [];
-export const onTileLoad = (f: () => void) => { subs.add(f); return () => { subs.delete(f); }; };
-const notify = () => subs.forEach((f) => f());
+/** Asks to be told when a tile has arrived (or failed to), with which tile it was, so that a view can draw just that place again. */
+export const onTileLoad = (f: (z: number, x: number, y: number) => void) => { subs.add(f); return () => { subs.delete(f); }; };
+const notify = (z: number, x: number, y: number) => subs.forEach((f) => f(z, x, y));
 const keyOf = (z: number, x: number, y: number) => `${z}/${x}/${y}`;
 
 async function fetchTile(z: number, x: number, y: number): Promise<VTile> {
@@ -214,7 +218,7 @@ function pump() {
     fetchTile(job.z, job.x, job.y).then(
       (t) => { cache.set(job.key, t); },
       () => { cache.set(job.key, 'failed'); failedAt.set(job.key, Date.now()); },
-    ).finally(() => { active--; notify(); pump(); });
+    ).finally(() => { active--; notify(job.z, job.x, job.y); pump(); });
   }
 }
 

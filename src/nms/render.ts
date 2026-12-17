@@ -93,13 +93,13 @@ function drawBase(g: CanvasRenderingContext2D, f: Frame, pal: Palette, mode: Mod
 interface Placed { t: VTile; tx: number; ty: number; size: number; scale: number }
 const ROAD_ORDER: LineKind[] = ['path', 'service', 'street', 'tertiary', 'secondary', 'primary', 'motorway'];
 const MIN_ROAD_Z: Record<string, number> = { motorway: 4.5, primary: 7.5, secondary: 10, tertiary: 11.5, street: 12.5, service: 14, path: 15 };
-const POLY_ORDER: PolyKind[] = ['ice', 'landuse', 'farm', 'sand', 'wood', 'park', 'airport', 'water'];
+const POLY_ORDER: PolyKind[] = ['ice', 'landuse', 'farm', 'sand', 'wood', 'park', 'airport', 'apron', 'water'];
 
 /** The tiles that cover the view, each from the cache; where one has not arrived, the nearest ancestor that has stands in for it. */
-function cover(f: Frame, dz: number): { exact: Placed[]; under: Placed[]; waiting: boolean; failed: boolean } {
+function cover(f: Frame, dz: number): { exact: Placed[]; under: Placed[]; waiting: boolean; failed: boolean; bare: boolean } {
   const n = 2 ** dz, size = f.W / n;
   const exact: Placed[] = [], under = new Map<string, Placed>();
-  let waiting = false, failed = false;
+  let waiting = false, failed = false, bare = false;
   const y0 = Math.max(0, Math.floor(f.oy / size)), y1 = Math.min(n - 1, Math.floor((f.oy + f.h) / size));
   const x0 = Math.floor(f.ox / size), x1 = Math.floor((f.ox + f.w) / size);
   for (let ty = y0; ty <= y1; ty++) {
@@ -109,16 +109,19 @@ function cover(f: Frame, dz: number): { exact: Placed[]; under: Placed[]; waitin
       if (t) { exact.push({ t, tx, ty, size, scale: size / t.extent }); continue; }
       waiting = true;
       if (tileState(dz, wx, ty) === 'failed') failed = true;
+      let stood = false;
       for (let d = 1; d <= 6 && dz - d >= 0; d++) {
         const m = 2 ** d, p = peekTile(dz - d, Math.floor(wx / m), Math.floor(ty / m));
         if (!p) continue;
+        stood = true;
         const ptx = Math.floor(tx / m), key = `${p.z}/${ptx}/${p.y}`;
         if (!under.has(key)) under.set(key, { t: p, tx: ptx, ty: p.y, size: size * m, scale: (size * m) / p.extent });
         break;
       }
+      if (!stood) bare = true;
     }
   }
-  return { exact, under: [...under.values()].sort((a, b) => a.t.z - b.t.z), waiting, failed };
+  return { exact, under: [...under.values()].sort((a, b) => a.t.z - b.t.z), waiting, failed, bare };
 }
 
 /** Runs `fn` with the context set to the space of a tile (tile units), so that a layer is one fill or stroke of its cached path. */
@@ -130,8 +133,14 @@ function inTile(g: CanvasRenderingContext2D, f: Frame, p: Placed, fn: (scale: nu
   g.restore();
 }
 
-function drawTiles(g: CanvasRenderingContext2D, f: Frame, tiles: Placed[], pal: Palette, o: MapOpts, ground: boolean) {
+/** A rectangle of the picture, in CSS pixels. */
+export interface Rect { x0: number; y0: number; x1: number; y1: number }
+
+function drawTiles(g: CanvasRenderingContext2D, f: Frame, all: Placed[], pal: Palette, o: MapOpts, ground: boolean, box?: Rect) {
   const z = f.z, mode = o.mode;
+  // only the tiles that touch the part being drawn
+  const tiles = box ? all.filter((p) => { const x = p.tx * p.size - f.ox, y = p.ty * p.size - f.oy; return x < box.x1 && x + p.size > box.x0 && y < box.y1 && y + p.size > box.y0; }) : all;
+  if (!tiles.length) return;
   const wantRoads = mode === 'street' || mode === 'night' || (mode === 'satellite' && o.labels) || mode === 'terrain';
   if (ground) for (const p of tiles) { g.fillStyle = pal.land; g.fillRect(p.tx * p.size - f.ox - 0.5, p.ty * p.size - f.oy - 0.5, p.size + 1, p.size + 1); }
   // areas, from the ground up
@@ -166,8 +175,25 @@ function drawTiles(g: CanvasRenderingContext2D, f: Frame, tiles: Placed[], pal: 
       const path = tilePath(p.t, 'line', k);
       if (path) inTile(g, f, p, (s) => { g.lineWidth = (z >= 14 ? 1.2 : 0.8) / s; g.setLineDash([5 / s, 3 / s]); g.stroke(path); g.setLineDash([]); });
     }
-    g.strokeStyle = pal.road.secondary.fill;
-    for (const p of tiles) { const path = tilePath(p.t, 'line', 'runway'); if (path) inTile(g, f, p, (s) => { g.lineWidth = (z >= 13 ? 3 : 1.5) / s; g.stroke(path); }); }
+    // Airfield: taxiways and runways are not roads. They are drawn as wide as they are on the ground (a runway about 45 m, a taxiway about 20 m), so that an airport at street zoom
+    // shows its runways as broad bars with the narrower taxiways between them, and at lower zoom as the thin lines they would be.
+    const lat = Math.atan(Math.sinh(Math.PI * (1 - (2 * (f.oy + f.h / 2)) / f.W)));
+    const mpp = (40075016.686 * Math.cos(lat)) / f.W; // metres in one pixel
+    const tw = Math.max(z >= 13 ? 1.3 : 0.8, 20 / mpp), rw = Math.max(z >= 13 ? 2.6 : 1.5, 45 / mpp);
+    for (const [kind, width, color, edge] of [['taxiway', tw, pal.taxiway, 0], ['runway', rw, pal.runway, 1]] as [string, number, string, number][]) {
+      for (const p of tiles) {
+        const path = tilePath(p.t, 'line', kind);
+        if (!path) continue;
+        inTile(g, f, p, (s) => {
+          g.lineCap = 'butt'; g.lineJoin = 'round';
+          if (edge && width > 5) { g.strokeStyle = pal.road.secondary.casing; g.lineWidth = (width + 1.2) / s; g.stroke(path); }
+          g.strokeStyle = color; g.lineWidth = width / s; g.stroke(path);
+          // the centre line of a runway, when the runway is wide enough to show one
+          if (edge && width > 9) { g.strokeStyle = pal.apron === 'transparent' ? 'rgba(0,0,0,.4)' : pal.land; g.lineWidth = 1 / s; g.setLineDash([14 / s, 12 / s]); g.stroke(path); g.setLineDash([]); }
+          g.lineCap = 'round';
+        });
+      }
+    }
   }
   // roads, small to big: the casing of a class first, then its fill; tunnels are drawn fainter, bridges on top
   if (wantRoads) {
@@ -345,9 +371,16 @@ function addCountries(cand: Cand[], f: Frame, pal: Palette, o: MapOpts) {
   }
 }
 
-export function renderMap(cv: HTMLCanvasElement, w: number, h: number, view: View, o: MapOpts): MapStatus {
+export interface GeoStatus extends MapStatus { }
+
+/**
+ * The ground of a view: the baked base, the imagery and the vector tiles, without any name. With `regions` only those rectangles (CSS pixels) of a picture that is
+ * already there are drawn again: that is how a map that is dragged gets its new edge, and how a tile that has just arrived gets its place, without the whole picture
+ * being drawn again. A canvas of another size is always drawn whole.
+ */
+export function renderGeometry(cv: HTMLCanvasElement, w: number, h: number, view: View, o: MapOpts, regions: Rect[] | null = null): GeoStatus {
   const dpr = o.dpr;
-  if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+  if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); regions = null; }
   const g = cv.getContext('2d');
   if (!g) return { busy: false, failed: true, credit: '' };
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -357,52 +390,81 @@ export function renderMap(cv: HTMLCanvasElement, w: number, h: number, view: Vie
   const f: Frame = { W, ox, oy, w, h, z };
   const rmode = o.mode === 'satellite' || o.mode === 'terrain' ? o.mode : null;
   const raster = rmode !== null;
+  // the tiles that cover the view (every one of them is asked for, the ones beyond the edge too, so that a drag finds them there)
+  const cov = cover(f, dataZoom(z));
+  let busy = cov.waiting;
+  let box: Rect | undefined;
+  g.save();
+  if (regions) {
+    if (!regions.length) { g.restore(); return { busy, failed: cov.failed && !cov.exact.length, credit: rmode ? rasterCredit(rmode) : '' }; }
+    box = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
+    g.beginPath();
+    for (const r of regions) { g.rect(r.x0, r.y0, r.x1 - r.x0, r.y1 - r.y0); box.x0 = Math.min(box.x0, r.x0); box.y0 = Math.min(box.y0, r.y0); box.x1 = Math.max(box.x1, r.x1); box.y1 = Math.max(box.y1, r.y1); }
+    g.clip();
+  }
   g.fillStyle = raster ? pal.bg : pal.water;
   g.fillRect(0, 0, w, h);
-  let busy = false;
-
-  // the tiles that cover the view
-  const cov = cover(f, dataZoom(z));
-  busy = cov.waiting;
-  // the baked base is drawn at once, and stays wherever a tile has not arrived (or when the data cannot be reached)
-  if (cov.waiting || raster || !cov.exact.length) drawBase(g, f, pal, o.mode, z, o.light);
+  // the baked base is drawn at once, and stays wherever no tile (nor one of its ancestors) has arrived, or when the data cannot be reached
+  if (cov.bare || raster || !cov.exact.length) drawBase(g, f, pal, o.mode, z, o.light);
   if (rmode) busy = drawRaster(g, rmode, f.ox, f.oy, w, h, z) || busy;
   g.lineCap = 'round'; g.lineJoin = 'round';
-  if (cov.under.length) drawTiles(g, f, cov.under, pal, o, !raster);
-  if (cov.exact.length) drawTiles(g, f, cov.exact, pal, o, !raster);
-
-  // names
-  const cand: Cand[] = [];
-  if (o.labels) {
-    addCountries(cand, f, pal, o);
-    addNames(cand, [...cov.under, ...cov.exact], f, pal, o, new Set());
-    // the baked cities and natural features: wherever the tiles have not given theirs yet
-    const bare = cov.waiting || !cov.exact.length;
-    if (bare) {
-      const minPop = z < 3 ? 5e6 : z < 4 ? 2e6 : z < 5 ? 8e5 : z < 6 ? 4e5 : z < 7 ? 2e5 : z < 8 ? 1e5 : z < 10 ? 4e4 : 1e4;
-      let n = 0;
-      const have = new Set(cand.map((c) => fold(c.text)));
-      for (const c of worldCities()) {
-        if (c.pop < minPop) break;
-        const x = px(f, c.lon), y = py(f, c.lat);
-        if (x < 0 || x > w || y < 0 || y > h || n > 60) continue;
-        const shown = o.lang === 'zh-Hans' ? c.hans : o.lang === 'zh-Hant' ? c.hant : c.name;
-        if (have.has(fold(shown))) continue;
-        n++;
-        cand.push({ text: shown, sub: '', x, y: y - 6, size: 11.5, prio: 70 + Math.log10(c.pop), color: pal.placeLabel });
-        g.fillStyle = pal.placeLabel; g.beginPath(); g.arc(x, y, 2, 0, Math.PI * 2); g.fill();
-      }
-    }
-    if (z < 8) for (const ft of worldFeatures()) {
-      const sea = ft.kind === 'o' || ft.kind === 's' || ft.kind === 'g';
-      if (ft.kind === 'v' || (sea && !bare) || (z >= 6 && sea)) continue;
-      const x = px(f, ft.lon), y = py(f, ft.lat);
-      if (x < 0 || x > w || y < 0 || y > h) continue;
-      cand.push({ text: o.lang === 'zh-Hans' ? ft.hans : o.lang === 'zh-Hant' ? ft.hant : ft.en, sub: '', x, y, size: ft.kind === 'o' ? 13 : 11, prio: 40, color: sea ? (o.mode === 'night' ? '#6fb4dd' : '#7f9db3') : pal.dim, upper: ft.kind === 'o' });
-    }
-    drawLabels(g, cand, w, h, o, pal);
-  }
+  if (cov.under.length) drawTiles(g, f, cov.under, pal, o, !raster, box);
+  if (cov.exact.length) drawTiles(g, f, cov.exact, pal, o, !raster, box);
+  g.restore();
   return { busy, failed: cov.failed && !cov.exact.length, credit: rmode ? rasterCredit(rmode) : '' };
+}
+
+/** The names of a view, drawn on their own transparent canvas (or, with `clear` off, over the ground on the same one). */
+export function renderLabels(cv: HTMLCanvasElement, w: number, h: number, view: View, o: MapOpts, clear = true, under?: (g: CanvasRenderingContext2D, f: { W: number; ox: number; oy: number; w: number; h: number; z: number }) => void): void {
+  const dpr = o.dpr;
+  if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+  const g = cv.getContext('2d');
+  if (!g) return;
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  if (clear) g.clearRect(0, 0, w, h);
+  const z = view.z;
+  const { W, ox, oy } = sceneOrigin(view, w, h);
+  const f: Frame = { W, ox, oy, w, h, z };
+  if (under) under(g, f); // what lies between the ground and the names: the metro lines
+  if (!o.labels) return;
+  const pal = paletteFor(o.mode, o.light);
+  const cov = cover(f, dataZoom(z));
+  g.lineCap = 'round'; g.lineJoin = 'round';
+  const cand: Cand[] = [];
+  addCountries(cand, f, pal, o);
+  addNames(cand, [...cov.under, ...cov.exact], f, pal, o, new Set());
+  // the baked cities and natural features: wherever the tiles have not given theirs yet
+  const bare = cov.waiting || !cov.exact.length;
+  if (bare) {
+    const minPop = z < 3 ? 5e6 : z < 4 ? 2e6 : z < 5 ? 8e5 : z < 6 ? 4e5 : z < 7 ? 2e5 : z < 8 ? 1e5 : z < 10 ? 4e4 : 1e4;
+    let n = 0;
+    const have = new Set(cand.map((c) => fold(c.text)));
+    for (const c of worldCities()) {
+      if (c.pop < minPop) break;
+      const x = px(f, c.lon), y = py(f, c.lat);
+      if (x < 0 || x > w || y < 0 || y > h || n > 60) continue;
+      const shown = o.lang === 'zh-Hans' ? c.hans : o.lang === 'zh-Hant' ? c.hant : c.name;
+      if (have.has(fold(shown))) continue;
+      n++;
+      cand.push({ text: shown, sub: '', x, y: y - 6, size: 11.5, prio: 70 + Math.log10(c.pop), color: pal.placeLabel });
+      g.fillStyle = pal.placeLabel; g.beginPath(); g.arc(x, y, 2, 0, Math.PI * 2); g.fill();
+    }
+  }
+  if (z < 8) for (const ft of worldFeatures()) {
+    const sea = ft.kind === 'o' || ft.kind === 's' || ft.kind === 'g';
+    if (ft.kind === 'v' || (sea && !bare) || (z >= 6 && sea)) continue;
+    const x = px(f, ft.lon), y = py(f, ft.lat);
+    if (x < 0 || x > w || y < 0 || y > h) continue;
+    cand.push({ text: o.lang === 'zh-Hans' ? ft.hans : o.lang === 'zh-Hant' ? ft.hant : ft.en, sub: '', x, y, size: ft.kind === 'o' ? 13 : 11, prio: 40, color: sea ? (o.mode === 'night' ? '#6fb4dd' : '#7f9db3') : pal.dim, upper: ft.kind === 'o' });
+  }
+  drawLabels(g, cand, w, h, o, pal);
+}
+
+/** The whole picture on one canvas: ground and names. */
+export function renderMap(cv: HTMLCanvasElement, w: number, h: number, view: View, o: MapOpts): MapStatus {
+  const st = renderGeometry(cv, w, h, view, o, null);
+  if (!st.failed || o.labels) renderLabels(cv, w, h, view, o, false);
+  return st;
 }
 
 const stacks = new Map<string, { stack: string; done: boolean }>();

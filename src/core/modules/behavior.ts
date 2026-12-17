@@ -266,7 +266,7 @@ const placePins = [
 
 export const places: ModuleDef[] = [
   {
-    ...base, type: 'map', name: 'Map', caption: 'Map Display', glyph: 'map', size: 'tall', source: true, keywords: 'place location city country province street road section lane alley address openstreetmap osm nms navigate where position gps coordinates night satellite terrain labels',
+    ...base, type: 'map', name: 'Map', caption: 'Map Display', glyph: 'map', size: 'tall', source: true, keywords: 'place location city country province street road section lane alley address metro subway underground mrt mtr u-bahn line airport runway taxiway iata icao openstreetmap osm nms navigate where position gps coordinates night satellite terrain labels',
     inputs: [inp('in', 'Place', 'text', 'Any place on Earth: a city, country, province, district, street address or landmark, or coordinates like 35.68, 139.76.', 'top', true)],
     outputs: placePins,
     params: [
@@ -278,13 +278,14 @@ export const places: ModuleDef[] = [
       details('the place’s name and coordinates'),
       sel('mode', 'Map mode', 'street', MODE_OPTIONS, 'Street is the program’s own black map. Night is a dark blue night map. Satellite is Copernicus Sentinel-2 imagery. Terrain is relief: elevation and hill shade, with water.'),
       bol('labels', 'Show labels', true, 'Writes the names of places, streets, water and natural features on the map, in the interface language and, under them, in the language of the place. Off shows the picture alone.'),
+      bol('transit', 'Show metro lines', true, 'Draws the metro, subway, underground, MRT, U-Bahn and light-rail lines of a city in the colours of the lines themselves, from zoom 11. Off leaves them out.'),
     ],
     run(c) { runPlace(c, {}); },
     doc: {
       summary: 'A street-level map that shows exactly where a place is.',
       runtime: 'Reads a place from the Place pin (or the Default place setting) and shows it on an NMS map (Nicque Mapping System), with a pin on the spot. NMS is the program’s own mapping system: it takes its data from OpenStreetMap and draws the map itself, in the program’s style, with names in the interface language and, under them, in the language of the place. It has four modes: Street, Night, Satellite (Copernicus Sentinel-2) and Terrain. It understands cities, countries, provinces, districts, streets, lanes, addresses and landmarks anywhere on Earth, in English, Simplified or Traditional Chinese: 台北市忠孝東路, 台北市忠孝东路 and Zhongxiao E Rd, Taipei are the same road. A road is highlighted in orange along its whole length; add a section (Sec 3, 三段) or a lane (181巷) and only that part is. Coordinates like 35.68, 139.76 work too. Cities and countries the program knows show up right away. Everything else is looked up in OpenStreetMap data, which also gives the outline of an area. The node shows the map. The expand button opens a window where you can drag and zoom all the way down to single buildings. The latitude, longitude and name come out on the right. Map data and imagery need an internet connection, and they’re the only network use in this module.',
       errors: ['A place that can’t be found gives an error that names it.', 'Without a connection, you can only show the cities, countries and coordinates the program knows. The map itself stays blank.'],
-      examples: ['Text “Eiffel Tower” → Map: see the tower on the street map.', 'Text “台北市忠孝東路三段” → Map: only section 3 of the road is highlighted.', 'Constant “Bavaria” → Map and Globe: the same place on a map and on the planet.', 'Map Latitude and Longitude → Display: read the coordinates of a place.'],
+      examples: ['Text “Eiffel Tower” → Map: see the tower on the street map.', 'Text “台北市忠孝東路三段” → Map: only section 3 of the road is highlighted.', 'Constant “Bavaria” → Map and Globe: the same place on a map and on the planet.', 'Map Latitude and Longitude → Display: read the coordinates of a place.', 'Text “Bannan Line” → Map: the whole Taipei Metro line is drawn in its own blue.', 'Text “TPE airport” → Map: Taiwan Taoyuan International Airport, with its runways and taxiways drawn to scale.'],
     },
   },
   {
