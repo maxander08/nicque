@@ -22,7 +22,13 @@ export interface VTile {
   pts: PointLabel[];
   names: LineLabel[];
   paths: Map<string, Path2D>;
+  /** where each feature of a kind of area begins in `polys` (a feature is an outline and its holes, which must be filled together) */
+  starts: Partial<Record<PolyKind, number[]>>;
+  /** the spatial cells of every layer (see tileCells) */
+  cells: Map<string, PathCell[]>;
 }
+/** A part of one layer of a tile: the Path2D of the features that lie in one square of the tile, and the box (tile units) that those features fill. */
+export interface PathCell { path: Path2D; x0: number; y0: number; x1: number; y1: number }
 
 /** The deepest zoom the tiles hold: above it the zoom-14 tiles are drawn bigger. */
 export const MAX_DATA_ZOOM = 14;
@@ -75,8 +81,8 @@ const bboxMid = (rings: number[][]): [number, number, number] => {
 /** Sorts the layers of a decoded tile into the NMS form. */
 export function buildTile(key: string, z: number, x: number, y: number, layers: Record<string, MvtLayer>): VTile {
   const extent = Object.values(layers)[0]?.extent ?? 4096;
-  const tile: VTile = { key, z, x, y, extent, polys: {}, lines: {}, borders: { country: [], region: [] }, pts: [], names: [], paths: new Map() };
-  const poly = (k: PolyKind, rings: number[][]) => { (tile.polys[k] ??= []).push(...rings); };
+  const tile: VTile = { key, z, x, y, extent, polys: {}, lines: {}, borders: { country: [], region: [] }, pts: [], names: [], paths: new Map(), starts: {}, cells: new Map() };
+  const poly = (k: PolyKind, rings: number[][]) => { const a = (tile.polys[k] ??= []); (tile.starts[k] ??= []).push(a.length); for (const r of rings) a.push(r); };
   for (const f of layers.landcover?.features ?? []) { const k = LANDCOVER[String(f.props.class)]; if (k && f.type === 3) poly(k, f.geom); }
   for (const f of layers.landuse?.features ?? []) { const k = LANDUSE[String(f.props.class)]; if (k && f.type === 3) poly(k, f.geom); }
   for (const f of layers.park?.features ?? []) {
@@ -163,6 +169,53 @@ export function tilePath(t: VTile, group: 'poly' | 'line' | 'border', kind: stri
   }
   t.paths.set(id, p);
   return p;
+}
+
+/**
+ * The Path2D of a layer of a tile cut into cells, so that only the cells that lie in the part of the picture being drawn are filled or stroked. A tile at z 14 holds tens of
+ * thousands of buildings; drawing the strip that a drag has uncovered must not cost the fill of every one of them. A feature goes into the cell its middle is in (the big
+ * ones, which would stretch a fine cell, into a coarse one), and a cell knows the box of what it holds. With `grouped` off the layer is one cell: that is for strokes that
+ * are not opaque, where paths drawn one after the other would show darker (or brighter) where they cross.
+ */
+export function tileCells(t: VTile, group: 'poly' | 'line' | 'border', kind: string, grouped = true): PathCell[] {
+  if (typeof Path2D === 'undefined') return [];
+  const id = `${group}:${kind}:${grouped ? 'g' : 'w'}`;
+  let out = t.cells.get(id);
+  if (out) return out;
+  const src = group === 'poly' ? t.polys[kind as PolyKind] : group === 'line' ? t.lines[kind] : kind === 'country' ? t.borders.country : t.borders.region;
+  out = [];
+  t.cells.set(id, out);
+  if (!src || !src.length) return out;
+  // the features: a polygon feature is a run of rings, a line (or a border) is one array
+  const st = group === 'poly' ? t.starts[kind as PolyKind] : undefined;
+  const feats: [number, number][] = [];
+  if (st && st.length) for (let i = 0; i < st.length; i++) feats.push([st[i], i + 1 < st.length ? st[i + 1] : src.length]);
+  else for (let i = 0; i < src.length; i++) feats.push([i, i + 1]);
+  const E = t.extent, FINE = 8, COARSE = 2;
+  const cells = new Map<number, { path: Path2D; x0: number; y0: number; x1: number; y1: number }>();
+  for (const [a, b] of feats) {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, any = false;
+    for (let j = a; j < b; j++) { const r = src[j]; if (r.length < 4) continue; any = true; for (let i = 0; i < r.length; i += 2) { const x = r[i], y = r[i + 1]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } }
+    if (!any) continue;
+    let key = 0;
+    if (grouped) {
+      const big = Math.max(x1 - x0, y1 - y0) > E / 4, n = big ? COARSE : FINE;
+      const cx = Math.min(n - 1, Math.max(0, Math.floor(((x0 + x1) / 2 / E) * n))), cy = Math.min(n - 1, Math.max(0, Math.floor(((y0 + y1) / 2 / E) * n)));
+      key = (big ? 1000 : 0) + cy * n + cx;
+    }
+    let c = cells.get(key);
+    if (!c) { c = { path: new Path2D(), x0, y0, x1, y1 }; cells.set(key, c); }
+    else { if (x0 < c.x0) c.x0 = x0; if (y0 < c.y0) c.y0 = y0; if (x1 > c.x1) c.x1 = x1; if (y1 > c.y1) c.y1 = y1; }
+    for (let j = a; j < b; j++) {
+      const r = src[j];
+      if (r.length < 4) continue;
+      c.path.moveTo(r[0], r[1]);
+      for (let i = 2; i < r.length; i += 2) c.path.lineTo(r[i], r[i + 1]);
+      if (group === 'poly') c.path.closePath();
+    }
+  }
+  for (const c of cells.values()) out.push(c);
+  return out;
 }
 
 // ---- getting tiles ---------------------------------------------------------------------------------------------------------------------

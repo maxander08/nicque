@@ -109,6 +109,10 @@ export function roadKey(text: string): RoadKey {
     if (w === 'mt' && i === 0) return 'mount';
     return CANON[w] ?? w;
   }).filter((w) => !['the', 'of'].includes(w));
+  // German “Hauptstr.” is “Hauptstraße” (fold has made the ß an ss): the short form of the compound is written out
+  for (let i = 0; i < toks.length; i++) if (toks[i].length > 4 && toks[i].endsWith('str') && !ROAD_WORDS.has(toks[i])) toks[i] = toks[i].slice(0, -3) + 'strasse';
+  // “Rue de Rivoli”, “Calle del Mar”, “Via della Spiga”: after a road word that leads the name, the little words that join it to the name are not part of the name
+  if (toks.length > 2 && LEADING_TYPE.has(toks[0])) { let k = 1; while (k < toks.length - 1 && CONNECTOR.has(toks[k])) k++; toks.splice(1, k - 1); }
   // “Rue de Rivoli” and “Rivoli Street”: keep the order, drop nothing else. A bare “5th Ave” has its number in the base.
   return { base: toks.join(' '), section, tail };
 }
@@ -216,16 +220,43 @@ export function baseSet(names: string[]): Set<string> {
 
 const EN_TYPES = ['road', 'street', 'avenue', 'boulevard', 'drive', 'lane', 'highway', 'way', 'expressway', 'parkway', 'alley', 'place'];
 /**
- * The other ways of saying the same road. In Indonesia and Malaysia a road is “Jalan Kayoon”, “Jl. Kayoon” and, in English, “Kayoon Street” or “Kayoon Road”: the three are one road,
- * so a base that has Jalan also stands for the English forms and the other way round.
+ * The road words of a country's own language that stand in front of the name (Jalan Kayoon, Rue de Rivoli, Calle Mayor, Via Roma, Ulitsa Lenina, Rua Augusta…), each with the English
+ * words for the same kind of road. NMS accepts a road by its English name and by the name it has where it is, so “Kayoon Street”, “Kayoon Road” and “Jalan Kayoon” are one road,
+ * and so are “Rivoli Street” and “Rue de Rivoli”, in every country that writes its roads this way.
+ */
+const LOCAL_LEADING: Record<string, string[]> = {
+  jalan: ['road', 'street', 'avenue', 'boulevard'], gang: ['alley', 'lane'], lorong: ['lane', 'alley'],
+  rue: ['street', 'road'], calle: ['street', 'road'], rua: ['street', 'road'], via: ['street', 'road'], strada: ['street', 'road'], ulitsa: ['street', 'road'], ulica: ['street', 'road'], soi: ['street', 'lane'], thanon: ['road', 'street'], duong: ['street', 'road'], pho: ['street'],
+  avenida: ['avenue', 'boulevard'], viale: ['avenue', 'boulevard'], prospekt: ['avenue', 'boulevard'], aleja: ['avenue', 'boulevard'], alameda: ['avenue'], paseo: ['avenue', 'promenade'],
+  boulevard: ['boulevard', 'avenue'], bulevar: ['boulevard', 'avenue'], bulvar: ['boulevard', 'avenue'],
+  camino: ['road', 'way'], chemin: ['road', 'way', 'lane'], route: ['road', 'highway'], carretera: ['road', 'highway'], estrada: ['road', 'highway'], shosse: ['road', 'highway'], carrera: ['street', 'road'],
+  plaza: ['square', 'place'], piazza: ['square', 'place'], plac: ['square', 'place'], ploshchad: ['square', 'place'], praca: ['square', 'place'],
+};
+const LEADING_TYPE = new Set(Object.keys(LOCAL_LEADING));
+/** The words that join a leading road word to the name: Rue DE Rivoli, Calle DEL Mar, Via DELLA Spiga, Avenida DA Liberdade. */
+const CONNECTOR = new Set(['de', 'du', 'des', 'del', 'della', 'delle', 'dei', 'degli', 'di', 'da', 'do', 'dos', 'das', 'la', 'le', 'el', 'los', 'las', 'l', 'd']);
+/** The leading road words that can stand for each English road word. */
+const LEADING_FOR: Record<string, string[]> = {};
+for (const [w, ens] of Object.entries(LOCAL_LEADING)) for (const e of ens) (LEADING_FOR[e] ??= []).push(w);
+/**
+ * The other ways of saying the same road. A base that begins with a road word of the local language (jalan, rue, calle, via…) also stands for the English forms (“Kayoon Street”, “Kayoon
+ * Road”…), and a base that ends with an English road word also stands for the local forms (“Jalan Kayoon”, “Rue Rivoli”…). Only English and the local language are bridged: the same road
+ * in a third language is not looked for.
  */
 export function expandBases(bases: Iterable<string>): Set<string> {
   const out = new Set<string>(bases);
   for (const b of [...out]) {
     if (hasCJK(b)) continue;
     const toks = b.split(' ');
-    if (toks[0] === 'jalan' && toks.length > 1) { const core = toks.slice(1).join(' '); for (const t of EN_TYPES.slice(0, 4)) out.add(`${core} ${t}`); }
-    else if (toks.length > 1 && EN_TYPES.includes(toks[toks.length - 1]) && !['east', 'west', 'north', 'south'].includes(toks[toks.length - 2] ?? '')) out.add(`jalan ${toks.slice(0, -1).join(' ')}`);
+    if (toks.length > 1 && LEADING_TYPE.has(toks[0])) {
+      const core = toks.slice(1).join(' ');
+      for (const t of LOCAL_LEADING[toks[0]]) out.add(`${core} ${t}`);
+      if (toks[0] === 'jalan') for (const t of EN_TYPES.slice(0, 4)) out.add(`${core} ${t}`);
+    } else if (toks.length > 1 && EN_TYPES.includes(toks[toks.length - 1]) && !['east', 'west', 'north', 'south'].includes(toks[toks.length - 2] ?? '')) {
+      const core = toks.slice(0, -1).join(' ');
+      out.add(`jalan ${core}`);
+      for (const w of LEADING_FOR[toks[toks.length - 1]] ?? []) out.add(`${w} ${core}`);
+    }
   }
   return out;
 }

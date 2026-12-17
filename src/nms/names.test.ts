@@ -57,7 +57,7 @@ describe('NMS queries', () => {
   });
   it('knows roads of other countries', () => {
     expect(parseStreetQuery('Fifth Avenue, New York')!.context).toBe('New York');
-    expect(parseStreetQuery('Rue de Rivoli, Paris')!.key.base).toBe('rue de rivoli');
+    expect(parseStreetQuery('Rue de Rivoli, Paris')!.key.base).toBe('rue rivoli');
     expect(parseStreetQuery('Unter den Linden Strasse, Berlin')).not.toBeNull();
     expect(parseStreetQuery('Nathan Road, Hong Kong')!.context).toBe('Hong Kong');
     expect(parseStreetQuery('彌敦道, 香港')!.key.base).toBe('弥敦道');
@@ -101,5 +101,24 @@ describe('NMS names in a language', () => {
     expect(pickName(t, 'zh-Hant')).toBe('忠孝東路');
     expect(pickName(t, 'zh-Hans')).toBe('忠孝东路');
     expect(pickName({ name: 'Foo' }, 'zh-Hans')).toBe('Foo');
+  });
+});
+
+// ---- one road, in English and in the language of the place (every country) ----------------------------------------------------------------
+import { describe as d2, expect as e2, it as i2 } from 'vitest';
+import { expandBases as xb, roadKey as rk, wayMatches as wm } from './names';
+d2('a road is one road in English and in the local language', () => {
+  const same = (a: string, b: string) => { const A = xb([rk(a).base]); return A.has(rk(b).base) || xb([rk(b).base]).has(rk(a).base); };
+  i2('Indonesia: Kayoon St, Jalan Kayoon, Jl. Kayoon', () => { e2(same('Kayoon St', 'Jalan Kayoon')).toBe(true); e2(same('Kayoon St', 'Jl. Kayoon')).toBe(true); e2(same('Jl. Kayoon', 'Kayoon Road')).toBe(true); });
+  i2('France: Rue de Rivoli, Rivoli Street', () => { e2(same('Rue de Rivoli', 'Rivoli Street')).toBe(true); e2(rk('Rue de la Paix').base).toBe('rue paix'); });
+  i2('Spain, Italy, Portugal, Russia', () => { e2(same('Calle del Mar', 'Mar Street')).toBe(true); e2(same('Via della Spiga', 'Spiga Street')).toBe(true); e2(same('Avenida da Liberdade', 'Liberdade Avenue')).toBe(true); e2(same('Ulitsa Lenina', 'Lenina Street')).toBe(true); });
+  i2('Germany: only German; Str. and Straße are one', () => { e2(rk('Hauptstr.').base).toBe(rk('Hauptstraße').base); e2(rk('Hauptstrasse').base).toBe('hauptstrasse'); });
+  i2('different roads stay different', () => { e2(same('Park Avenue', 'Park Street')).toBe(false); e2(same('Rue de Rivoli', 'Rue de Seine')).toBe(false); e2(same('Zhongxiao East Road', 'Zhongxiao West Road')).toBe(false); });
+  i2('a way is matched by its English or its local name, not by a third language', () => {
+    const t = { bases: xb([rk('Kayoon St').base]), section: null, tail: '' };
+    e2(wm({ name: 'Jalan Kayoon', 'name:en': 'Kayoon Street' }, t)).toBe(true);
+    e2(wm({ name: 'Jalan Kayoon' }, t)).toBe(true);
+    e2(wm({ name: 'Jalan Darmo', 'name:nl': 'Kajoen Straat' }, t)).toBe(false);
+    e2(wm({ name: 'Jalan Darmo', 'name:de': 'Kayoon Street' }, t)).toBe(false);
   });
 });

@@ -11,7 +11,7 @@ import { fold } from './script';
 import { localName, pickName, type Tags } from './names';
 import { drawRaster, rasterCredit } from './raster';
 import { paletteFor, type Mode, type Palette } from './style';
-import { dataZoom, getTile, peekTile, tilePath, tileState, type LineKind, type PolyKind, type VTile } from './tiles';
+import { dataZoom, getTile, peekTile, tileCells, tileState, type LineKind, type PolyKind, type VTile } from './tiles';
 
 export interface MapOpts { mode: Mode; lang: Lang; labels: boolean; light: boolean; font: string; dpr: number }
 export interface MapStatus { busy: boolean; failed: boolean; credit: string }
@@ -91,6 +91,7 @@ function drawBase(g: CanvasRenderingContext2D, f: Frame, pal: Palette, mode: Mod
 // ---- the vector tiles ------------------------------------------------------------------------------------------------------------------
 
 interface Placed { t: VTile; tx: number; ty: number; size: number; scale: number }
+const NONE: Path2D[] = [];
 const ROAD_ORDER: LineKind[] = ['path', 'service', 'street', 'tertiary', 'secondary', 'primary', 'motorway'];
 const MIN_ROAD_Z: Record<string, number> = { motorway: 4.5, primary: 7.5, secondary: 10, tertiary: 11.5, street: 12.5, service: 14, path: 15 };
 const POLY_ORDER: PolyKind[] = ['ice', 'landuse', 'farm', 'sand', 'wood', 'park', 'airport', 'apron', 'water'];
@@ -141,6 +142,17 @@ function drawTiles(g: CanvasRenderingContext2D, f: Frame, all: Placed[], pal: Pa
   // only the tiles that touch the part being drawn
   const tiles = box ? all.filter((p) => { const x = p.tx * p.size - f.ox, y = p.ty * p.size - f.oy; return x < box.x1 && x + p.size > box.x0 && y < box.y1 && y + p.size > box.y0; }) : all;
   if (!tiles.length) return;
+  // Only the cells of a tile that touch the part being drawn are filled or stroked (margin: half the width of the stroke, in pixels). A layer whose colour is not opaque is kept
+  // whole, since strokes that are drawn one after the other would show where they cross.
+  const view: Rect = box ?? { x0: 0, y0: 0, x1: f.w, y1: f.h };
+  const solid = (c: string) => !/rgba|transparent/.test(c);
+  const vis = (p: Placed, group: 'poly' | 'line' | 'border', kind: string, margin: number, grouped: boolean): Path2D[] => {
+    const cells = tileCells(p.t, group, kind, grouped);
+    if (!cells.length) return NONE;
+    const ox = p.tx * p.size - f.ox, oy = p.ty * p.size - f.oy, s = p.scale, out: Path2D[] = [];
+    for (const c of cells) if (ox + c.x1 * s + margin >= view.x0 && ox + c.x0 * s - margin <= view.x1 && oy + c.y1 * s + margin >= view.y0 && oy + c.y0 * s - margin <= view.y1) out.push(c.path);
+    return out;
+  };
   const wantRoads = mode === 'street' || mode === 'night' || (mode === 'satellite' && o.labels) || mode === 'terrain';
   if (ground) for (const p of tiles) { g.fillStyle = pal.land; g.fillRect(p.tx * p.size - f.ox - 0.5, p.ty * p.size - f.oy - 0.5, p.size + 1, p.size + 1); }
   // areas, from the ground up
@@ -149,7 +161,8 @@ function drawTiles(g: CanvasRenderingContext2D, f: Frame, all: Placed[], pal: Pa
       const color = kind === 'ice' ? pal.landuse : pal[kind as 'water'];
       if (!color || color === 'transparent') continue;
       g.fillStyle = color;
-      for (const p of tiles) { const path = tilePath(p.t, 'poly', kind); if (path) inTile(g, f, p, () => g.fill(path, 'evenodd')); }
+      const ok = solid(color);
+      for (const p of tiles) { const ps = vis(p, 'poly', kind, 2, ok); if (ps.length) inTile(g, f, p, () => { for (const q of ps) g.fill(q, 'evenodd'); }); }
     }
   }
   // waterways
@@ -159,21 +172,22 @@ function drawTiles(g: CanvasRenderingContext2D, f: Frame, all: Placed[], pal: Pa
     if (z < minZ) continue;
     g.strokeStyle = wc;
     for (const p of tiles) for (const v of [k, `${k}:t`]) {
-      const path = tilePath(p.t, 'line', v);
-      if (path) inTile(g, f, p, (s) => { g.lineWidth = (wd * clamp(2 ** ((z - 12) * 0.5), 0.6, 4)) / s; g.globalAlpha = v.endsWith(':t') ? 0.4 : 1; g.stroke(path); g.globalAlpha = 1; });
+      const ps = vis(p, 'line', v, 8, solid(wc) && !v.endsWith(':t'));
+      if (ps.length) inTile(g, f, p, (s) => { g.lineWidth = (wd * clamp(2 ** ((z - 12) * 0.5), 0.6, 4)) / s; g.globalAlpha = v.endsWith(':t') ? 0.4 : 1; for (const q of ps) g.stroke(q); g.globalAlpha = 1; });
     }
   }
   // buildings
   if (mode !== 'terrain' && mode !== 'satellite' && z >= 14.5) {
     g.fillStyle = pal.building; g.strokeStyle = pal.buildingEdge;
-    for (const p of tiles) { const path = tilePath(p.t, 'poly', 'building'); if (path) inTile(g, f, p, (s) => { g.lineWidth = 0.8 / s; g.fill(path, 'evenodd'); g.stroke(path); }); }
+    const ok = solid(pal.building) && solid(pal.buildingEdge);
+    for (const p of tiles) { const ps = vis(p, 'poly', 'building', 2, ok); if (ps.length) inTile(g, f, p, (s) => { g.lineWidth = 0.8 / s; for (const q of ps) { g.fill(q, 'evenodd'); g.stroke(q); } }); }
   }
   // runways, rails
   if (wantRoads && z >= 11) {
     g.strokeStyle = pal.rail;
     for (const p of tiles) for (const k of ['rail', 'subway']) {
-      const path = tilePath(p.t, 'line', k);
-      if (path) inTile(g, f, p, (s) => { g.lineWidth = (z >= 14 ? 1.2 : 0.8) / s; g.setLineDash([5 / s, 3 / s]); g.stroke(path); g.setLineDash([]); });
+      const ps = vis(p, 'line', k, 6, solid(pal.rail));
+      if (ps.length) inTile(g, f, p, (s) => { g.lineWidth = (z >= 14 ? 1.2 : 0.8) / s; g.setLineDash([5 / s, 3 / s]); for (const q of ps) g.stroke(q); g.setLineDash([]); });
     }
     // Airfield: taxiways and runways are not roads. They are drawn as wide as they are on the ground (a runway about 45 m, a taxiway about 20 m), so that an airport at street zoom
     // shows its runways as broad bars with the narrower taxiways between them, and at lower zoom as the thin lines they would be.
@@ -182,14 +196,14 @@ function drawTiles(g: CanvasRenderingContext2D, f: Frame, all: Placed[], pal: Pa
     const tw = Math.max(z >= 13 ? 1.3 : 0.8, 20 / mpp), rw = Math.max(z >= 13 ? 2.6 : 1.5, 45 / mpp);
     for (const [kind, width, color, edge] of [['taxiway', tw, pal.taxiway, 0], ['runway', rw, pal.runway, 1]] as [string, number, string, number][]) {
       for (const p of tiles) {
-        const path = tilePath(p.t, 'line', kind);
-        if (!path) continue;
+        const ps = vis(p, 'line', kind, width + 4, solid(color) && solid(pal.road.secondary.casing));
+        if (!ps.length) continue;
         inTile(g, f, p, (s) => {
           g.lineCap = 'butt'; g.lineJoin = 'round';
-          if (edge && width > 5) { g.strokeStyle = pal.road.secondary.casing; g.lineWidth = (width + 1.2) / s; g.stroke(path); }
-          g.strokeStyle = color; g.lineWidth = width / s; g.stroke(path);
+          if (edge && width > 5) { g.strokeStyle = pal.road.secondary.casing; g.lineWidth = (width + 1.2) / s; for (const q of ps) g.stroke(q); }
+          g.strokeStyle = color; g.lineWidth = width / s; for (const q of ps) g.stroke(q);
           // the centre line of a runway, when the runway is wide enough to show one
-          if (edge && width > 9) { g.strokeStyle = pal.apron === 'transparent' ? 'rgba(0,0,0,.4)' : pal.land; g.lineWidth = 1 / s; g.setLineDash([14 / s, 12 / s]); g.stroke(path); g.setLineDash([]); }
+          if (edge && width > 9) { g.strokeStyle = pal.apron === 'transparent' ? 'rgba(0,0,0,.4)' : pal.land; g.lineWidth = 1 / s; g.setLineDash([14 / s, 12 / s]); for (const q of ps) g.stroke(q); g.setLineDash([]); }
           g.lineCap = 'round';
         });
       }
@@ -204,12 +218,13 @@ function drawTiles(g: CanvasRenderingContext2D, f: Frame, all: Placed[], pal: Pa
       const lw = Math.max(0.5, style.w * scale);
       for (const variant of ['t', '', 'b']) {
         const id = variant ? `${k}:${variant}` : k;
-        const paths = tiles.map((p) => [p, tilePath(p.t, 'line', id)] as const).filter((e): e is readonly [Placed, Path2D] => !!e[1]);
+        const ok = variant !== 't' && solid(style.fill) && solid(style.casing || '#000');
+        const paths = tiles.map((p) => [p, vis(p, 'line', id, lw + 4, ok)] as const).filter((e) => e[1].length);
         if (!paths.length) continue;
         g.globalAlpha = variant === 't' ? 0.45 : 1;
-        if (style.casing && lw > 1.6) { g.strokeStyle = style.casing; for (const [p, path] of paths) inTile(g, f, p, (s) => { g.lineWidth = (lw + 1.4) / s; g.stroke(path); }); }
+        if (style.casing && lw > 1.6) { g.strokeStyle = style.casing; for (const [p, ps] of paths) inTile(g, f, p, (s) => { g.lineWidth = (lw + 1.4) / s; for (const q of ps) g.stroke(q); }); }
         g.strokeStyle = style.fill;
-        for (const [p, path] of paths) inTile(g, f, p, (s) => { g.lineWidth = lw / s; g.stroke(path); });
+        for (const [p, ps] of paths) inTile(g, f, p, (s) => { g.lineWidth = lw / s; for (const q of ps) g.stroke(q); });
         g.globalAlpha = 1;
       }
     }
@@ -218,7 +233,7 @@ function drawTiles(g: CanvasRenderingContext2D, f: Frame, all: Placed[], pal: Pa
   if (mode !== 'satellite' && z < 12) {
     g.strokeStyle = pal.boundary; g.setLineDash([4, 3]);
     for (const [kind, width] of [['region', 0.6], ['country', 1]] as [string, number][]) {
-      for (const p of tiles) { const path = tilePath(p.t, 'border', kind); if (path) inTile(g, f, p, (s) => { g.lineWidth = width / s; g.setLineDash([4 / s, 3 / s]); g.stroke(path); }); }
+      for (const p of tiles) { const ps = vis(p, 'border', kind, 6, solid(pal.boundary)); if (ps.length) inTile(g, f, p, (s) => { g.lineWidth = width / s; g.setLineDash([4 / s, 3 / s]); for (const q of ps) g.stroke(q); }); }
     }
     g.setLineDash([]);
   }
@@ -381,7 +396,7 @@ export interface GeoStatus extends MapStatus { }
 export function renderGeometry(cv: HTMLCanvasElement, w: number, h: number, view: View, o: MapOpts, regions: Rect[] | null = null): GeoStatus {
   const dpr = o.dpr;
   if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); regions = null; }
-  const g = cv.getContext('2d');
+  const g = cv.getContext('2d', { alpha: false });
   if (!g) return { busy: false, failed: true, credit: '' };
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   const pal = paletteFor(o.mode, o.light);

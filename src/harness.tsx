@@ -10,7 +10,7 @@ import type { Place } from './core/geo';
 
 const q = new URLSearchParams(location.search);
 const lat = Number(q.get('lat') ?? 25.0375), lon = Number(q.get('lon') ?? 121.5637), z = Number(q.get('z') ?? 12);
-const place: Place = { query: 'x', name: q.get('name') ?? 'Taipei', label: 'Taipei, Taiwan', lat, lon, bbox: [lat - 0.05, lon - 0.05, lat + 0.05, lon + 0.05], kind: 'point', source: 'coordinates' };
+let place: Place = { query: 'x', name: q.get('name') ?? 'Taipei', label: 'Taipei, Taiwan', lat, lon, bbox: [lat - 0.05, lon - 0.05, lat + 0.05, lon + 0.05], kind: 'point', source: 'coordinates' };
 const kind = q.get('kind') ?? 'map';
 const mode = q.get('mode') ?? 'street';
 const many = Number(q.get('many') ?? 0);
@@ -20,7 +20,22 @@ function App() {
     {kind === 'globe' ? <GlobeView place={place} interactive mode={mode} /> : <MapView place={place} fit={false} zoom={z} interactive mode={mode} />}
   </div>;
 }
-if (kind === 'map' || kind === 'globe') createRoot(document.getElementById('root')!).render(<App />);
+async function start() {
+  const gq = q.get('q');
+  if (gq) {
+    const { networkIo } = await import('./nms/io');
+    const { geocode } = await import('./nms/geocoder');
+    const p = await geocode(gq, 'en', networkIo());
+    if (p) {
+      place = p;
+      const ring = p.outline?.[0] ?? p.lines?.[0];
+      if (q.get('edge') && ring) { const pt = ring[Math.floor(ring.length * Number(q.get('edge')))]; place = { ...p, lon: pt[0], lat: pt[1], bbox: [pt[1] - 0.0005, pt[0] - 0.0005, pt[1] + 0.0005, pt[0] + 0.0005] }; }
+      (window as unknown as { __place: Place }).__place = place;
+    }
+  }
+  createRoot(document.getElementById('root')!).render(<App />);
+}
+if (kind === 'map' || kind === 'globe') void start();
 
 // ---- graph checks: ?kind=graph (window-like layout), ?kind=nodes (node faces in boxes of different shapes) ----
 import { PlotView } from './ui/PlotView';

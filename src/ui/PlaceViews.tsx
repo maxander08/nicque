@@ -9,7 +9,7 @@ import { MAX_ZOOM, clamp, fromPixel, placeLabel, toPixel, unproject, wrapLon, zo
 import { getLang, tr } from '../i18n';
 import { useStore } from '../state/store';
 import { drawGlobe, type GlobeFacing } from '../nms/globe';
-import { renderGeometry, renderLabels, sceneOrigin, type MapStatus, type Rect } from '../nms/render';
+import { renderGeometry, renderLabels, sceneOrigin, type MapOpts, type MapStatus, type Rect } from '../nms/render';
 import { drawLocator, drawPlaceLines, LOCATOR } from '../nms/overlay';
 import { isReducedMotion } from './motion';
 import { onFontLoad } from '../nms/fonts';
@@ -104,21 +104,76 @@ export function MapView({ place, fit = true, zoom = 16, marker = true, style = '
   // again. The names are laid out again each time, because what fits beside what depends on the whole view.
   const visible = useVisible(ref, () => { dirtyAll.current = true; schedule(); });
   const lv = useRef<HTMLCanvasElement>(null);
-  /** What the ground canvas shows: the settings it was drawn with, its zoom and the world pixel of its top-left corner. */
-  const ground = useRef<{ key: string; z: number; ox: number; oy: number } | null>(null);
+  /** What the ground canvas shows: the settings it was drawn with, its zoom and the world pixel of its top-left corner, and the view it was drawn for. */
+  const ground = useRef<{ key: string; z: number; ox: number; oy: number; view: MapState; opts: MapOpts; sw: number; sh: number } | null>(null);
   /** Places of the ground to draw again (world pixels at the zoom of the ground), or all of it. */
   const dirty = useRef<{ x0: number; y0: number; x1: number; y1: number }[]>([]);
   const dirtyAll = useRef(true);
   const lastLabels = useRef(0);
+  /** Blocks of the picture (canvas pixels) that are still to be drawn: a strip a drag has uncovered, or the place of a tile that has arrived, is cut into small blocks and drawn a few per frame,
+   *  the ones nearest the window first, so that no single frame has to draw a whole strip of buildings. */
+  const pending = useRef<Rect[]>([]);
+  const drainer = useRef(0);
+  const batchN = useRef(2);
+  const lastDrain = useRef(0);
+  const labelFrame = useRef(0);
+  const labelScene = useRef<{ ox: number; oy: number } | null>(null);
+  const failedRef = useRef(false);
   const paint = useRef<() => void>(() => undefined);
+  /** The part of a rectangle, cut into blocks of about 96 px (their edges on whole device pixels, so that blocks next to each other leave no seam). */
+  const blocksOf = (r: Rect, d: number, out: Rect[]) => {
+    const x0 = Math.max(0, r.x0), y0 = Math.max(0, r.y0), x1 = Math.min(sw, r.x1), y1 = Math.min(sh, r.y1);
+    if (x1 - x0 < 1 / d || y1 - y0 < 1 / d) return;
+    const nx = Math.max(1, Math.round((x1 - x0) / 96)), ny = Math.max(1, Math.round((y1 - y0) / 96));
+    const edge = (a: number, b: number, i: number, n: number) => (i === 0 ? a : i === n ? b : Math.round((a + ((b - a) * i) / n) * d) / d);
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) out.push({ x0: edge(x0, x1, i, nx), x1: edge(x0, x1, i + 1, nx), y0: edge(y0, y1, j, ny), y1: edge(y0, y1, j + 1, ny) });
+  };
+  /** The next few blocks to draw: the ones nearest the middle of the window now. */
+  const takeBatch = (): Rect[] => {
+    const gr = ground.current, c0 = cur.current;
+    if (!gr || !c0) return [];
+    const C = toPixel(c0.lat, c0.lon, gr.z), fx = C.x - gr.ox, fy = C.y - gr.oy;
+    const dist = (r: Rect) => Math.hypot((r.x0 + r.x1) / 2 - fx, (r.y0 + r.y1) / 2 - fy);
+    pending.current.sort((p, q) => dist(p) - dist(q));
+    return pending.current.splice(0, batchN.current);
+  };
+  const drain = () => {
+    drainer.current = 0;
+    const gr = ground.current, c = cv.current;
+    if (!gr || !c || !pending.current.length) return;
+    if (!visible.current) { pending.current = []; dirtyAll.current = true; return; }
+    const now = performance.now(), dt = now - lastDrain.current;
+    lastDrain.current = now;
+    // as many blocks a frame as the frames can stand: more while they are quick, fewer when they are slow
+    batchN.current = dt < 17.5 ? Math.min(batchN.current + 1, 2) : dt >= 19 ? 1 : batchN.current;
+    try { renderGeometry(c, gr.sw, gr.sh, gr.view, gr.opts, takeBatch()); } catch { pending.current = []; }
+    if (pending.current.length) drainer.current = requestAnimationFrame(drain);
+  };
+  /** The names, the border of the place and the metro lines, laid out for the view the ground was drawn for. */
+  const labelsPass = useRef<() => void>(() => undefined);
+  labelsPass.current = () => {
+    labelFrame.current = 0;
+    const l = lv.current, gr = ground.current;
+    if (!l || !gr) return;
+    const d = gr.opts.dpr, light2 = gr.opts.light;
+    try {
+      renderLabels(l, gr.sw, gr.sh, gr.view, gr.opts, true, transit ? (g3, f3) => drawTransit(g3, transitIn(f3.z, f3.ox, f3.oy, f3.w, f3.h), f3, light2) : undefined);
+      const g = place && !failedRef.current ? l.getContext('2d') : null;
+      if (g && place) { g.setTransform(d, 0, 0, d, 0, 0); try { drawPlaceLines(g, place, { W: 256 * 2 ** gr.z, ox: gr.ox, oy: gr.oy, w: gr.sw, h: gr.sh }, light); } catch { /* the map stays without its border */ } }
+    } catch { /* a canvas that cannot draw leaves the locator in place */ }
+    labelScene.current = { ox: gr.ox, oy: gr.oy };
+    l.style.transform = '';
+    lastLabels.current = performance.now();
+  };
   paint.current = () => {
     const c = cv.current, l = lv.current, v0 = cur.current;
     if (!c || !l || !v0 || !sized || !visible.current) return;
     const d = dprNow();
-    const opts = { mode, lang, labels, light: style === 'light', font: fontOf(ref.current), dpr: d };
+    const opts: MapOpts = { mode, lang, labels, light: style === 'light', font: fontOf(ref.current), dpr: d };
     const key = `${mode}|${lang}|${style}|${labels}|${sw}x${sh}|${d}`;
     const t0 = performance.now();
-    const { W, ox, oy } = sceneOrigin(v0, sw, sh);
+    const view: MapState = { lat: v0.lat, lon: v0.lon, z: v0.z };
+    const { ox, oy } = sceneOrigin(v0, sw, sh);
     const gr = ground.current;
     let regions: Rect[] | null = null;
     if (gr && !dirtyAll.current && gr.key === key && gr.z === v0.z) {
@@ -130,28 +185,37 @@ export function MapView({ place, fit = true, zoom = 16, marker = true, style = '
         else {
           // the picture moves with the view: its pixels are shifted, and only the strips that were not there are drawn
           g2.save(); g2.setTransform(1, 0, 0, 1, 0, 0); g2.globalCompositeOperation = 'copy'; g2.drawImage(c, dx * d, dy * d); g2.restore();
+          // the blocks that are still to be drawn move with the picture
+          pending.current = pending.current.map((r) => ({ x0: r.x0 + dx, y0: r.y0 + dy, x1: r.x1 + dx, y1: r.y1 + dy })).filter((r) => r.x1 > 0 && r.y1 > 0 && r.x0 < sw && r.y0 < sh);
           if (dx > 0) regions.push({ x0: 0, y0: 0, x1: dx, y1: sh }); else if (dx < 0) regions.push({ x0: sw + dx, y0: 0, x1: sw, y1: sh });
           if (dy > 0) regions.push({ x0: 0, y0: 0, x1: sw, y1: dy }); else if (dy < 0) regions.push({ x0: 0, y0: sh + dy, x1: sw, y1: sh });
-          // tiles that arrived and have not been drawn yet move with the picture
-          for (const q of dirty.current) regions.push({ x0: q.x0 - ox, y0: q.y0 - oy, x1: q.x1 - ox, y1: q.y1 - oy });
-          dirty.current = [];
         }
       }
-      if (regions && !(dx || dy)) { for (const q of dirty.current) regions.push({ x0: q.x0 - ox, y0: q.y0 - oy, x1: q.x1 - ox, y1: q.y1 - oy }); dirty.current = []; }
+      // tiles that arrived and have not been drawn yet
+      if (regions) for (const q of dirty.current) regions.push({ x0: q.x0 - ox, y0: q.y0 - oy, x1: q.x1 - ox, y1: q.y1 - oy });
     }
+    dirty.current = [];
+    const full = regions === null;
     let st: MapStatus;
+    ground.current = { key, z: v0.z, ox, oy, view, opts, sw, sh };
     try {
-      st = renderGeometry(c, sw, sh, v0, opts, regions);
-      renderLabels(l, sw, sh, v0, opts, true, transit ? (g3, f3) => drawTransit(g3, transitIn(f3.z, f3.ox, f3.oy, f3.w, f3.h), f3, light) : undefined);
+      let batch: Rect[] | null = null;
+      if (regions) { const blocks: Rect[] = []; for (const r of regions) blocksOf(r, d, blocks); pending.current.push(...blocks); batch = takeBatch(); } else pending.current = [];
+      st = renderGeometry(c, sw, sh, view, opts, batch);
     } catch { st = { busy: false, failed: true, credit: '' }; } // a canvas that cannot draw leaves the locator in place
-    dirtyAll.current = false; dirty.current = [];
-    ground.current = { key, z: v0.z, ox, oy };
-    lastLabels.current = performance.now();
+    failedRef.current = st.failed;
+    dirtyAll.current = false;
+    scene.current = { z: v0.z, ox, oy };
+    if (pending.current.length && !drainer.current) drainer.current = requestAnimationFrame(drain);
+    if (full || !labelScene.current) labelsPass.current();
+    else {
+      // the names follow in the next frame; until then the old ones are held where they belong
+      const ls = labelScene.current;
+      l.style.transform = ls.ox !== ox || ls.oy !== oy ? `translate(${ls.ox - ox}px,${ls.oy - oy}px)` : '';
+      if (!labelFrame.current) labelFrame.current = requestAnimationFrame(() => labelsPass.current());
+    }
     const perf = (globalThis as { __nmsPerf?: number[] }).__nmsPerf;
     if (perf) perf.push(performance.now() - t0);
-    scene.current = { z: v0.z, ox, oy };
-    const g = place && !st.failed ? l.getContext('2d') : null;
-    if (g && place) { g.setTransform(d, 0, 0, d, 0, 0); try { drawPlaceLines(g, place, { W, ox, oy, w: sw, h: sh }, light); } catch { /* the map stays without its border */ } }
     setStatus((p) => (p.busy === st.busy && p.credit === st.credit && p.failed === st.failed ? p : st));
     placeLocator();
     shift();
@@ -212,7 +276,7 @@ export function MapView({ place, fit = true, zoom = 16, marker = true, style = '
   useEffect(() => { schedule(); }, [schedule, v?.lat, v?.lon, v?.z, size.w, size.h, mode, lang, labels, style, place, marker, transit]);
   useEffect(() => {
     const a = onTileLoad(scheduleData), b = onRasterLoad(() => { dirtyAll.current = true; scheduleData(); }), c = onFontLoad(() => scheduleData(0, 0, 0)), t = onTransitLoad(() => scheduleData(0, 0, 0));
-    return () => { a(); b(); c(); t(); if (frame.current) cancelAnimationFrame(frame.current); frame.current = 0; };
+    return () => { a(); b(); c(); t(); if (frame.current) cancelAnimationFrame(frame.current); frame.current = 0; if (drainer.current) cancelAnimationFrame(drainer.current); drainer.current = 0; if (labelFrame.current) cancelAnimationFrame(labelFrame.current); labelFrame.current = 0; };
   }, [scheduleData]);
   // While data is still on its way the picture is asked again now and then, so that a name or a street that arrives is never left out.
   useEffect(() => {

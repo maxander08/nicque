@@ -12,6 +12,8 @@ export interface SceneFrame { W: number; ox: number; oy: number; w: number; h: n
 
 /** The part of a pixel under which a point of a border is left out (the level of detail of the picture). */
 export const BORDER_LOD = 0.45;
+/** A corner whose two segments are both longer than this (in pixels) is rounded: shorter ones are points of a dense outline and are joined as they are. */
+const ROUND_MIN = 3;
 
 const merc = (lat: number) => { const s = Math.sin((Math.max(-85.0511, Math.min(85.0511, lat)) * Math.PI) / 180); return 0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI); };
 
@@ -43,13 +45,20 @@ export function tracePlace(path: Path2D, rings: Ring[], f: SceneFrame, smooth = 
   const flush = () => {
     const n = run.length / 2;
     if (n >= 2) {
-      let len = 0;
-      for (let i = 2; i < run.length; i += 2) len += Math.abs(run[i] - run[i - 2]) + Math.abs(run[i + 1] - run[i - 1]);
       path.moveTo(run[0], run[1]);
-      if (smooth && n >= 3 && len / (n - 1) > 9) {
-        for (let i = 1; i < n - 1; i++) path.quadraticCurveTo(run[2 * i], run[2 * i + 1], (run[2 * i] + run[2 * i + 2]) / 2, (run[2 * i + 1] + run[2 * i + 3]) / 2);
-        path.lineTo(run[2 * n - 2], run[2 * n - 1]);
-      } else for (let i = 1; i < n; i++) path.lineTo(run[2 * i], run[2 * i + 1]);
+      // Every corner is judged by itself, not the stretch it is in: a corner between two segments that are long enough to show as straight edges is rounded through the middle of
+      // them, so a border is smooth however far the map is zoomed in, and it does not change its look as the view is moved; where the points lie close (a coast at street zoom) it is the polyline.
+      let ax = run[0], ay = run[1];
+      for (let i = 1; i < n - 1; i++) {
+        const qx = run[2 * i - 2], qy = run[2 * i - 1], x = run[2 * i], y = run[2 * i + 1], nx = run[2 * i + 2], ny = run[2 * i + 3];
+        if (smooth && Math.hypot(x - qx, y - qy) > ROUND_MIN && Math.hypot(nx - x, ny - y) > ROUND_MIN) {
+          const sx = (qx + x) / 2, sy = (qy + y) / 2;
+          if (ax !== sx || ay !== sy) path.lineTo(sx, sy);
+          ax = (x + nx) / 2; ay = (y + ny) / 2;
+          path.quadraticCurveTo(x, y, ax, ay);
+        } else { path.lineTo(x, y); ax = x; ay = y; }
+      }
+      path.lineTo(run[2 * n - 2], run[2 * n - 1]);
       kept += n;
     }
     run.length = 0;
