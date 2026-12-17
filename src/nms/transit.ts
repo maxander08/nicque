@@ -24,14 +24,26 @@ const CELL_Z = 10;
 export const METRO_KINDS = 'subway|light_rail|monorail';
 
 const merc = (lat: number) => { const s = Math.sin((Math.max(-85.0511, Math.min(85.0511, lat)) * Math.PI) / 180); return 0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI); };
-const NAMED = new Set(['red', 'blue', 'green', 'yellow', 'orange', 'purple', 'pink', 'brown', 'grey', 'gray', 'black', 'white', 'cyan', 'magenta', 'turquoise', 'violet', 'lime', 'gold', 'navy', 'teal', 'maroon', 'olive', 'silver', 'crimson', 'indigo', 'aqua', 'coral', 'salmon', 'khaki', 'beige', 'darkgreen', 'darkblue', 'lightblue', 'lightgreen', 'skyblue']);
+/** Every colour name CSS knows: operators write `colour=darkorange` or `colour=lightgrey` in OpenStreetMap, and a canvas draws all of them. */
+const NAMED = new Set(('aliceblue antiquewhite aqua aquamarine azure beige bisque black blanchedalmond blue blueviolet brown burlywood cadetblue chartreuse chocolate coral cornflowerblue cornsilk crimson cyan darkblue darkcyan ' +
+  'darkgoldenrod darkgray darkgreen darkgrey darkkhaki darkmagenta darkolivegreen darkorange darkorchid darkred darksalmon darkseagreen darkslateblue darkslategray darkslategrey darkturquoise darkviolet deeppink deepskyblue dimgray dimgrey ' +
+  'dodgerblue firebrick floralwhite forestgreen fuchsia gainsboro ghostwhite gold goldenrod gray green greenyellow grey honeydew hotpink indianred indigo ivory khaki lavender lavenderblush lawngreen lemonchiffon lightblue lightcoral lightcyan ' +
+  'lightgoldenrodyellow lightgray lightgreen lightgrey lightpink lightsalmon lightseagreen lightskyblue lightslategray lightslategrey lightsteelblue lightyellow lime limegreen linen magenta maroon mediumaquamarine mediumblue mediumorchid ' +
+  'mediumpurple mediumseagreen mediumslateblue mediumspringgreen mediumturquoise mediumvioletred midnightblue mintcream mistyrose moccasin navajowhite navy oldlace olive olivedrab orange orangered orchid palegoldenrod palegreen paleturquoise ' +
+  'palevioletred papayawhip peachpuff peru pink plum powderblue purple rebeccapurple red rosybrown royalblue saddlebrown salmon sandybrown seagreen seashell sienna silver skyblue slateblue slategray slategrey snow springgreen steelblue tan teal ' +
+  'thistle tomato turquoise violet wheat white whitesmoke yellow yellowgreen').split(' '));
+
+/** Is this a colour the canvas takes as it is? (A hex colour of 3, 4, 6 or 8 digits, `rgb()`/`rgba()`/`hsl()`, or a CSS colour name.) */
+export function isCssColor(c: string): boolean {
+  return /^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(c) || /^(rgb|hsl)a?\([\d\s,.%/-]+\)$/i.test(c) || NAMED.has(c.toLowerCase());
+}
 
 /** The colour of a line as the canvas can use it. A line without a colour gets a steady one made from its reference, so that it still tells its neighbours apart. */
 export function lineColor(t: Record<string, string>): string {
   const raw = (t.colour || t.color || '').trim();
-  if (/^#[0-9a-f]{6}$/i.test(raw) || /^#[0-9a-f]{3}$/i.test(raw)) return raw;
+  if (/^#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(raw)) return raw;
   if (/^[0-9a-f]{6}$/i.test(raw)) return `#${raw}`;
-  if (NAMED.has(raw.toLowerCase())) return raw.toLowerCase();
+  if (isCssColor(raw)) return NAMED.has(raw.toLowerCase()) ? raw.toLowerCase() : raw;
   const seed = `${t.network ?? ''}|${t.ref ?? ''}|${t.name ?? ''}`;
   let h = 0;
   for (let i = 0; i < seed.length; i++) h = (h * 31 + seed.charCodeAt(i)) >>> 0;
@@ -43,13 +55,21 @@ export const lineTitle = (name: string) => name.replace(/\s*[:：(（].*$/, '').
 
 export interface MetroRoute { id: number; tags: Record<string, string>; ways: { ref: number; pts: [number, number][] }[] }
 
-/** Reads the route relations of an Overpass answer. */
+/** The members of a route relation that are not track: the platforms and stops of its stations (OpenStreetMap lists them in the same relation as the rails). */
+const NOT_TRACK = /^(platform|stop|entry|exit)/;
+
+/** Reads the route relations of an Overpass answer. Only the track is kept: a platform or a stop position listed in the relation is not part of the line, and a point without a position is left out. */
 export function readRoutes(els: OvElement[]): MetroRoute[] {
   const out: MetroRoute[] = [];
   for (const e of els) {
     if (e.type !== 'relation' || !e.tags || !e.members) continue;
     const ways: MetroRoute['ways'] = [];
-    for (const m of e.members) if (m.type === 'way' && m.geometry && m.geometry.length > 1) ways.push({ ref: m.ref, pts: m.geometry.map((p) => [p.lon, p.lat] as [number, number]) });
+    for (const m of e.members) {
+      if (m.type !== 'way' || !m.geometry || NOT_TRACK.test(m.role ?? '')) continue;
+      const pts: [number, number][] = [];
+      for (const p of m.geometry as ({ lat: number; lon: number } | null)[]) if (p && Number.isFinite(p.lon) && Number.isFinite(p.lat)) pts.push([p.lon, p.lat]);
+      if (pts.length > 1) ways.push({ ref: m.ref, pts });
+    }
     if (ways.length) out.push({ id: e.id, tags: e.tags, ways });
   }
   return out;
@@ -224,8 +244,9 @@ export interface TransitView { segs: TransitSeg[]; /** a cell under the view cou
  * be read on, see TRANSIT_MAX_VIEW_CELLS), the ones that are here are returned, and `failed` says whether a cell under the view could not be had. `w`, `h` are the size of
  * the picture, (ox, oy) its world pixel at zoom `z`. Nothing is asked while the online services are off.
  */
-export function transitView(z: number, ox: number, oy: number, w: number, h: number): TransitView {
-  if (z < TRANSIT_MIN_Z || typeof fetch === 'undefined' || !onlineServices()) return { segs: [], failed: false };
+/** The z10 cells a view covers, nearest first, and whether the view is too wide for their lines to be read at all (see `TRANSIT_MAX_VIEW_CELLS`). */
+function wantOf(z: number, ox: number, oy: number, w: number, h: number): { want: { key: string; x: number; y: number; d: number }[]; flood: boolean } | null {
+  if (z < TRANSIT_MIN_Z || typeof fetch === 'undefined' || !onlineServices()) return null;
   const W = 256 * 2 ** z, n = 2 ** CELL_Z, size = W / n;
   const x0 = Math.floor(ox / size), x1 = Math.floor((ox + w) / size), y0 = Math.max(0, Math.floor(oy / size)), y1 = Math.min(n - 1, Math.floor((oy + h) / size));
   const want: { key: string; x: number; y: number; d: number }[] = [];
@@ -234,20 +255,49 @@ export function transitView(z: number, ox: number, oy: number, w: number, h: num
     want.push({ key: `${wx}/${y}`, x: wx, y, d: Math.hypot((x + 0.5) * size - ox - w / 2, (y + 0.5) * size - oy - h / 2) });
   }
   want.sort((a, b) => a.d - b.d);
-  const flood = want.length > TRANSIT_MAX_VIEW_CELLS;
+  return { want, flood: want.length > TRANSIT_MAX_VIEW_CELLS };
+}
+
+export function transitView(z: number, ox: number, oy: number, w: number, h: number): TransitView {
+  const wf = wantOf(z, ox, oy, w, h);
+  if (!wf) return { segs: [], failed: false };
+  const { want, flood } = wf;
   const out: TransitSeg[] = [];
   // a way that crosses the edge of a cell is in both cells: it is drawn once
   const seen = new Set<string>();
   let asked = 0, failed = false;
   for (const c of want) {
     stamp.set(c.key, Date.now());
-    const hit = cells.get(c.key);
+    let hit = cells.get(c.key);
+    if (hit === undefined) {
+      // The store is read on the spot, not through the filling of a cell: a view that has been seen before brings its lines with the first picture of it, instead of a
+      // turn of the labels later — which is what made them arrive late.
+      const cached = loadCell(c.key);
+      if (cached) { hit = segmentsOf(cached); cells.set(c.key, hit); }
+    }
     if (Array.isArray(hit)) { for (const sg of hit) if (!seen.has(sg.id)) { seen.add(sg.id); out.push(sg); } continue; }
     if (hit === 'loading') continue;
     if (hit === 'failed') { failed = true; if (Date.now() - (failedAt.get(c.key) ?? 0) < 60000) continue; }
     if (!flood && asked < 12) { ask(c.key, c.x, c.y); asked++; }
   }
   return { segs: out, failed };
+}
+/**
+ * Starts the cells of a view being had the moment the view exists — instead of when the first picture of it has been laid out — so that the lines have the whole time the
+ * map takes to draw themselves to arrive. Draws nothing; the next `transitView` finds what this began.
+ */
+export function transitWarm(z: number, ox: number, oy: number, w: number, h: number): void {
+  const wf = wantOf(z, ox, oy, w, h);
+  if (!wf || wf.flood) return;
+  let asked = 0;
+  for (const c of wf.want) {
+    if (cells.has(c.key)) continue; // here, on its way, or failed — nothing to start
+    stamp.set(c.key, Date.now());
+    const cached = loadCell(c.key);
+    if (cached) { cells.set(c.key, segmentsOf(cached)); continue; }
+    if (asked >= 12) break;
+    ask(c.key, c.x, c.y); asked++;
+  }
 }
 /** The segments alone (see `transitView`). */
 export const transitIn = (z: number, ox: number, oy: number, w: number, h: number): TransitSeg[] => transitView(z, ox, oy, w, h).segs;

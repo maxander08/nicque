@@ -5,9 +5,10 @@
 // A tile is kept in a compact form: geometry in tile units (0 … extent) sorted by what it is (a kind of area, a class of road), names reduced to the tags
 // NMS reads, and the Path2D of every layer built once on first use. All maps and globes share one cache, so a hundred Map nodes on the same city cost one
 // download and one decode, and drawing a tile again is a matter of a transform and a stroke.
-import { decodeMvt, type MvtFeature, type MvtLayer } from './mvt';
+import { decodeMvt } from './mvt';
 import type { Tags } from './names';
 import { onlineServices } from './online';
+import TileDecoder from './tileWorker?worker&inline';
 
 export type PolyKind = 'water' | 'park' | 'wood' | 'landuse' | 'building' | 'airport' | 'apron' | 'sand' | 'farm' | 'ice';
 export type LineKind = 'motorway' | 'primary' | 'secondary' | 'tertiary' | 'street' | 'service' | 'path' | 'rail' | 'subway' | 'river' | 'stream' | 'runway' | 'taxiway' | 'ferry';
@@ -44,114 +45,8 @@ export const tileBox = (z: number, x: number, y: number): [number, number, numbe
 
 // ---- reading a tile --------------------------------------------------------------------------------------------------------------------
 
-const LAYERS = new Set(['water', 'waterway', 'landcover', 'landuse', 'park', 'building', 'aeroway', 'transportation', 'transportation_name', 'boundary', 'place', 'poi', 'mountain_peak', 'water_name', 'aerodrome_label']);
-const isLatin = (s: string) => /[A-Za-z\u00c0-\u024f]/.test(s) && !/[\u0370-\uffff]/.test(s);
-
-/** The names of a feature, reduced to the tags NMS reads (names.ts): the local name, English, Latin, and the Chinese ones. */
-function nameTags(p: MvtFeature['props']): Tags {
-  const t: Tags = {};
-  const s = (k: string) => (typeof p[k] === 'string' ? (p[k] as string) : '');
-  const local = s('name');
-  if (local) t.name = local;
-  const en = s('name:en') || (isLatin(s('name_en')) ? s('name_en') : '');
-  if (en) t['name:en'] = en;
-  const lat = s('name:latin') || (isLatin(s('name_int')) ? s('name_int') : '');
-  if (lat) t['name:latin'] = lat;
-  for (const k of ['name:zh-Hans', 'name:zh-Hant', 'name:zh', 'name:zh-TW', 'name:zh-CN', 'name:zh-HK']) { const v = s(k); if (v) t[k] = v; }
-  const ref = s('ref'); if (ref) t.ref = ref;
-  return t;
-}
-
-const ROAD: Record<string, LineKind> = { motorway: 'motorway', trunk: 'motorway', primary: 'primary', secondary: 'secondary', tertiary: 'tertiary', minor: 'street', service: 'service', track: 'service', path: 'path', pier: 'path', rail: 'rail', transit: 'subway', ferry: 'ferry' };
-const LANDCOVER: Record<string, PolyKind> = { wood: 'wood', forest: 'wood', grass: 'park', wetland: 'park', farmland: 'farm', sand: 'sand', ice: 'ice' };
-const LANDUSE: Record<string, PolyKind> = {
-  residential: 'landuse', suburb: 'landuse', neighbourhood: 'landuse', quarter: 'landuse', commercial: 'landuse', industrial: 'landuse', retail: 'landuse', military: 'landuse', railway: 'landuse',
-  hospital: 'landuse', school: 'landuse', university: 'landuse', college: 'landuse', kindergarten: 'landuse', bus_station: 'landuse', garages: 'landuse',
-  cemetery: 'park', pitch: 'park', playground: 'park', garden: 'park', stadium: 'park', zoo: 'park', theme_park: 'park', dog_park: 'park', allotments: 'farm',
-};
-const PLACE: Record<string, PtKind> = { continent: 'continent', country: 'country', state: 'state', province: 'state', city: 'city', town: 'town', village: 'village', hamlet: 'village', suburb: 'suburb', quarter: 'suburb', neighbourhood: 'suburb', borough: 'suburb', island: 'island', islet: 'island' };
-const POI = new Set(['hospital', 'college', 'school', 'library', 'museum', 'attraction', 'monument', 'stadium', 'zoo', 'park', 'castle', 'art_gallery', 'theatre', 'cinema', 'town_hall', 'police', 'fire_station', 'place_of_worship', 'harbor', 'ferry_terminal', 'aerialway', 'lodging', 'bank', 'post', 'courthouse', 'embassy']);
-
-const push = <T,>(o: Record<string, T[]>, k: string, v: T) => { (o[k] ??= []).push(v); };
-const bboxMid = (rings: number[][]): [number, number, number] => {
-  let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
-  for (const r of rings) for (let i = 0; i < r.length; i += 2) { if (r[i] < x0) x0 = r[i]; if (r[i] > x1) x1 = r[i]; if (r[i + 1] < y0) y0 = r[i + 1]; if (r[i + 1] > y1) y1 = r[i + 1]; }
-  return [(x0 + x1) / 2, (y0 + y1) / 2, Math.min(x1 - x0, 1e9)];
-};
-
-/** Sorts the layers of a decoded tile into the NMS form. */
-export function buildTile(key: string, z: number, x: number, y: number, layers: Record<string, MvtLayer>): VTile {
-  const extent = Object.values(layers)[0]?.extent ?? 4096;
-  const tile: VTile = { key, z, x, y, extent, polys: {}, lines: {}, borders: { country: [], region: [] }, pts: [], names: [], paths: new Map(), starts: {}, cells: new Map() };
-  const poly = (k: PolyKind, rings: number[][]) => { const a = (tile.polys[k] ??= []); (tile.starts[k] ??= []).push(a.length); for (const r of rings) a.push(r); };
-  for (const f of layers.landcover?.features ?? []) { const k = LANDCOVER[String(f.props.class)]; if (k && f.type === 3) poly(k, f.geom); }
-  for (const f of layers.landuse?.features ?? []) { const k = LANDUSE[String(f.props.class)]; if (k && f.type === 3) poly(k, f.geom); }
-  for (const f of layers.park?.features ?? []) {
-    if (f.type === 3) {
-      poly('park', f.geom);
-      if (f.props.name) { const [mx, my, w] = bboxMid(f.geom); tile.pts.push({ k: 'park', x: mx, y: my, rank: Number(f.props.rank) || 9, t: nameTags(f.props), iso: String(Math.round(w)) }); }
-    } else if (f.type === 1 && f.props.name && f.geom[0]) tile.pts.push({ k: 'park', x: f.geom[0][0], y: f.geom[0][1], rank: Number(f.props.rank) || 9, t: nameTags(f.props), iso: '0' });
-  }
-  for (const f of layers.water?.features ?? []) if (f.type === 3) poly('water', f.geom);
-  for (const f of layers.aeroway?.features ?? []) {
-    if (f.type === 3 && f.props.class === 'aerodrome') poly('airport', f.geom);
-    else if (f.type === 3 && f.props.class === 'apron') poly('apron', f.geom);
-    // a runway and a taxiway are kept apart: they are not drawn like roads (render.ts draws them at the width they have on the ground)
-    else if (f.type === 3 && (f.props.class === 'runway' || f.props.class === 'taxiway')) poly('apron', f.geom);
-    else if (f.type === 2 && (f.props.class === 'runway' || f.props.class === 'taxiway')) for (const g of f.geom) push(tile.lines, String(f.props.class), g);
-  }
-  for (const f of layers.building?.features ?? []) if (f.type === 3) poly('building', f.geom);
-  for (const f of layers.waterway?.features ?? []) {
-    if (f.type !== 2) continue;
-    const c = String(f.props.class), k: LineKind = c === 'river' || c === 'canal' ? 'river' : 'stream';
-    for (const g of f.geom) push(tile.lines, f.props.brunnel === 'tunnel' ? `${k}:t` : k, g);
-  }
-  for (const f of layers.transportation?.features ?? []) {
-    if (f.type !== 2) continue;
-    const k = ROAD[String(f.props.class)];
-    if (!k) continue;
-    const kk = f.props.brunnel === 'tunnel' ? `${k}:t` : f.props.brunnel === 'bridge' ? `${k}:b` : k;
-    for (const g of f.geom) push(tile.lines, kk, g);
-  }
-  for (const f of layers.boundary?.features ?? []) {
-    if (f.type !== 2 || Number(f.props.maritime) === 1) continue;
-    const lv = Number(f.props.admin_level);
-    const into = lv === 2 ? tile.borders.country : lv <= 4 ? tile.borders.region : null;
-    if (into) into.push(...f.geom);
-  }
-  // names: places, roads, waters, peaks, airports and the points of interest that matter
-  for (const f of layers.place?.features ?? []) {
-    const k = PLACE[String(f.props.class)];
-    if (!k || f.type !== 1 || !f.geom[0] || !f.props.name) continue;
-    tile.pts.push({ k, x: f.geom[0][0], y: f.geom[0][1], rank: Number(f.props.rank) || 9, t: nameTags(f.props), iso: typeof f.props.iso_a2 === 'string' ? f.props.iso_a2 : undefined });
-  }
-  for (const f of layers.water_name?.features ?? []) {
-    if (!f.props.name) continue;
-    const c = String(f.props.class);
-    if (f.type === 1 && f.geom[0]) tile.pts.push({ k: c === 'ocean' || c === 'sea' ? 'ocean' : 'water', x: f.geom[0][0], y: f.geom[0][1], rank: 9, t: nameTags(f.props) });
-    else if (f.type === 2) for (const g of f.geom) tile.names.push({ k: 'river', p: g, t: nameTags(f.props) });
-  }
-  for (const f of layers.waterway?.features ?? []) {
-    if (f.type === 2 && f.props.name && String(f.props.class) === 'river') for (const g of f.geom) tile.names.push({ k: 'river', p: g, t: nameTags(f.props) });
-  }
-  for (const f of layers.transportation_name?.features ?? []) {
-    if (f.type !== 2 || (!f.props.name && !f.props.ref)) continue;
-    const k = ROAD[String(f.props.class)];
-    if (!k || k === 'rail' || k === 'subway' || k === 'ferry') continue;
-    const t = nameTags(f.props);
-    if (!t.name && !t.ref) continue;
-    for (const g of f.geom) tile.names.push({ k, p: g, t, ref: t.ref });
-  }
-  for (const f of layers.poi?.features ?? []) {
-    if (f.type !== 1 || !f.geom[0] || !f.props.name) continue;
-    const c = String(f.props.class);
-    if (c === 'railway' && (f.props.subclass === 'station' || f.props.subclass === 'halt' || f.props.subclass === 'subway')) tile.pts.push({ k: 'station', x: f.geom[0][0], y: f.geom[0][1], rank: Number(f.props.rank) || 9, t: nameTags(f.props) });
-    else if (POI.has(c)) tile.pts.push({ k: 'poi', x: f.geom[0][0], y: f.geom[0][1], rank: Number(f.props.rank) || 9, t: nameTags(f.props) });
-  }
-  for (const f of layers.mountain_peak?.features ?? []) if (f.type === 1 && f.geom[0] && f.props.name) tile.pts.push({ k: 'peak', x: f.geom[0][0], y: f.geom[0][1], rank: Number(f.props.rank) || 9, t: nameTags(f.props) });
-  for (const f of layers.aerodrome_label?.features ?? []) if (f.type === 1 && f.geom[0] && f.props.name) tile.pts.push({ k: 'airport', x: f.geom[0][0], y: f.geom[0][1], rank: 5, t: nameTags(f.props) });
-  return tile;
-}
+export { buildTile, WANTED_LAYERS } from './tileBuild';
+import { buildTile, WANTED_LAYERS } from './tileBuild';
 
 /** The Path2D of one layer of a tile, in tile units (built on first use, then kept with the tile). `closed` rings are the areas. */
 export function tilePath(t: VTile, group: 'poly' | 'line' | 'border', kind: string): Path2D | null {
@@ -247,13 +142,42 @@ const stamp = new Map<string, number>();
 const failedAt = new Map<string, number>();
 const subs = new Set<(z: number, x: number, y: number) => void>();
 const MAX_TILES = 260;
-const MAX_ACTIVE = 8;
+const MAX_ACTIVE = 10;
 let active = 0;
 const queue: { key: string; z: number; x: number; y: number }[] = [];
 /** Asks to be told when a tile has arrived (or failed to), with which tile it was, so that a view can draw just that place again. */
 export const onTileLoad = (f: (z: number, x: number, y: number) => void) => { subs.add(f); return () => { subs.delete(f); }; };
 const notify = (z: number, x: number, y: number) => subs.forEach((f) => f(z, x, y));
 const keyOf = (z: number, x: number, y: number) => `${z}/${x}/${y}`;
+
+// ---- decoding off the main thread ------------------------------------------------------------------------------------------------------
+
+let worker: Worker | null | undefined;
+let jobId = 0;
+const waiting = new Map<number, { ok: (t: VTile) => void; fail: (e: Error) => void }>();
+/** The decoder: a worker where there is one (the page), the main thread where there is not (tests, very old browsers). */
+function decoder(): Worker | null {
+  if (worker !== undefined) return worker;
+  worker = null;
+  if (typeof Worker === 'undefined' || typeof window === 'undefined') return null;
+  try {
+    const w = new TileDecoder();
+    w.onmessage = (e: MessageEvent<{ id: number; tile?: VTile; error?: string }>) => {
+      const j = waiting.get(e.data.id);
+      if (!j) return;
+      waiting.delete(e.data.id);
+      if (e.data.tile) { e.data.tile.paths = new Map(); e.data.tile.cells = new Map(); j.ok(e.data.tile); } else j.fail(new Error(e.data.error ?? 'decode failed'));
+    };
+    w.onerror = () => { worker = null; for (const j of waiting.values()) j.fail(new Error('decoder died')); waiting.clear(); };
+    worker = w;
+  } catch { worker = null; }
+  return worker;
+}
+function decode(key: string, z: number, x: number, y: number, buf: ArrayBuffer | null): Promise<VTile> {
+  const w = decoder();
+  if (!w) return Promise.resolve(buildTile(key, z, x, y, buf ? decodeMvt(new Uint8Array(buf), (n) => WANTED_LAYERS.has(n)) : {}));
+  return new Promise((ok, fail) => { const id = ++jobId; waiting.set(id, { ok, fail }); w.postMessage({ id, key, z, x, y, buf }, buf ? [buf] : []); });
+}
 
 async function fetchTile(z: number, x: number, y: number): Promise<VTile> {
   const url = (await tileTemplate()).replace('{z}', String(z)).replace('{x}', String(x)).replace('{y}', String(y));
@@ -262,15 +186,27 @@ async function fetchTile(z: number, x: number, y: number): Promise<VTile> {
   try {
     const r = await fetch(url, { signal: ctl.signal });
     const key = keyOf(z, x, y);
-    if (r.status === 404 || r.status === 204) return buildTile(key, z, x, y, {}); // no data there: open sea, ice, desert
+    if (r.status === 404 || r.status === 204) return decode(key, z, x, y, null); // no data there: open sea, ice, desert
     if (!r.ok) throw new Error(`tile answered ${r.status}`);
-    return buildTile(key, z, x, y, decodeMvt(new Uint8Array(await r.arrayBuffer()), (n) => LAYERS.has(n)));
+    return await decode(key, z, x, y, await r.arrayBuffer());
   } finally { clearTimeout(timer); }
 }
 
+/** Where the view is looking (the middle of the window, as fractions of the world): the tiles nearest to it are fetched first. */
+let focus = { x: 0.5, y: 0.5, z: 0 };
+export const setTileFocus = (x: number, y: number, z: number) => { focus = { x, y, z }; };
+/** How soon a queued tile is wanted: its distance from the focus in tiles of its own size, the tiles of other zoom levels after the ones of the zoom being looked at. */
+const urgency = (j: { z: number; x: number; y: number }) => {
+  const n = 2 ** j.z;
+  let dx = Math.abs((j.x + 0.5) / n - focus.x); if (dx > 0.5) dx = 1 - dx;
+  return Math.hypot(dx, Math.abs((j.y + 0.5) / n - focus.y)) * n + Math.abs(j.z - dataZoom(focus.z)) * 64;
+};
+
 function pump() {
   while (active < MAX_ACTIVE && queue.length) {
-    const job = queue.pop()!; // the tile asked for last is the one the view needs now
+    let best = 0, bu = Infinity;
+    for (let i = 0; i < queue.length; i++) { const u = urgency(queue[i]); if (u < bu) { bu = u; best = i; } }
+    const job = queue.splice(best, 1)[0];
     if (!onlineServices()) { cache.delete(job.key); continue; } // switched off while it waited
     if (Date.now() - (stamp.get(job.key) ?? 0) > 4000) { cache.delete(job.key); continue; } // nobody looks at it any more
     active++;

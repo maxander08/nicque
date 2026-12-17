@@ -63,3 +63,24 @@ describe('the metro lines of a view', () => {
     expect(v.segs.length).toBeGreaterThan(0);
   });
 });
+
+describe('what a route is drawn from', () => {
+  it('leaves the platforms and stops of a station out, and a point without a position', async () => {
+    const { readRoutes } = await import('./transit');
+    const rel: OvElement = { type: 'relation', id: 9, tags: { colour: 'darkorange', ref: '1' }, members: [
+      { type: 'way', ref: 1, role: '', geometry: [{ lon: 1, lat: 1 }, null as never, { lon: 1.01, lat: 1.01 }] },
+      { type: 'way', ref: 2, role: 'platform', geometry: [{ lon: 1, lat: 1 }, { lon: 1.001, lat: 1 }] },
+      { type: 'way', ref: 3, role: 'stop', geometry: [{ lon: 1, lat: 1 }, { lon: 1.001, lat: 1 }] },
+    ] };
+    const r = readRoutes([rel]);
+    expect(r[0].ways.map((w) => w.ref)).toEqual([1]);
+    expect(r[0].ways[0].pts).toHaveLength(2);
+  });
+  it('keeps the colour an operator gave as a CSS name', async () => {
+    const { lineColor } = await import('./transit');
+    expect(lineColor({ colour: 'DarkOrange' })).toBe('darkorange');
+    expect(lineColor({ colour: '#abc' })).toBe('#abc');
+    expect(lineColor({ colour: 'E3002C' })).toBe('#E3002C');
+    expect(lineColor({ colour: 'nonsense', ref: '1' })).toMatch(/^hsl\(/);
+  });
+});

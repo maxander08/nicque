@@ -1,0 +1,2546 @@
+[
+ {
+  "id": "Q81225516",
+  "name": "Baoji rapid transit system",
+  "city": "",
+  "country": "",
+  "lat": null,
+  "lon": null
+ },
+ {
+  "id": "Q141718649",
+  "name": "Bhagalpur Metro",
+  "city": "",
+  "country": "",
+  "lat": null,
+  "lon": null
+ },
+ {
+  "id": "Q4439557",
+  "name": "Q4439557",
+  "city": "",
+  "country": "",
+  "lat": null,
+  "lon": null
+ },
+ {
+  "id": "Q4439558",
+  "name": "Q4439558",
+  "city": "",
+  "country": "",
+  "lat": null,
+  "lon": null
+ },
+ {
+  "id": "Q728045",
+  "name": "Algiers Metro",
+  "city": "Algiers",
+  "country": "Algeria",
+  "lat": 36.776388888,
+  "lon": 3.058611111
+ },
+ {
+  "id": "Q12238679",
+  "name": "Oran Metro",
+  "city": "Oran",
+  "country": "Algeria",
+  "lat": 35.696944444,
+  "lon": -0.633055555
+ },
+ {
+  "id": "Q497044",
+  "name": "Buenos Aires Underground",
+  "city": "Buenos Aires",
+  "country": "Argentina",
+  "lat": -34.599722222,
+  "lon": -58.381944444
+ },
+ {
+  "id": "Q2603022",
+  "name": "Córdoba Metro",
+  "city": "Córdoba",
+  "country": "Argentina",
+  "lat": -31.416666666,
+  "lon": -64.183333333
+ },
+ {
+  "id": "Q320337",
+  "name": "Yerevan Metro",
+  "city": "Yerevan",
+  "country": "Armenia",
+  "lat": 40.181388888,
+  "lon": 44.514444444
+ },
+ {
+  "id": "Q209400",
+  "name": "Vienna metro",
+  "city": "Vienna",
+  "country": "Austria",
+  "lat": 48.2415,
+  "lon": 16.3632
+ },
+ {
+  "id": "Q355486",
+  "name": "Wiener Stadtbahn",
+  "city": "Vienna",
+  "country": "Austria",
+  "lat": 48.197315,
+  "lon": 16.339066
+ },
+ {
+  "id": "Q213271",
+  "name": "Baku Metro",
+  "city": "Baku",
+  "country": "Azerbaijan",
+  "lat": 40.366655555,
+  "lon": 49.835183333
+ },
+ {
+  "id": "Q5268740",
+  "name": "Dhaka Metro Rail",
+  "city": "Dhaka",
+  "country": "Bangladesh",
+  "lat": 23.728888888,
+  "lon": 90.394444444
+ },
+ {
+  "id": "Q85756681",
+  "name": "Dhaka Subway",
+  "city": "Dhaka",
+  "country": "Bangladesh",
+  "lat": 23.728888888,
+  "lon": 90.394444444
+ },
+ {
+  "id": "Q232164",
+  "name": "Minsk Metro",
+  "city": "Minsk",
+  "country": "Belarus",
+  "lat": 53.894722222,
+  "lon": 27.548333333
+ },
+ {
+  "id": "Q506298",
+  "name": "Brussels Metro",
+  "city": "Brussels-Capital Region",
+  "country": "Belgium",
+  "lat": 50.846666666,
+  "lon": 4.3525
+ },
+ {
+  "id": "Q920731",
+  "name": "TAU metro",
+  "city": "",
+  "country": "Belgium",
+  "lat": null,
+  "lon": null
+ },
+ {
+  "id": "Q1537708",
+  "name": "Belo Horizonte Metro",
+  "city": "Belo Horizonte",
+  "country": "Brazil",
+  "lat": -19.928055555,
+  "lon": -43.941944444
+ },
+ {
+  "id": "Q691322",
+  "name": "Federal District Metro",
+  "city": "Federal District",
+  "country": "Brazil",
+  "lat": -15.783333333,
+  "lon": -47.75
+ },
+ {
+  "id": "Q1847969",
+  "name": "Fortaleza Metro",
+  "city": "Fortaleza",
+  "country": "Brazil",
+  "lat": -3.720211669,
+  "lon": -38.534377167
+ },
+ {
+  "id": "Q1707153",
+  "name": "Goiânia Metro",
+  "city": "Goiânia",
+  "country": "Brazil",
+  "lat": -16.680555555,
+  "lon": -49.256388888
+ },
+ {
+  "id": "Q1676111",
+  "name": "Metrô de Curitiba",
+  "city": "Curitiba",
+  "country": "Brazil",
+  "lat": -25.429722222,
+  "lon": -49.271944444
+ },
+ {
+  "id": "Q1418233",
+  "name": "Porto Alegre Metro",
+  "city": "Porto Alegre",
+  "country": "Brazil",
+  "lat": -30.032777777,
+  "lon": -51.23
+ },
+ {
+  "id": "Q1808272",
+  "name": "Recife Metro",
+  "city": "Recife",
+  "country": "Brazil",
+  "lat": -8.053888888,
+  "lon": -34.880833333
+ },
+ {
+  "id": "Q1133623",
+  "name": "Rio de Janeiro Metro",
+  "city": "Rio de Janeiro",
+  "country": "Brazil",
+  "lat": -22.911111111,
+  "lon": -43.205555555
+ },
+ {
+  "id": "Q306253",
+  "name": "Salvador Metro",
+  "city": "Salvador",
+  "country": "Brazil",
+  "lat": -12.983055555,
+  "lon": -38.492777777
+ },
+ {
+  "id": "Q483343",
+  "name": "São Paulo Metrô",
+  "city": "São Paulo",
+  "country": "Brazil",
+  "lat": -23.550394444,
+  "lon": -46.633947222
+ },
+ {
+  "id": "Q234707",
+  "name": "Sofia Metro",
+  "city": "Stolichna Municipality",
+  "country": "Bulgaria",
+  "lat": 42.697511111,
+  "lon": 23.32415
+ },
+ {
+  "id": "Q5514042",
+  "name": "GO-ALRT",
+  "city": "Greater Toronto Area",
+  "country": "Canada",
+  "lat": 43.633333333,
+  "lon": -79.383333333
+ },
+ {
+  "id": "Q392377",
+  "name": "Montreal Metro",
+  "city": "Montreal",
+  "country": "Canada",
+  "lat": 45.508888888,
+  "lon": -73.561666666
+ },
+ {
+  "id": "Q20379",
+  "name": "Toronto subway",
+  "city": "Toronto",
+  "country": "Canada",
+  "lat": 43.670277777,
+  "lon": -79.386666666
+ },
+ {
+  "id": "Q62549903",
+  "name": "Metro de Concepción",
+  "city": "Concepción",
+  "country": "Chile",
+  "lat": -36.826944444,
+  "lon": -73.050277777
+ },
+ {
+  "id": "Q6012020",
+  "name": "Q6012020",
+  "city": "Temuco",
+  "country": "Chile",
+  "lat": -38.7399,
+  "lon": -72.5901
+ },
+ {
+  "id": "Q913314",
+  "name": "Santiago Metro",
+  "city": "Santiago",
+  "country": "Chile",
+  "lat": -33.4375,
+  "lon": -70.65
+ },
+ {
+  "id": "Q3750760",
+  "name": "Bogotá Metro",
+  "city": "Bogotá",
+  "country": "Colombia",
+  "lat": 4.60971,
+  "lon": -74.08175
+ },
+ {
+  "id": "Q654751",
+  "name": "Medellín Metro",
+  "city": "Medellín",
+  "country": "Colombia",
+  "lat": 6.250200154,
+  "lon": -75.5675845
+ },
+ {
+  "id": "Q4183746",
+  "name": "Zagreb Metro",
+  "city": "Zagreb",
+  "country": "Croatia",
+  "lat": 45.813055555,
+  "lon": 15.977222222
+ },
+ {
+  "id": "Q190271",
+  "name": "Prague Metro",
+  "city": "Prague",
+  "country": "Czech Republic",
+  "lat": 50.0875,
+  "lon": 14.421388888
+ },
+ {
+  "id": "Q1345375",
+  "name": "Santo Domingo Metro",
+  "city": "Santo Domingo",
+  "country": "Dominican Republic",
+  "lat": 18.476388888,
+  "lon": -69.893333333
+ },
+ {
+  "id": "Q3333791",
+  "name": "Quito Metro",
+  "city": "Quito",
+  "country": "Ecuador",
+  "lat": -0.22,
+  "lon": -78.5125
+ },
+ {
+  "id": "Q85740659",
+  "name": "Alexandria Metro",
+  "city": "Alexandria",
+  "country": "Egypt",
+  "lat": 31.1975,
+  "lon": 29.8925
+ },
+ {
+  "id": "Q685381",
+  "name": "Cairo Metro",
+  "city": "Cairo",
+  "country": "Egypt",
+  "lat": 30.044444444,
+  "lon": 31.235833333
+ },
+ {
+  "id": "Q207287",
+  "name": "Helsinki Metro",
+  "city": "Helsinki",
+  "country": "Finland",
+  "lat": 60.170833333,
+  "lon": 24.9375
+ },
+ {
+  "id": "Q1619469",
+  "name": "Arc Express",
+  "city": "",
+  "country": "France",
+  "lat": null,
+  "lon": null
+ },
+ {
+  "id": "Q110972637",
+  "name": "Bordeaux Metro",
+  "city": "Bordeaux",
+  "country": "France",
+  "lat": 44.837777777,
+  "lon": -0.579444444
+ },
+ {
+  "id": "Q1552",
+  "name": "Lyon Metro",
+  "city": "Lyon",
+  "country": "France",
+  "lat": 45.758888888,
+  "lon": 4.841388888
+ },
+ {
+  "id": "Q275267",
+  "name": "Marseille Metro",
+  "city": "Marseille",
+  "country": "France",
+  "lat": 43.2975,
+  "lon": 5.376944444
+ },
+ {
+  "id": "Q50716",
+  "name": "Paris Métro",
+  "city": "Paris",
+  "country": "France",
+  "lat": 48.856944444,
+  "lon": 2.351388888
+ },
+ {
+  "id": "Q140289374",
+  "name": "Q140289374",
+  "city": "",
+  "country": "France",
+  "lat": null,
+  "lon": null
+ },
+ {
+  "id": "Q3456769",
+  "name": "Q3456769",
+  "city": "",
+  "country": "France",
+  "lat": null,
+  "lon": null
+ },
+ {
+  "id": "Q37006",
+  "name": "Tbilisi Metro",
+  "city": "Tbilisi",
+  "country": "Georgia",
+  "lat": 41.7225,
+  "lon": 44.7925
+ },
+ {
+  "id": "Q68646",
+  "name": "Berlin U-Bahn",
+  "city": "Berlin",
+  "country": "Germany",
+  "lat": 52.49936,
+  "lon": 13.37405
+ },
+ {
+  "id": "Q6445",
+  "name": "Hamburg U-Bahn",
+  "city": "Hamburg",
+  "country": "Germany",
+  "lat": 53.566666666,
+  "lon": 10.033333333
+ },
+ {
+  "id": "Q164054",
+  "name": "Munich U-Bahn",
+  "city": "Munich",
+  "country": "Germany",
+  "lat": 48.133333333,
+  "lon": 11.566666666
+ },
+ {
+  "id": "Q1997429",
+  "name": "Nord-Süd Stadtbahn",
+  "city": "Cologne",
+  "country": "Germany",
+  "lat": 50.91541,
+  "lon": 6.96129
+ },
+ {
+  "id": "Q697512",
+  "name": "Nuremberg U-Bahn",
+  "city": "Nuremberg",
+  "country": "Germany",
+  "lat": 49.45,
+  "lon": 11.083333333
+ },
+ {
+  "id": "Q336488",
+  "name": "Athens Metro",
+  "city": "East Attica Regional Unit",
+  "country": "Greece",
+  "lat": 37.975466703,
+  "lon": 23.735458772
+ },
+ {
+  "id": "Q1326567",
+  "name": "Thessaloniki Metro",
+  "city": "Thessaloniki Municipality",
+  "country": "Greece",
+  "lat": 40.6156,
+  "lon": 22.9601
+ },
+ {
+  "id": "Q125130776",
+  "name": "Q125130776",
+  "city": "",
+  "country": "Guatemala",
+  "lat": null,
+  "lon": null
+ },
+ {
+  "id": "Q211044",
+  "name": "Budapest Metro",
+  "city": "Budapest",
+  "country": "Hungary",
+  "lat": 47.498333333,
+  "lon": 19.040833333
+ },
+ {
+  "id": "Q24088780",
+  "name": "Agra Metro",
+  "city": "Agra",
+  "country": "India",
+  "lat": 27.18,
+  "lon": 78.02
+ },
+ {
+  "id": "Q1895288",
+  "name": "Ahmedabad Metro",
+  "city": "Ahmedabad",
+  "country": "India",
+  "lat": 23.021944444,
+  "lon": 72.579722222
+ },
+ {
+  "id": "Q17015733",
+  "name": "Bareilly Metro",
+  "city": "Bareilly",
+  "country": "India",
+  "lat": 28.364,
+  "lon": 79.415
+ },
+ {
+  "id": "Q4902010",
+  "name": "Bhopal Metro",
+  "city": "Bhopal",
+  "country": "India",
+  "lat": 23.258888888,
+  "lon": 77.4125
+ },
+ {
+  "id": "Q5068656",
+  "name": "Chandigarh Metro",
+  "city": "Chandigarh",
+  "country": "India",
+  "lat": 30.709,
+  "lon": 76.801
+ },
+ {
+  "id": "Q1637589",
+  "name": "Chennai Mass Rapid Transit System",
+  "city": "Chennai",
+  "country": "India",
+  "lat": 13.0825,
+  "lon": 80.275
+ },
+ {
+  "id": "Q1639576",
+  "name": "Chennai Metro",
+  "city": "Chennai",
+  "country": "India",
+  "lat": 13.0825,
+  "lon": 80.275
+ },
+ {
+  "id": "Q5141506",
+  "name": "Coimbatore Metro",
+  "city": "Tamil Nadu",
+  "country": "India",
+  "lat": 11,
+  "lon": 79
+ },
+ {
+  "id": "Q96376152",
+  "name": "Dehradun Metro",
+  "city": "Uttarakhand",
+  "country": "India",
+  "lat": 30.511111111,
+  "lon": 78.953888888
+ },
+ {
+  "id": "Q271195",
+  "name": "Delhi Metro",
+  "city": "Delhi",
+  "country": "India",
+  "lat": 28.61472222,
+  "lon": 77.21194444
+ },
+ {
+  "id": "Q5622001",
+  "name": "Guwahati Metro",
+  "city": "Guwahati",
+  "country": "India",
+  "lat": 26.1805876,
+  "lon": 91.750238
+ },
+ {
+  "id": "Q646209",
+  "name": "Hyderabad Metro",
+  "city": "Hyderabad",
+  "country": "India",
+  "lat": 17.361666666,
+  "lon": 78.474722222
+ },
+ {
+  "id": "Q17056449",
+  "name": "Indore Metro",
+  "city": "Indore",
+  "country": "India",
+  "lat": 22.718611111,
+  "lon": 75.855
+ },
+ {
+  "id": "Q24931334",
+  "name": "Jabalpur Metro",
+  "city": "Jabalpur",
+  "country": "India",
+  "lat": 23.166666666,
+  "lon": 79.933333333
+ },
+ {
+  "id": "Q6124135",
+  "name": "Jaipur Metro",
+  "city": "Jaipur",
+  "country": "India",
+  "lat": 26.9156,
+  "lon": 75.8183
+ },
+ {
+  "id": "Q17063873",
+  "name": "Kanpur Metro",
+  "city": "Kanpur",
+  "country": "India",
+  "lat": 26.4725,
+  "lon": 80.331111111
+ },
+ {
+  "id": "Q6364376",
+  "name": "Kanpur Monorail",
+  "city": "Kanpur",
+  "country": "India",
+  "lat": 26.4725,
+  "lon": 80.331111111
+ },
+ {
+  "id": "Q3522910",
+  "name": "Kochi Metro",
+  "city": "Ernakulam district",
+  "country": "India",
+  "lat": 9.9672,
+  "lon": 76.2456
+ },
+ {
+  "id": "Q1048849",
+  "name": "Kolkata Metro",
+  "city": "Kolkata Metropolitan Area",
+  "country": "India",
+  "lat": 22.541111111,
+  "lon": 88.337777777
+ },
+ {
+  "id": "Q6697779",
+  "name": "Lucknow Metro",
+  "city": "Lucknow",
+  "country": "India",
+  "lat": 26.847,
+  "lon": 80.947
+ },
+ {
+  "id": "Q6698773",
+  "name": "Ludhiana Metro",
+  "city": "Ludhiana",
+  "country": "India",
+  "lat": 30.908333333,
+  "lon": 75.848611111
+ },
+ {
+  "id": "Q111915574",
+  "name": "Madurai Metro",
+  "city": "Madurai",
+  "country": "India",
+  "lat": 9.919661111,
+  "lon": 78.119394444
+ },
+ {
+  "id": "Q28170016",
+  "name": "Meerut Metro",
+  "city": "Meerut",
+  "country": "India",
+  "lat": 28.98,
+  "lon": 77.706388888
+ },
+ {
+  "id": "Q646414",
+  "name": "Mumbai Metro",
+  "city": "Mumbai",
+  "country": "India",
+  "lat": 19.075833333,
+  "lon": 72.8775
+ },
+ {
+  "id": "Q6959014",
+  "name": "Nagpur Metro Rail",
+  "city": "Nagpur",
+  "country": "India",
+  "lat": 21.149722222,
+  "lon": 79.080555555
+ },
+ {
+  "id": "Q279343",
+  "name": "Namma Metro",
+  "city": "Bengaluru",
+  "country": "India",
+  "lat": 12.9791198,
+  "lon": 77.5912997
+ },
+ {
+  "id": "Q4503146",
+  "name": "Navi Mumbai Metro",
+  "city": "Navi Mumbai",
+  "country": "India",
+  "lat": 19.03,
+  "lon": 73.01
+ },
+ {
+  "id": "Q16909221",
+  "name": "Noida Metro",
+  "city": "Uttar Pradesh",
+  "country": "India",
+  "lat": 28.57,
+  "lon": 77.32
+ },
+ {
+  "id": "Q7145108",
+  "name": "Patna Metro",
+  "city": "Patna",
+  "country": "India",
+  "lat": 25.61,
+  "lon": 85.141388888
+ },
+ {
+  "id": "Q48726997",
+  "name": "Prayagraj Metro",
+  "city": "Prayagraj",
+  "country": "India",
+  "lat": 25.45,
+  "lon": 81.85
+ },
+ {
+  "id": "Q3595697",
+  "name": "Pune Metro",
+  "city": "Pune Metropolitan Region",
+  "country": "India",
+  "lat": 18.5221,
+  "lon": 73.8545
+ },
+ {
+  "id": "Q48727476",
+  "name": "Ranchi Metro",
+  "city": "Ranchi",
+  "country": "India",
+  "lat": 23.355555555,
+  "lon": 85.334722222
+ },
+ {
+  "id": "Q18619348",
+  "name": "Srinagar Metro",
+  "city": "Srinagar",
+  "country": "India",
+  "lat": 34.091111111,
+  "lon": 74.806111111
+ },
+ {
+  "id": "Q7645442",
+  "name": "Surat Metro",
+  "city": "Surat",
+  "country": "India",
+  "lat": 21.205,
+  "lon": 72.84
+ },
+ {
+  "id": "Q61050052",
+  "name": "Thane Metro",
+  "city": "Thane",
+  "country": "India",
+  "lat": 19.18,
+  "lon": 72.963333333
+ },
+ {
+  "id": "Q124333920",
+  "name": "Tiruchirappalli Metro",
+  "city": "Tiruchirappalli",
+  "country": "India",
+  "lat": 10.826944444,
+  "lon": 78.692777777
+ },
+ {
+  "id": "Q28154457",
+  "name": "Varanasi Metro",
+  "city": "Varanasi",
+  "country": "India",
+  "lat": 25.318888888,
+  "lon": 83.012777777
+ },
+ {
+  "id": "Q19582458",
+  "name": "Vijayawada Metro",
+  "city": "Vijayawada",
+  "country": "India",
+  "lat": 16.516666666,
+  "lon": 80.616666666
+ },
+ {
+  "id": "Q19582499",
+  "name": "Visakhapatnam Metro",
+  "city": "Visakhapatnam",
+  "country": "India",
+  "lat": 17.693888888,
+  "lon": 83.292222222
+ },
+ {
+  "id": "Q130329047",
+  "name": "Bali MRT",
+  "city": "Bali",
+  "country": "Indonesia",
+  "lat": -8.5,
+  "lon": 115
+ },
+ {
+  "id": "Q3333785",
+  "name": "Jakarta MRT",
+  "city": "Jakarta",
+  "country": "Indonesia",
+  "lat": -6.175,
+  "lon": 106.8275
+ },
+ {
+  "id": "Q5949657",
+  "name": "Ahvaz Metro",
+  "city": "Ahvaz",
+  "country": "Iran",
+  "lat": 31.340441666,
+  "lon": 48.709513888
+ },
+ {
+  "id": "Q5963929",
+  "name": "Isfahan Metro",
+  "city": "Isfahan",
+  "country": "Iran",
+  "lat": 32.6525,
+  "lon": 51.674722222
+ },
+ {
+  "id": "Q5881569",
+  "name": "Karaj Metro",
+  "city": "Karaj",
+  "country": "Iran",
+  "lat": 35.832777777,
+  "lon": 50.991666666
+ },
+ {
+  "id": "Q25423740",
+  "name": "Kermanshah Metro",
+  "city": "Kermanshah County",
+  "country": "Iran",
+  "lat": 34.333333333,
+  "lon": 47
+ },
+ {
+  "id": "Q4292517",
+  "name": "Mashhad Urban Railway",
+  "city": "Mashhad",
+  "country": "Iran",
+  "lat": 36.297494444,
+  "lon": 59.605923055
+ },
+ {
+  "id": "Q5611032",
+  "name": "Qom Monorail",
+  "city": "Qom",
+  "country": "Iran",
+  "lat": 34.64,
+  "lon": 50.876388888
+ },
+ {
+  "id": "Q38258011",
+  "name": "Qom Urban Railway",
+  "city": "Qom",
+  "country": "Iran",
+  "lat": 34.64,
+  "lon": 50.876388888
+ },
+ {
+  "id": "Q2607679",
+  "name": "Shiraz Metro",
+  "city": "Shiraz",
+  "country": "Iran",
+  "lat": 29.61,
+  "lon": 52.5425
+ },
+ {
+  "id": "Q5964315",
+  "name": "Tabriz Metro",
+  "city": "Tabriz",
+  "country": "Iran",
+  "lat": 38.073888888,
+  "lon": 46.296111111
+ },
+ {
+  "id": "Q714823",
+  "name": "Tehran Metro",
+  "city": "Tehran",
+  "country": "Iran",
+  "lat": 35.7,
+  "lon": 51.416666666
+ },
+ {
+  "id": "Q28220630",
+  "name": "Tel Aviv Metro",
+  "city": "Gush Dan",
+  "country": "Israel",
+  "lat": 32.076323,
+  "lon": 34.789471
+ },
+ {
+  "id": "Q239927",
+  "name": "Catania Metro",
+  "city": "Catania",
+  "country": "Italy",
+  "lat": 37.502669444,
+  "lon": 15.087269444
+ },
+ {
+  "id": "Q1163754",
+  "name": "Genoa Metro",
+  "city": "Genoa",
+  "country": "Italy",
+  "lat": 44.407186111,
+  "lon": 8.933983333
+ },
+ {
+  "id": "Q735559",
+  "name": "Milan Metro",
+  "city": "Milan",
+  "country": "Italy",
+  "lat": 45.466944444,
+  "lon": 9.19
+ },
+ {
+  "id": "Q747184",
+  "name": "Naples Metro",
+  "city": "Naples",
+  "country": "Italy",
+  "lat": 40.835833333,
+  "lon": 14.248611111
+ },
+ {
+  "id": "Q3616618",
+  "name": "Palermo Ring Railway",
+  "city": "Palermo",
+  "country": "Italy",
+  "lat": 38.115658055,
+  "lon": 13.361261944
+ },
+ {
+  "id": "Q237480",
+  "name": "Rome Metro",
+  "city": "Rome",
+  "country": "Italy",
+  "lat": 41.893055555,
+  "lon": 12.482777777
+ },
+ {
+  "id": "Q16680881",
+  "name": "Abidjan Metro",
+  "city": "Abidjan",
+  "country": "Ivory Coast",
+  "lat": 5.336388888,
+  "lon": -4.026666666
+ },
+ {
+  "id": "Q389415",
+  "name": "Astram Line",
+  "city": "Hiroshima",
+  "country": "Japan",
+  "lat": 34.38525,
+  "lon": 132.455305555
+ },
+ {
+  "id": "Q289242",
+  "name": "Fukuoka City Subway",
+  "city": "Fukuoka",
+  "country": "Japan",
+  "lat": 33.59,
+  "lon": 130.401666666
+ },
+ {
+  "id": "Q1138171",
+  "name": "Kawasaki Municipal Subway",
+  "city": "Kawasaki",
+  "country": "Japan",
+  "lat": 35.530888888,
+  "lon": 139.703
+ },
+ {
+  "id": "Q1049009",
+  "name": "Kobe City Subway",
+  "city": "Kobe",
+  "country": "Japan",
+  "lat": 34.690166666,
+  "lon": 135.195444444
+ },
+ {
+  "id": "Q728081",
+  "name": "Kyoto Municipal Subway",
+  "city": "Kyoto",
+  "country": "Japan",
+  "lat": 35.011611111,
+  "lon": 135.768111111
+ },
+ {
+  "id": "Q1144874",
+  "name": "Nagoya Municipal Subway",
+  "city": "Nagoya",
+  "country": "Japan",
+  "lat": 35.181388888,
+  "lon": 136.906388888
+ },
+ {
+  "id": "Q303026",
+  "name": "Osaka Metro",
+  "city": "Osaka",
+  "country": "Japan",
+  "lat": 34.69375,
+  "lon": 135.502111111
+ },
+ {
+  "id": "Q137910510",
+  "name": "Osaka Municipal Subway",
+  "city": "Osaka",
+  "country": "Japan",
+  "lat": 34.69375,
+  "lon": 135.502111111
+ },
+ {
+  "id": "Q736098",
+  "name": "Sapporo Municipal Subway",
+  "city": "Sapporo",
+  "country": "Japan",
+  "lat": 43.061944444,
+  "lon": 141.354444444
+ },
+ {
+  "id": "Q685945",
+  "name": "Sendai Subway",
+  "city": "Sendai",
+  "country": "Japan",
+  "lat": 38.268222222,
+  "lon": 140.869416666
+ },
+ {
+  "id": "Q247782",
+  "name": "Toei Subway",
+  "city": "Tokyo",
+  "country": "Japan",
+  "lat": 35.689444444,
+  "lon": 139.691666666
+ },
+ {
+  "id": "Q682894",
+  "name": "Tokyo Metro",
+  "city": "Tokyo",
+  "country": "Japan",
+  "lat": 35.689444444,
+  "lon": 139.691666666
+ },
+ {
+  "id": "Q962135",
+  "name": "Tokyo subway",
+  "city": "Tokyo",
+  "country": "Japan",
+  "lat": 35.689444444,
+  "lon": 139.691666666
+ },
+ {
+  "id": "Q1341305",
+  "name": "Yokohama Municipal Subway",
+  "city": "Yokohama",
+  "country": "Japan",
+  "lat": 35.450333333,
+  "lon": 139.634222222
+ },
+ {
+  "id": "Q484433",
+  "name": "Almaty Metro",
+  "city": "Almaty",
+  "country": "Kazakhstan",
+  "lat": 43.24,
+  "lon": 76.915
+ },
+ {
+  "id": "Q2637564",
+  "name": "Q2637564",
+  "city": "Bishkek",
+  "country": "Kyrgyzstan",
+  "lat": 42.866666666,
+  "lon": 74.566666666
+ },
+ {
+  "id": "Q2451384",
+  "name": "Riga Metro",
+  "city": "Riga",
+  "country": "Latvia",
+  "lat": 56.948888888,
+  "lon": 24.106388888
+ },
+ {
+  "id": "Q16127779",
+  "name": "Tripoli Metro",
+  "city": "Tripoli",
+  "country": "Libya",
+  "lat": 32.8875,
+  "lon": 13.1875
+ },
+ {
+  "id": "Q727599",
+  "name": "Vilnius Metro",
+  "city": "Vilnius",
+  "country": "Lithuania",
+  "lat": 54.687222222,
+  "lon": 25.28
+ },
+ {
+  "id": "Q140478954",
+  "name": "Bandar Utama LRT Station",
+  "city": "Petaling Jaya",
+  "country": "Malaysia",
+  "lat": 3.146644444,
+  "lon": 101.618747222
+ },
+ {
+  "id": "Q6720451",
+  "name": "Mass Rapid Transit",
+  "city": "Klang Valley",
+  "country": "Malaysia",
+  "lat": 2.68168,
+  "lon": 101.66127
+ },
+ {
+  "id": "Q115516873",
+  "name": "Malta Metro",
+  "city": "",
+  "country": "Malta",
+  "lat": null,
+  "lon": null
+ },
+ {
+  "id": "Q735042",
+  "name": "Mexico City Metro",
+  "city": "Mexico City",
+  "country": "Mexico",
+  "lat": 19.419444444,
+  "lon": -99.145555555
+ },
+ {
+  "id": "Q15063915",
+  "name": "Ulaanbaatar Metro",
+  "city": "Ulaanbaatar",
+  "country": "Mongolia",
+  "lat": 47.921357,
+  "lon": 106.905515
+ },
+ {
+  "id": "Q501481",
+  "name": "Casablanca metro (project)",
+  "city": "Casablanca",
+  "country": "Morocco",
+  "lat": 33.599166666,
+  "lon": -7.62
+ },
+ {
+  "id": "Q85816611",
+  "name": "Yangon Urban Mass Rapid Transit",
+  "city": "Yangon",
+  "country": "Myanmar",
+  "lat": 16.795,
+  "lon": 96.16
+ },
+ {
+  "id": "Q260870",
+  "name": "Amsterdam Metro",
+  "city": "Amsterdam",
+  "country": "Netherlands",
+  "lat": 52.366666666,
+  "lon": 4.883333333
+ },
+ {
+  "id": "Q691704",
+  "name": "Rotterdam Metro",
+  "city": "Rotterdam",
+  "country": "Netherlands",
+  "lat": 51.92,
+  "lon": 4.48
+ },
+ {
+  "id": "Q80872",
+  "name": "Pyŏngyang Metro",
+  "city": "Pyongyang",
+  "country": "North Korea",
+  "lat": 39.016666666,
+  "lon": 125.7475
+ },
+ {
+  "id": "Q24492",
+  "name": "Oslo Metro",
+  "city": "Oslo Municipality",
+  "country": "Norway",
+  "lat": 59.91183,
+  "lon": 10.73367
+ },
+ {
+  "id": "Q123918125",
+  "name": "Quetta Mass transit train",
+  "city": "Quetta",
+  "country": "Pakistan",
+  "lat": 30.195833333,
+  "lon": 67.017222222
+ },
+ {
+  "id": "Q3295198",
+  "name": "Panama Metro",
+  "city": "Panama City",
+  "country": "Panama",
+  "lat": 8.98333333,
+  "lon": -79.51666667
+ },
+ {
+  "id": "Q26736497",
+  "name": "Baotou Metro",
+  "city": "Baotou",
+  "country": "People's Republic of China",
+  "lat": 40.65621,
+  "lon": 109.83454
+ },
+ {
+  "id": "Q235319",
+  "name": "Beijing Subway",
+  "city": "Beijing",
+  "country": "People's Republic of China",
+  "lat": 39.9138,
+  "lon": 116.3916
+ },
+ {
+  "id": "Q24834872",
+  "name": "Bengbu Metro",
+  "city": "Bengbu",
+  "country": "People's Republic of China",
+  "lat": 32.93537,
+  "lon": 117.35312
+ },
+ {
+  "id": "Q1054256",
+  "name": "Changsha Metro",
+  "city": "Changsha",
+  "country": "People's Republic of China",
+  "lat": 28.20349,
+  "lon": 112.95767
+ },
+ {
+  "id": "Q4507108",
+  "name": "Changzhou Metro",
+  "city": "Changzhou",
+  "country": "People's Republic of China",
+  "lat": 31.812166666,
+  "lon": 119.969166666
+ },
+ {
+  "id": "Q1660063",
+  "name": "Chengdu Metro",
+  "city": "Chengdu",
+  "country": "People's Republic of China",
+  "lat": 30.66,
+  "lon": 104.063333333
+ },
+ {
+  "id": "Q1190894",
+  "name": "Chongqing Rail Transit",
+  "city": "Chongqing",
+  "country": "People's Republic of China",
+  "lat": 29.55,
+  "lon": 106.506944444
+ },
+ {
+  "id": "Q1660254",
+  "name": "Dalian Metro",
+  "city": "Dalian",
+  "country": "People's Republic of China",
+  "lat": 38.9882,
+  "lon": 121.6592
+ },
+ {
+  "id": "Q1709132",
+  "name": "Dongguan Rail Transit",
+  "city": "Dongguan",
+  "country": "People's Republic of China",
+  "lat": 23.047488888,
+  "lon": 113.749280555
+ },
+ {
+  "id": "Q1660094",
+  "name": "Foshan Metro",
+  "city": "Foshan",
+  "country": "People's Republic of China",
+  "lat": 23.029167,
+  "lon": 113.105556
+ },
+ {
+  "id": "Q1022261",
+  "name": "Fuzhou Metro",
+  "city": "Fuzhou",
+  "country": "People's Republic of China",
+  "lat": 26.076944444,
+  "lon": 119.291666666
+ },
+ {
+  "id": "Q15932964",
+  "name": "Ganzhou Metro",
+  "city": "Ganzhou",
+  "country": "People's Republic of China",
+  "lat": 25.829166666,
+  "lon": 114.933611111
+ },
+ {
+  "id": "Q56022795",
+  "name": "Guang'an Rail Transit",
+  "city": "Guang'an",
+  "country": "People's Republic of China",
+  "lat": 30.46729,
+  "lon": 106.63358
+ },
+ {
+  "id": "Q660751",
+  "name": "Guangzhou Metro",
+  "city": "Guangzhou",
+  "country": "People's Republic of China",
+  "lat": 23.108888888,
+  "lon": 113.264722222
+ },
+ {
+  "id": "Q85881440",
+  "name": "Guilin Rail Transit",
+  "city": "Guilin",
+  "country": "People's Republic of China",
+  "lat": 25.266666666,
+  "lon": 110.283333333
+ },
+ {
+  "id": "Q2688133",
+  "name": "Guiyang Metro",
+  "city": "Guiyang",
+  "country": "People's Republic of China",
+  "lat": 26.579444444,
+  "lon": 106.707777777
+ },
+ {
+  "id": "Q17028304",
+  "name": "Haikou Metro",
+  "city": "Haikou",
+  "country": "People's Republic of China",
+  "lat": 20.02,
+  "lon": 110.32
+ },
+ {
+  "id": "Q2419742",
+  "name": "Hangzhou Metro",
+  "city": "Hangzhou",
+  "country": "People's Republic of China",
+  "lat": 30.3063,
+  "lon": 120.2396
+ },
+ {
+  "id": "Q2688234",
+  "name": "Harbin Metro",
+  "city": "Harbin",
+  "country": "People's Republic of China",
+  "lat": 45.75,
+  "lon": 126.633333333
+ },
+ {
+  "id": "Q2688118",
+  "name": "Hefei Metro",
+  "city": "Hefei",
+  "country": "People's Republic of China",
+  "lat": 31.86389,
+  "lon": 117.28083
+ },
+ {
+  "id": "Q85884146",
+  "name": "Hengyang Metro",
+  "city": "Hengyang",
+  "country": "People's Republic of China",
+  "lat": 26.89676,
+  "lon": 112.58568
+ },
+ {
+  "id": "Q20688234",
+  "name": "Hohhot Metro",
+  "city": "Hohhot",
+  "country": "People's Republic of China",
+  "lat": 40.81507,
+  "lon": 111.66293
+ },
+ {
+  "id": "Q41517470",
+  "name": "Jiaxing Metro",
+  "city": "Jiaxing",
+  "country": "People's Republic of China",
+  "lat": 30.7522,
+  "lon": 120.75
+ },
+ {
+  "id": "Q16259331",
+  "name": "Jinan Metro",
+  "city": "Jinan",
+  "country": "People's Republic of China",
+  "lat": 36.666666666,
+  "lon": 116.983333333
+ },
+ {
+  "id": "Q17028075",
+  "name": "Jinhua Rail Transit",
+  "city": "Jinhua",
+  "country": "People's Republic of China",
+  "lat": 29.101453655,
+  "lon": 119.716397201
+ },
+ {
+  "id": "Q10878938",
+  "name": "Jiujiang Metro",
+  "city": "Jiujiang",
+  "country": "People's Republic of China",
+  "lat": 29.70475,
+  "lon": 116.00206
+ },
+ {
+  "id": "Q1660425",
+  "name": "Kunming Metro",
+  "city": "Kunming",
+  "country": "People's Republic of China",
+  "lat": 25.043333333,
+  "lon": 102.706111111
+ },
+ {
+  "id": "Q10893611",
+  "name": "Lanzhou Metro",
+  "city": "Lanzhou",
+  "country": "People's Republic of China",
+  "lat": 36.061666666,
+  "lon": 103.831666666
+ },
+ {
+  "id": "Q30306421",
+  "name": "Linyi Rail Transit",
+  "city": "Linyi",
+  "country": "People's Republic of China",
+  "lat": 35.10408,
+  "lon": 118.35019
+ },
+ {
+  "id": "Q11146236",
+  "name": "Luoyang Subway",
+  "city": "Luoyang",
+  "country": "People's Republic of China",
+  "lat": 34.65867,
+  "lon": 112.42447
+ },
+ {
+  "id": "Q15060407",
+  "name": "Mass Transit Railway",
+  "city": "Hong Kong",
+  "country": "People's Republic of China",
+  "lat": 22.278333333,
+  "lon": 114.158611111
+ },
+ {
+  "id": "Q14751",
+  "name": "MTR",
+  "city": "Hong Kong",
+  "country": "People's Republic of China",
+  "lat": 22.278333333,
+  "lon": 114.158611111
+ },
+ {
+  "id": "Q1058531",
+  "name": "Nanchang Metro",
+  "city": "Nanchang",
+  "country": "People's Republic of China",
+  "lat": 28.684167,
+  "lon": 115.887222
+ },
+ {
+  "id": "Q429366",
+  "name": "Nanjing Metro",
+  "city": "Nanjing",
+  "country": "People's Republic of China",
+  "lat": 32.060833333,
+  "lon": 118.778888888
+ },
+ {
+  "id": "Q10907375",
+  "name": "Nanning Rail Transit",
+  "city": "Nanning",
+  "country": "People's Republic of China",
+  "lat": 22.81918,
+  "lon": 108.31501
+ },
+ {
+  "id": "Q18110961",
+  "name": "Nantong Rail Transit",
+  "city": "Nantong",
+  "country": "People's Republic of China",
+  "lat": 31.98288,
+  "lon": 120.8873
+ },
+ {
+  "id": "Q1000022",
+  "name": "Ningbo Rail Transit",
+  "city": "Ningbo",
+  "country": "People's Republic of China",
+  "lat": 29.875,
+  "lon": 121.549166666
+ },
+ {
+  "id": "Q95975811",
+  "name": "Q95975811",
+  "city": "",
+  "country": "People's Republic of China",
+  "lat": null,
+  "lon": null
+ },
+ {
+  "id": "Q2620251",
+  "name": "Qingdao Metro",
+  "city": "Qingdao",
+  "country": "People's Republic of China",
+  "lat": 36.116666666,
+  "lon": 120.4
+ },
+ {
+  "id": "Q462201",
+  "name": "Shanghai Metro",
+  "city": "Shanghai",
+  "country": "People's Republic of China",
+  "lat": 31.166666666,
+  "lon": 121.466666666
+ },
+ {
+  "id": "Q112623104",
+  "name": "Shantou Metro",
+  "city": "Shantou",
+  "country": "People's Republic of China",
+  "lat": 23.353888888,
+  "lon": 116.682222222
+ },
+ {
+  "id": "Q20063952",
+  "name": "Shaoxing Metro",
+  "city": "Shaoxing",
+  "country": "People's Republic of China",
+  "lat": 30.00237,
+  "lon": 120.57864
+ },
+ {
+  "id": "Q646466",
+  "name": "Shenyang Metro",
+  "city": "Shenyang",
+  "country": "People's Republic of China",
+  "lat": 41.8025,
+  "lon": 123.428055555
+ },
+ {
+  "id": "Q867680",
+  "name": "Shenzhen Metro",
+  "city": "Shenzhen",
+  "country": "People's Republic of China",
+  "lat": 22.535,
+  "lon": 114.054
+ },
+ {
+  "id": "Q12267378",
+  "name": "Shijiazhuang Metro",
+  "city": "Shijiazhuang",
+  "country": "People's Republic of China",
+  "lat": 38.0425,
+  "lon": 114.51
+ },
+ {
+  "id": "Q914748",
+  "name": "Suzhou Metro",
+  "city": "Suzhou",
+  "country": "People's Republic of China",
+  "lat": 31.3,
+  "lon": 120.619444444
+ },
+ {
+  "id": "Q10941073",
+  "name": "Taiyuan Metro",
+  "city": "Taiyuan",
+  "country": "People's Republic of China",
+  "lat": 37.87326,
+  "lon": 112.54245
+ },
+ {
+  "id": "Q515817",
+  "name": "Tianjin Metro",
+  "city": "Tianjin",
+  "country": "People's Republic of China",
+  "lat": 39.146666666,
+  "lon": 117.205555555
+ },
+ {
+  "id": "Q290307",
+  "name": "Ürümqi Metro",
+  "city": "Ürümqi",
+  "country": "People's Republic of China",
+  "lat": 43.8225,
+  "lon": 87.6125
+ },
+ {
+  "id": "Q1660441",
+  "name": "Wuhan Metro",
+  "city": "Wuhan",
+  "country": "People's Republic of China",
+  "lat": 30.587222222,
+  "lon": 114.288055555
+ },
+ {
+  "id": "Q22774332",
+  "name": "Wuhu Rail Transit",
+  "city": "Wuhu",
+  "country": "People's Republic of China",
+  "lat": 31.33398,
+  "lon": 118.36223
+ },
+ {
+  "id": "Q2620237",
+  "name": "Wuxi Metro",
+  "city": "Wuxi",
+  "country": "People's Republic of China",
+  "lat": 31.566667,
+  "lon": 120.283333
+ },
+ {
+  "id": "Q555733",
+  "name": "Xi'an Metro",
+  "city": "Xi'an",
+  "country": "People's Republic of China",
+  "lat": 34.261111111,
+  "lon": 108.942222222
+ },
+ {
+  "id": "Q10911453",
+  "name": "Xiamen Metro",
+  "city": "Xiamen",
+  "country": "People's Republic of China",
+  "lat": 24.479722222,
+  "lon": 118.081944444
+ },
+ {
+  "id": "Q27667925",
+  "name": "Xining Metro",
+  "city": "Xining",
+  "country": "People's Republic of China",
+  "lat": 36.62386,
+  "lon": 101.77866
+ },
+ {
+  "id": "Q11070585",
+  "name": "Xuzhou Metro",
+  "city": "Xuzhou",
+  "country": "People's Republic of China",
+  "lat": 34.26104,
+  "lon": 117.18587
+ },
+ {
+  "id": "Q24839087",
+  "name": "Yantai Rail Transit",
+  "city": "Yantai",
+  "country": "People's Republic of China",
+  "lat": 37.464444444,
+  "lon": 121.447777777
+ },
+ {
+  "id": "Q1849075",
+  "name": "Yichang Metro",
+  "city": "Yichang",
+  "country": "People's Republic of China",
+  "lat": 30.708333,
+  "lon": 111.280278
+ },
+ {
+  "id": "Q28085784",
+  "name": "Yinchuan Metro",
+  "city": "Yinchuan",
+  "country": "People's Republic of China",
+  "lat": 38.485,
+  "lon": 106.225
+ },
+ {
+  "id": "Q1002598",
+  "name": "Zhengzhou Metro",
+  "city": "Zhengzhou",
+  "country": "People's Republic of China",
+  "lat": 34.74919,
+  "lon": 113.66051
+ },
+ {
+  "id": "Q100741946",
+  "name": "Zhuhai Metro",
+  "city": "Zhuhai",
+  "country": "People's Republic of China",
+  "lat": 22.274166666,
+  "lon": 113.571944444
+ },
+ {
+  "id": "Q5925404",
+  "name": "Huancayo Metro",
+  "city": "Huancayo",
+  "country": "Peru",
+  "lat": -12.066666666,
+  "lon": -75.216666666
+ },
+ {
+  "id": "Q139738",
+  "name": "Lima and Callao Subway",
+  "city": "Lima",
+  "country": "Peru",
+  "lat": -12.06,
+  "lon": -77.0375
+ },
+ {
+  "id": "Q65046590",
+  "name": "Cebu Light Rail Transit System",
+  "city": "Metro Cebu",
+  "country": "Philippines",
+  "lat": 10.283333333,
+  "lon": 123.9
+ },
+ {
+  "id": "Q62005801",
+  "name": "Manila Metro Rail Transit System",
+  "city": "",
+  "country": "Philippines",
+  "lat": 14.5908,
+  "lon": 120.9798
+ },
+ {
+  "id": "Q110386541",
+  "name": "metro in Kraków",
+  "city": "Kraków",
+  "country": "Poland",
+  "lat": 50.061388888,
+  "lon": 19.937222222
+ },
+ {
+  "id": "Q127627547",
+  "name": "metro in Wrocław",
+  "city": "Wrocław",
+  "country": "Poland",
+  "lat": 51.11,
+  "lon": 17.0325
+ },
+ {
+  "id": "Q320028",
+  "name": "Warsaw Metro",
+  "city": "Warsaw",
+  "country": "Poland",
+  "lat": 52.216666666,
+  "lon": 21.033333333
+ },
+ {
+  "id": "Q3333782",
+  "name": "Algarve Metrobus",
+  "city": "Faro",
+  "country": "Portugal",
+  "lat": 37.016111111,
+  "lon": -7.935
+ },
+ {
+  "id": "Q746032",
+  "name": "Lisbon Metro",
+  "city": "Lisbon",
+  "country": "Portugal",
+  "lat": 38.716666666,
+  "lon": -9.15
+ },
+ {
+  "id": "Q2390607",
+  "name": "Dublin Metro",
+  "city": "Dublin",
+  "country": "Republic of Ireland",
+  "lat": 53.349722222,
+  "lon": -6.260277777
+ },
+ {
+  "id": "Q622884",
+  "name": "Bucharest Metro",
+  "city": "Bucharest",
+  "country": "Romania",
+  "lat": 44.4,
+  "lon": 26.083333333
+ },
+ {
+  "id": "Q97196987",
+  "name": "Cluj-Napoca Metro",
+  "city": "Cluj-Napoca",
+  "country": "Romania",
+  "lat": 46.76891,
+  "lon": 23.59066
+ },
+ {
+  "id": "Q1925744",
+  "name": "Chelyabinsk Metro",
+  "city": "Chelyabinsk",
+  "country": "Russia",
+  "lat": 55.15,
+  "lon": 61.4
+ },
+ {
+  "id": "Q494079",
+  "name": "Kazan Metro",
+  "city": "Kazan",
+  "country": "Russia",
+  "lat": 55.7956,
+  "lon": 49.1061
+ },
+ {
+  "id": "Q1925723",
+  "name": "Krasnoyarsk Metro",
+  "city": "Krasnoyarsk",
+  "country": "Russia",
+  "lat": 56.008888888,
+  "lon": 92.871944444
+ },
+ {
+  "id": "Q771936",
+  "name": "Metro-2",
+  "city": "Moscow",
+  "country": "Russia",
+  "lat": 55.68805556,
+  "lon": 37.51333333
+ },
+ {
+  "id": "Q5499",
+  "name": "Moscow Metro",
+  "city": "Moscow",
+  "country": "Russia",
+  "lat": 55.7502,
+  "lon": 37.6186
+ },
+ {
+  "id": "Q333696",
+  "name": "Nizhny Novgorod Metro",
+  "city": "Nizhny Novgorod",
+  "country": "Russia",
+  "lat": 56.326944444,
+  "lon": 44.0075
+ },
+ {
+  "id": "Q272558",
+  "name": "Novosibirsk Metro",
+  "city": "Novosibirsk",
+  "country": "Russia",
+  "lat": 55.033333333,
+  "lon": 82.916666666
+ },
+ {
+  "id": "Q1757274",
+  "name": "Omsk Metro",
+  "city": "Omsk",
+  "country": "Russia",
+  "lat": 54.966666666,
+  "lon": 73.383333333
+ },
+ {
+  "id": "Q3510612",
+  "name": "Perm Metro",
+  "city": "Perm",
+  "country": "Russia",
+  "lat": 58.013888888,
+  "lon": 56.248888888
+ },
+ {
+  "id": "Q4422355",
+  "name": "Q4422355",
+  "city": "Saratov",
+  "country": "Russia",
+  "lat": 51.53,
+  "lon": 46.035
+ },
+ {
+  "id": "Q4398508",
+  "name": "Rostov Metro",
+  "city": "Rostov-on-Don",
+  "country": "Russia",
+  "lat": 47.2225,
+  "lon": 39.71
+ },
+ {
+  "id": "Q250225",
+  "name": "Saint Petersburg Metro",
+  "city": "Saint Petersburg",
+  "country": "Russia",
+  "lat": 59.95,
+  "lon": 30.316666666
+ },
+ {
+  "id": "Q2106",
+  "name": "Samara Metro",
+  "city": "Samara",
+  "country": "Russia",
+  "lat": 53.202,
+  "lon": 50.222
+ },
+ {
+  "id": "Q478887",
+  "name": "Ufa Metro",
+  "city": "Ufa",
+  "country": "Russia",
+  "lat": 54.726111111,
+  "lon": 55.9475
+ },
+ {
+  "id": "Q750441",
+  "name": "Yekaterinburg Metro",
+  "city": "Yekaterinburg",
+  "country": "Russia",
+  "lat": 56.83543,
+  "lon": 60.61283
+ },
+ {
+  "id": "Q24088928",
+  "name": "Dammam Metro",
+  "city": "Dammam Metropolitan Area",
+  "country": "Saudi Arabia",
+  "lat": 26.43333333,
+  "lon": 50.1
+ },
+ {
+  "id": "Q4291982",
+  "name": "Jeddah metro",
+  "city": "Jeddah",
+  "country": "Saudi Arabia",
+  "lat": 21.529166666,
+  "lon": 39.161111111
+ },
+ {
+  "id": "Q1809993",
+  "name": "Mecca Metro",
+  "city": "Mecca",
+  "country": "Saudi Arabia",
+  "lat": 21.4225,
+  "lon": 39.826111111
+ },
+ {
+  "id": "Q19860305",
+  "name": "Medina Metro",
+  "city": "Medina",
+  "country": "Saudi Arabia",
+  "lat": 24.47,
+  "lon": 39.61
+ },
+ {
+  "id": "Q137569308",
+  "name": "Qiddiya high-speed rail",
+  "city": "Riyadh",
+  "country": "Saudi Arabia",
+  "lat": 24.638333333,
+  "lon": 46.715
+ },
+ {
+  "id": "Q3855748",
+  "name": "Riyadh Metro",
+  "city": "Riyadh",
+  "country": "Saudi Arabia",
+  "lat": 24.638333333,
+  "lon": 46.715
+ },
+ {
+  "id": "Q1277337",
+  "name": "Belgrade Metro",
+  "city": "Belgrade",
+  "country": "Serbia",
+  "lat": 44.817777777,
+  "lon": 20.456944444
+ },
+ {
+  "id": "Q40176",
+  "name": "Mass Rapid Transit",
+  "city": "Singapore",
+  "country": "Singapore",
+  "lat": 1.3,
+  "lon": 103.8
+ },
+ {
+  "id": "Q12041084",
+  "name": "Bratislava Metro",
+  "city": "Bratislava",
+  "country": "Slovakia",
+  "lat": 48.1516988,
+  "lon": 17.1093063
+ },
+ {
+  "id": "Q51972",
+  "name": "Busan Metro",
+  "city": "Busan",
+  "country": "South Korea",
+  "lat": 35.18,
+  "lon": 129.075
+ },
+ {
+  "id": "Q49458",
+  "name": "Daegu Metropolitan Subway",
+  "city": "Daegu",
+  "country": "South Korea",
+  "lat": 35.871666666,
+  "lon": 128.601666666
+ },
+ {
+  "id": "Q624200",
+  "name": "Daejeon Metro",
+  "city": "Daejeon",
+  "country": "South Korea",
+  "lat": 36.35,
+  "lon": 127.385
+ },
+ {
+  "id": "Q495335",
+  "name": "Gwangju Metro",
+  "city": "Gwangju",
+  "country": "South Korea",
+  "lat": 35.166666666,
+  "lon": 126.916666666
+ },
+ {
+  "id": "Q495149",
+  "name": "Incheon Subway",
+  "city": "Incheon",
+  "country": "South Korea",
+  "lat": 37.463888888,
+  "lon": 126.648611111
+ },
+ {
+  "id": "Q16950",
+  "name": "Seoul Metropolitan Subway",
+  "city": "Seoul",
+  "country": "South Korea",
+  "lat": 37.56,
+  "lon": 126.99
+ },
+ {
+  "id": "Q625670",
+  "name": "Seoul Subway",
+  "city": "Seoul",
+  "country": "South Korea",
+  "lat": 37.56,
+  "lon": 126.99
+ },
+ {
+  "id": "Q237189",
+  "name": "Barcelona Metro",
+  "city": "Barcelona",
+  "country": "Spain",
+  "lat": 41.394,
+  "lon": 2.14418
+ },
+ {
+  "id": "Q191987",
+  "name": "Madrid Metro",
+  "city": "Community of Madrid",
+  "country": "Spain",
+  "lat": 40.42526,
+  "lon": -3.69063
+ },
+ {
+  "id": "Q325309",
+  "name": "Metro Bilbao",
+  "city": "Biscay",
+  "country": "Spain",
+  "lat": 43.2627,
+  "lon": -2.9354
+ },
+ {
+  "id": "Q10897142",
+  "name": "MetroEste",
+  "city": "",
+  "country": "Spain",
+  "lat": null,
+  "lon": null
+ },
+ {
+  "id": "Q5692269",
+  "name": "MetroSur",
+  "city": "",
+  "country": "Spain",
+  "lat": null,
+  "lon": null
+ },
+ {
+  "id": "Q511171",
+  "name": "Metrovalencia",
+  "city": "Valencia",
+  "country": "Spain",
+  "lat": 39.47,
+  "lon": -0.376388888
+ },
+ {
+  "id": "Q1130284",
+  "name": "Palma Metro",
+  "city": "Palma de Mallorca",
+  "country": "Spain",
+  "lat": 39.5764,
+  "lon": 2.6548
+ },
+ {
+  "id": "Q309023",
+  "name": "Seville Metro",
+  "city": "Seville",
+  "country": "Spain",
+  "lat": 37.378611111,
+  "lon": -5.979444444
+ },
+ {
+  "id": "Q272926",
+  "name": "Stockholm Metro",
+  "city": "Stockholm County",
+  "country": "Sweden",
+  "lat": 59.333333333,
+  "lon": 18.05
+ },
+ {
+  "id": "Q688268",
+  "name": "Lausanne Metro",
+  "city": "Lausanne",
+  "country": "Switzerland",
+  "lat": 46.533333333,
+  "lon": 6.633333333
+ },
+ {
+  "id": "Q700041",
+  "name": "Kaohsiung Metro",
+  "city": "Kaohsiung",
+  "country": "Taiwan",
+  "lat": 22.62472,
+  "lon": 120.30139
+ },
+ {
+  "id": "Q7684358",
+  "name": "Taoyuan Metro",
+  "city": "Taoyuan",
+  "country": "Taiwan",
+  "lat": 24.991278,
+  "lon": 121.314328
+ },
+ {
+  "id": "Q131751111",
+  "name": "Dushanbe Metro",
+  "city": "Dushanbe",
+  "country": "Tajikistan",
+  "lat": 38.573055555,
+  "lon": 68.786388888
+ },
+ {
+  "id": "Q806501",
+  "name": "BTS Skytrain",
+  "city": "Bangkok",
+  "country": "Thailand",
+  "lat": 13.802583,
+  "lon": 100.553833
+ },
+ {
+  "id": "Q15576653",
+  "name": "Lavalin Skytrain",
+  "city": "Bangkok",
+  "country": "Thailand",
+  "lat": 13.75,
+  "lon": 100.516666666
+ },
+ {
+  "id": "Q806485",
+  "name": "MRT",
+  "city": "Bangkok",
+  "country": "Thailand",
+  "lat": 13.75,
+  "lon": 100.516666666
+ },
+ {
+  "id": "Q1577356",
+  "name": "Adana Metro",
+  "city": "Adana",
+  "country": "Turkey",
+  "lat": 37.05305556,
+  "lon": 35.25722222
+ },
+ {
+  "id": "Q748402",
+  "name": "Ankara Metro",
+  "city": "Ankara Province",
+  "country": "Turkey",
+  "lat": 39.92647933,
+  "lon": 32.856065914
+ },
+ {
+  "id": "Q124745048",
+  "name": "Gaziantep Metro",
+  "city": "Gaziantep Province",
+  "country": "Turkey",
+  "lat": 37.08333,
+  "lon": 37.33333
+ },
+ {
+  "id": "Q498172",
+  "name": "Istanbul Metro",
+  "city": "Istanbul Province",
+  "country": "Turkey",
+  "lat": 41.01,
+  "lon": 28.960277777
+ },
+ {
+  "id": "Q1503686",
+  "name": "İzmir Metro",
+  "city": "İzmir Province",
+  "country": "Turkey",
+  "lat": 38.405666666,
+  "lon": 27.120722222
+ },
+ {
+  "id": "Q115266458",
+  "name": "Kocaeli Metro",
+  "city": "Kocaeli Province",
+  "country": "Turkey",
+  "lat": 40.764444444,
+  "lon": 29.945
+ },
+ {
+  "id": "Q85774877",
+  "name": "Konya Metro",
+  "city": "Konya",
+  "country": "Turkey",
+  "lat": 37.847054,
+  "lon": 32.5161
+ },
+ {
+  "id": "Q6102124",
+  "name": "Mersin Metro",
+  "city": "Mersin",
+  "country": "Turkey",
+  "lat": 36.8,
+  "lon": 34.616666666
+ },
+ {
+  "id": "Q219374",
+  "name": "Dnipro Metro",
+  "city": "Dnipro",
+  "country": "Ukraine",
+  "lat": 48.4675,
+  "lon": 35.04
+ },
+ {
+  "id": "Q673320",
+  "name": "Kharkiv Metro",
+  "city": "Kharkiv",
+  "country": "Ukraine",
+  "lat": 49.9925,
+  "lon": 36.231111111
+ },
+ {
+  "id": "Q215871",
+  "name": "Kyiv Metro",
+  "city": "Kyiv",
+  "country": "Ukraine",
+  "lat": 50.45,
+  "lon": 30.523611111
+ },
+ {
+  "id": "Q334960",
+  "name": "Abu Dhabi Metro",
+  "city": "Abu Dhabi",
+  "country": "United Arab Emirates",
+  "lat": 24.451111111,
+  "lon": 54.396944444
+ },
+ {
+  "id": "Q135004990",
+  "name": "Sharjah Metro",
+  "city": "Sharjah",
+  "country": "United Arab Emirates",
+  "lat": 25.3375,
+  "lon": 55.411944444
+ },
+ {
+  "id": "Q506290",
+  "name": "Glasgow Subway",
+  "city": "Glasgow City",
+  "country": "United Kingdom",
+  "lat": 55.8616,
+  "lon": -4.2832
+ },
+ {
+  "id": "Q138197928",
+  "name": "Hertfordshire Essex Rapid Transit",
+  "city": "Hertfordshire",
+  "country": "United Kingdom",
+  "lat": 51.829446229,
+  "lon": -0.218293182
+ },
+ {
+  "id": "Q20075",
+  "name": "London Underground",
+  "city": "Greater London",
+  "country": "United Kingdom",
+  "lat": 51.49277778,
+  "lon": -0.10083333
+ },
+ {
+  "id": "Q18204896",
+  "name": "Night Tube",
+  "city": "Greater London",
+  "country": "United Kingdom",
+  "lat": 51.52,
+  "lon": -0.1
+ },
+ {
+  "id": "Q805751",
+  "name": "Baltimore Metro SubwayLink",
+  "city": "Baltimore",
+  "country": "United States",
+  "lat": 39.286388888,
+  "lon": -76.615
+ },
+ {
+  "id": "Q610120",
+  "name": "Bay Area Rapid Transit",
+  "city": "California",
+  "country": "United States",
+  "lat": 37.7868,
+  "lon": -122.4023
+ },
+ {
+  "id": "Q379184",
+  "name": "Beach Pneumatic Transit",
+  "city": "New York City",
+  "country": "United States",
+  "lat": 40.71332,
+  "lon": -74.00701
+ },
+ {
+  "id": "Q820880",
+  "name": "Chicago \"L\"",
+  "city": "Chicago",
+  "country": "United States",
+  "lat": 41.85003,
+  "lon": -87.65005
+ },
+ {
+  "id": "Q131557217",
+  "name": "Davis-Salt Lake City Community Connector",
+  "city": "Davis County",
+  "country": "United States",
+  "lat": 41.01,
+  "lon": -112.12
+ },
+ {
+  "id": "Q65063265",
+  "name": "Detroit-Superior underground subway",
+  "city": "",
+  "country": "United States",
+  "lat": null,
+  "lon": null
+ },
+ {
+  "id": "Q935072",
+  "name": "Las Vegas Monorail",
+  "city": "Paradise",
+  "country": "United States",
+  "lat": 36.1024,
+  "lon": -115.1677
+ },
+ {
+  "id": "Q1339558",
+  "name": "Los Angeles Metro Rail",
+  "city": "Los Angeles",
+  "country": "United States",
+  "lat": 34.05223,
+  "lon": -118.24368
+ },
+ {
+  "id": "Q6714497",
+  "name": "MARTA rail",
+  "city": "Atlanta",
+  "country": "United States",
+  "lat": 33.756944444,
+  "lon": -84.390277777
+ },
+ {
+  "id": "Q15831678",
+  "name": "MBTA subway",
+  "city": "Massachusetts",
+  "country": "United States",
+  "lat": 42.3552,
+  "lon": -71.0588
+ },
+ {
+  "id": "Q11240464",
+  "name": "MetroMoves",
+  "city": "Cincinnati",
+  "country": "United States",
+  "lat": 39.1,
+  "lon": -84.5125
+ },
+ {
+  "id": "Q1926608",
+  "name": "Miami Metrorail",
+  "city": "Miami-Dade County",
+  "country": "United States",
+  "lat": 25.774167,
+  "lon": -80.193611
+ },
+ {
+  "id": "Q7733",
+  "name": "New York City Subway",
+  "city": "New York City",
+  "country": "United States",
+  "lat": 40.7,
+  "lon": -74
+ },
+ {
+  "id": "Q1055811",
+  "name": "Port Authority Trans-Hudson",
+  "city": "Manhattan",
+  "country": "United States",
+  "lat": 40.731316666,
+  "lon": -74.059330555
+ },
+ {
+  "id": "Q3333794",
+  "name": "Rochester Subway",
+  "city": "Rochester",
+  "country": "United States",
+  "lat": 43.165555555,
+  "lon": -77.611388888
+ },
+ {
+  "id": "Q2538049",
+  "name": "RTA Rapid Transit",
+  "city": "Cuyahoga County",
+  "country": "United States",
+  "lat": 41.482222222,
+  "lon": -81.669722222
+ },
+ {
+  "id": "Q11158637",
+  "name": "SEPTA Metro",
+  "city": "Philadelphia",
+  "country": "United States",
+  "lat": 39.952777777,
+  "lon": -75.163611111
+ },
+ {
+  "id": "Q23016791",
+  "name": "Skyline",
+  "city": "Honolulu County",
+  "country": "United States",
+  "lat": 21.466666666,
+  "lon": -157.966666666
+ },
+ {
+  "id": "Q1273068",
+  "name": "Staten Island Railway",
+  "city": "Staten Island",
+  "country": "United States",
+  "lat": 40.56172,
+  "lon": -74.13044
+ },
+ {
+  "id": "Q1577126",
+  "name": "Tren Urbano",
+  "city": "San Juan",
+  "country": "United States",
+  "lat": 18.39055,
+  "lon": -66.10618
+ },
+ {
+  "id": "Q171221",
+  "name": "Washington Metro",
+  "city": "Washington, D.C.",
+  "country": "United States",
+  "lat": 38.899055555,
+  "lon": -77.028944444
+ },
+ {
+  "id": "Q10329249",
+  "name": "Q10329249",
+  "city": "Montevideo",
+  "country": "Uruguay",
+  "lat": -34.905916666,
+  "lon": -56.191311111
+ },
+ {
+  "id": "Q491886",
+  "name": "Tashkent Metro",
+  "city": "Tashkent",
+  "country": "Uzbekistan",
+  "lat": 41.311111111,
+  "lon": 69.279722222
+ },
+ {
+  "id": "Q1363954",
+  "name": "Caracas Metro",
+  "city": "Caracas",
+  "country": "Venezuela",
+  "lat": 10.5,
+  "lon": -66.933333333
+ },
+ {
+  "id": "Q5614153",
+  "name": "Guarenas / Guatire Metro",
+  "city": "Guarenas",
+  "country": "Venezuela",
+  "lat": 10.473888888,
+  "lon": -66.538333333
+ },
+ {
+  "id": "Q613580",
+  "name": "Los Teques Metro",
+  "city": "Los Teques",
+  "country": "Venezuela",
+  "lat": 10.341111111,
+  "lon": -67.040555555
+ },
+ {
+  "id": "Q9032069",
+  "name": "Maracay Metro",
+  "city": "",
+  "country": "Venezuela",
+  "lat": null,
+  "lon": null
+ },
+ {
+  "id": "Q1934701",
+  "name": "Hanoi Metro",
+  "city": "Hanoi",
+  "country": "Vietnam",
+  "lat": 21.0245,
+  "lon": 105.84117
+ },
+ {
+  "id": "Q2198304",
+  "name": "Ho Chi Minh City Metro",
+  "city": "Ho Chi Minh City",
+  "country": "Vietnam",
+  "lat": 10.775555555,
+  "lon": 106.701944444
+ },
+ {
+  "id": "Q85766917",
+  "name": "Ho Chi Minh City Metro",
+  "city": "Ho Chi Minh City",
+  "country": "Vietnam",
+  "lat": 10.775555555,
+  "lon": 106.701944444
+ }
+]

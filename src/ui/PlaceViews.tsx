@@ -2,21 +2,22 @@
 // and big and draggable in the full-size window (`interactive`).
 //   MapView   — the NMS map in one of four modes (Street, Night, Satellite, Terrain), with the Globe's locator (and a pin) on the exact spot, the border of an
 //               administrative area in the accent colour and the line of a road laid over it (core/geo.ts has the tile arithmetic). Dragging moves the picture without
-//               drawing it again: it is drawn bigger than the window and drawn again only when the window nears its edge.
+//               drawing it again: the picture is a grid of small canvases (mapScene.ts); a drag moves the grid and only the chunks that come into view are drawn.
 //   GlobeView — the NMS globe in the same four modes: coastlines, borders, rivers, lakes, mountains and names, no street data.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { MAX_ZOOM, clamp, fromPixel, placeLabel, toPixel, unproject, wrapLon, zoomFor, type Place } from '../core/geo';
 import { getLang, tr } from '../i18n';
 import { useStore } from '../state/store';
 import { drawGlobe, type GlobeFacing } from '../nms/globe';
-import { renderGeometry, renderLabels, sceneOrigin, type MapOpts, type MapStatus, type Rect } from '../nms/render';
-import { drawLocator, drawPlaceLines, LOCATOR } from '../nms/overlay';
+import type { MapOpts, MapStatus } from '../nms/render';
+import { MapScene } from './mapScene';
+import { drawLocator, LOCATOR } from '../nms/overlay';
 import { isReducedMotion } from './motion';
 import { onFontLoad } from '../nms/fonts';
 import { onRasterLoad } from '../nms/raster';
 import { isMode, type Mode } from '../nms/style';
-import { dataZoom, onTileLoad } from '../nms/tiles';
-import { drawTransit, onTransitLoad, transitView } from '../nms/transit';
+import { onTileLoad } from '../nms/tiles';
+import { onTransitLoad } from '../nms/transit';
 import { onOnlineChange } from '../nms/online';
 import { Icon } from './icons';
 
@@ -63,12 +64,14 @@ interface MapState { lat: number; lon: number; z: number }
 const fontOf = (el: HTMLElement | null) => (el ? getComputedStyle(el).fontFamily : '') || 'sans-serif';
 const dprNow = () => Math.min(2, (typeof window !== 'undefined' && window.devicePixelRatio) || 1);
 
-/** How far past the edge of the window the picture of an interactive map is drawn. Dragging only moves that picture (the browser does it, with no drawing at all); it is drawn
- *  again, once, when the window is about to reach its edge. The bigger the margin, the rarer the drawing, the more it costs: a fifth of the window, kept under 12 million pixels. */
-function scenePad(w: number, h: number, dpr: number): number {
-  let pad = Math.round(Math.min(220, Math.max(48, Math.min(w, h) * 0.22)));
-  while (pad > 24 && (w + 2 * pad) * (h + 2 * pad) * dpr * dpr > 12e6) pad -= 12;
-  return pad;
+/** The zoom at which a place fits, with the view centred on the place's own point (the pin): the box that has to fit is the place's box mirrored about the pin, so a place whose pin is
+ *  not in the middle of its box (a road, a country with an overseas territory) is still wholly in view. For a place whose pin is the middle of its box this is the plain fit. */
+function homeZoom(place: Place, fit: boolean, zoom: number, w: number, h: number): number {
+  const b = place.bbox;
+  const dLat = Math.min(85, Math.max(Math.abs(b[0] - place.lat), Math.abs(b[2] - place.lat)));
+  const dLon = Math.min(180, Math.max(Math.abs(b[1] - place.lon), Math.abs(b[3] - place.lon)));
+  const box: [number, number, number, number] = [place.lat - dLat, place.lon - dLon, place.lat + dLat, place.lon + dLon];
+  return zoomFor({ ...place, bbox: box }, fit, zoom, w, h);
 }
 
 export function MapView({ place, fit = true, zoom = 16, marker = true, style = 'dark', interactive = false, mode: modeProp = 'street', labels = true, transit = true }: MapProps) {
@@ -77,187 +80,49 @@ export function MapView({ place, fit = true, zoom = 16, marker = true, style = '
   const mode: Mode = isMode(modeProp) ? modeProp : 'street';
   const light = (mode === 'street' && style === 'light') || mode === 'terrain';
   const sized = size.w > 0 && size.h > 0;
+  // By default the view is centred on the locator pin: the place's own point, whatever the place is (a city, a road, a station).
   const home = useMemo<MapState | null>(() => {
     if (!place || !sized) return null;
-    const b = place.bbox;
-    const centre = place.outline || place.lines ? { lat: (b[0] + b[2]) / 2, lon: (b[1] + b[3]) / 2 } : place;
-    return { lat: centre.lat, lon: centre.lon, z: zoomFor(place, fit, zoom, size.w, size.h) };
+    return { lat: place.lat, lon: place.lon, z: homeZoom(place, fit, zoom, size.w, size.h) };
   }, [place, fit, zoom, sized, size.w, size.h]);
   const [moved, setMoved] = useState<{ home: MapState | null; v: MapState } | null>(null);
   const v = moved && moved.home === home ? moved.v : home; // a new place (or setting) puts the view back on it
   const set = (n: MapState) => setMoved({ home, v: n });
   const drag = useRef<{ x: number; y: number; px: number; py: number; z: number; moved: boolean } | null>(null);
   const pan = useRef<HTMLDivElement>(null);
-  const cv = useRef<HTMLCanvasElement>(null);
+  const layersEl = useRef<HTMLDivElement>(null);
   const mk = useRef<HTMLCanvasElement>(null);
   const [status, setStatus] = useState<MapStatus>({ busy: false, failed: false, credit: '' });
   // the setting “Show online map services”, and whether the metro lines of the view could not be had (every mirror failed, or none gave their geometry)
   const online = useStore((s) => s.settings.onlineMaps !== false);
   const [transitDown, setTransitDown] = useState(false);
 
-  // The view being looked at. While a finger or the mouse drags, it runs ahead of React: nothing but the position of the picture changes, so a drag costs no render at all.
+  // The view being looked at. While a finger or the mouse drags, it runs ahead of React: nothing but the position of the layers changes, so a drag costs no render at all.
   const cur = useRef<MapState | null>(v);
   if (!drag.current) cur.current = v;
-  // What is painted on the canvas: its zoom and the world pixel of its top-left corner.
-  const scene = useRef<{ z: number; ox: number; oy: number } | null>(null);
-  const pad = interactive && sized ? scenePad(size.w, size.h, dprNow()) : 0;
-  const sw = size.w + 2 * pad, sh = size.h + 2 * pad;
 
-  // NMS draws the picture in two layers: the ground (streets, buildings, water, imagery) on one canvas and the names, the border and the road of the place on another one on top.
-  // The ground keeps its pixels: a drag shifts them and draws only the strip that has come into view, a tile that arrives is drawn in its own place, and nothing else is drawn
-  // again. The names are laid out again each time, because what fits beside what depends on the whole view.
-  const visible = useVisible(ref, () => { dirtyAll.current = true; schedule(); });
-  const lv = useRef<HTMLCanvasElement>(null);
-  /** What the ground canvas shows: the settings it was drawn with, its zoom and the world pixel of its top-left corner, and the view it was drawn for. */
-  const ground = useRef<{ key: string; z: number; ox: number; oy: number; view: MapState; opts: MapOpts; sw: number; sh: number } | null>(null);
-  /** Places of the ground to draw again (world pixels at the zoom of the ground), or all of it. */
-  const dirty = useRef<{ x0: number; y0: number; x1: number; y1: number }[]>([]);
-  const dirtyAll = useRef(true);
-  const lastLabels = useRef(0);
-  /** Blocks of the picture (canvas pixels) that are still to be drawn: a strip a drag has uncovered, or the place of a tile that has arrived, is cut into small blocks and drawn a few per frame,
-   *  the ones nearest the window first, so that no single frame has to draw a whole strip of buildings. */
-  const pending = useRef<Rect[]>([]);
-  const drainer = useRef(0);
-  const batchN = useRef(2);
-  const lastDrain = useRef(0);
-  const labelFrame = useRef(0);
-  const labelTimer = useRef(0);
-  const labelScene = useRef<{ ox: number; oy: number } | null>(null);
-  const failedRef = useRef(false);
-  const paint = useRef<() => void>(() => undefined);
-  /** The part of a rectangle, cut into blocks of about 96 px (their edges on whole device pixels, so that blocks next to each other leave no seam). */
-  const blocksOf = (r: Rect, d: number, out: Rect[]) => {
-    const x0 = Math.max(0, r.x0), y0 = Math.max(0, r.y0), x1 = Math.min(sw, r.x1), y1 = Math.min(sh, r.y1);
-    if (x1 - x0 < 1 / d || y1 - y0 < 1 / d) return;
-    const nx = Math.max(1, Math.round((x1 - x0) / 96)), ny = Math.max(1, Math.round((y1 - y0) / 96));
-    const edge = (a: number, b: number, i: number, n: number) => (i === 0 ? a : i === n ? b : Math.round((a + ((b - a) * i) / n) * d) / d);
-    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) out.push({ x0: edge(x0, x1, i, nx), x1: edge(x0, x1, i + 1, nx), y0: edge(y0, y1, j, ny), y1: edge(y0, y1, j + 1, ny) });
-  };
-  /** The next few blocks to draw: the ones nearest the middle of the window now. */
-  const takeBatch = (): Rect[] => {
-    const gr = ground.current, c0 = cur.current;
-    if (!gr || !c0) return [];
-    const C = toPixel(c0.lat, c0.lon, gr.z), fx = C.x - gr.ox, fy = C.y - gr.oy;
-    const dist = (r: Rect) => Math.hypot((r.x0 + r.x1) / 2 - fx, (r.y0 + r.y1) / 2 - fy);
-    pending.current.sort((p, q) => dist(p) - dist(q));
-    return pending.current.splice(0, batchN.current);
-  };
-  const drain = () => {
-    drainer.current = 0;
-    const gr = ground.current, c = cv.current;
-    if (!gr || !c || !pending.current.length) return;
-    if (!visible.current) { pending.current = []; dirtyAll.current = true; return; }
-    const now = performance.now(), dt = now - lastDrain.current;
-    lastDrain.current = now;
-    // as many blocks a frame as the frames can stand: more while they are quick, fewer when they are slow
-    batchN.current = dt < 17.5 ? Math.min(batchN.current + 1, 10) : dt >= 19 ? 1 : batchN.current;
-    try { renderGeometry(c, gr.sw, gr.sh, gr.view, gr.opts, takeBatch()); } catch { pending.current = []; }
-    if (pending.current.length) drainer.current = requestAnimationFrame(drain);
-  };
-  /** The names, the border of the place and the metro lines, laid out for the view the ground was drawn for. */
-  const labelsPass = useRef<() => void>(() => undefined);
-  labelsPass.current = () => {
-    if (labelFrame.current) { cancelAnimationFrame(labelFrame.current); labelFrame.current = 0; }
-    if (labelTimer.current) { clearTimeout(labelTimer.current); labelTimer.current = 0; }
-    const l = lv.current, gr = ground.current;
-    if (!l || !gr) return;
-    const d = gr.opts.dpr, light2 = gr.opts.light;
-    let down = false;
-    try {
-      renderLabels(l, gr.sw, gr.sh, gr.view, gr.opts, true, transit ? (g3, f3) => { const tv = transitView(f3.z, f3.ox, f3.oy, f3.w, f3.h); down = tv.failed; drawTransit(g3, tv.segs, f3, light2); } : undefined);
-      setTransitDown((p) => (p === down ? p : down));
-      const g = place && !failedRef.current ? l.getContext('2d') : null;
-      if (g && place) { g.setTransform(d, 0, 0, d, 0, 0); try { drawPlaceLines(g, place, { W: 256 * 2 ** gr.z, ox: gr.ox, oy: gr.oy, w: gr.sw, h: gr.sh }, light); } catch { /* the map stays without its border */ } }
-    } catch { /* a canvas that cannot draw leaves the locator in place */ }
-    labelScene.current = { ox: gr.ox, oy: gr.oy };
-    l.style.transform = '';
-    lastLabels.current = performance.now();
-  };
-  /** Lays the names out again at most a few times a second: what fits beside what is measured anew every time, and a map that is scrolling, dragging or receiving tiles
-   *  must not pay for that measurement on every frame. The trailing timer makes sure that the last change always lands. */
-  const scheduleLabels = () => {
-    if (labelFrame.current || labelTimer.current) return;
-    const wait = 150 - (performance.now() - lastLabels.current);
-    if (wait <= 0) labelFrame.current = requestAnimationFrame(() => labelsPass.current());
-    else labelTimer.current = window.setTimeout(() => { labelTimer.current = 0; scheduleLabels(); }, wait);
-  };
-  paint.current = () => {
-    const c = cv.current, l = lv.current, v0 = cur.current;
-    if (!c || !l || !v0 || !sized || !visible.current) return;
-    const d = dprNow();
-    const opts: MapOpts = { mode, lang, labels, light: style === 'light', font: fontOf(ref.current), dpr: d };
-    const key = `${mode}|${lang}|${style}|${labels}|${sw}x${sh}|${d}`;
-    const t0 = performance.now();
-    const view: MapState = { lat: v0.lat, lon: v0.lon, z: v0.z };
-    const { ox, oy } = sceneOrigin(v0, sw, sh);
-    const gr = ground.current;
-    let regions: Rect[] | null = null;
-    if (gr && !dirtyAll.current && gr.key === key && gr.z === v0.z) {
-      const dx = gr.ox - ox, dy = gr.oy - oy;
-      regions = [];
-      if (dx || dy) {
-        const g2 = c.getContext('2d');
-        if (Math.abs(dx) >= sw || Math.abs(dy) >= sh || !g2 || !Number.isInteger(dx * d) || !Number.isInteger(dy * d)) regions = null;
-        else {
-          // the picture moves with the view: its pixels are shifted, and only the strips that were not there are drawn
-          g2.save(); g2.setTransform(1, 0, 0, 1, 0, 0); g2.globalCompositeOperation = 'copy'; g2.drawImage(c, dx * d, dy * d); g2.restore();
-          // the blocks that are still to be drawn move with the picture
-          pending.current = pending.current.map((r) => ({ x0: r.x0 + dx, y0: r.y0 + dy, x1: r.x1 + dx, y1: r.y1 + dy })).filter((r) => r.x1 > 0 && r.y1 > 0 && r.x0 < sw && r.y0 < sh);
-          if (dx > 0) regions.push({ x0: 0, y0: 0, x1: dx, y1: sh }); else if (dx < 0) regions.push({ x0: sw + dx, y0: 0, x1: sw, y1: sh });
-          if (dy > 0) regions.push({ x0: 0, y0: 0, x1: sw, y1: dy }); else if (dy < 0) regions.push({ x0: 0, y0: sh + dy, x1: sw, y1: sh });
-        }
-      }
-      // tiles that arrived and have not been drawn yet
-      if (regions) for (const q of dirty.current) regions.push({ x0: q.x0 - ox, y0: q.y0 - oy, x1: q.x1 - ox, y1: q.y1 - oy });
-    }
-    dirty.current = [];
-    const full = regions === null;
-    let st: MapStatus;
-    ground.current = { key, z: v0.z, ox, oy, view, opts, sw, sh };
-    // The canvas starts at the browser's default size: size it before the first draw, so that even the first picture goes on block by block instead of one frame drawing all of it.
-    if (c.width !== Math.round(sw * d) || c.height !== Math.round(sh * d)) { c.width = Math.round(sw * d); c.height = Math.round(sh * d); }
-    try {
-      let batch: Rect[];
-      if (regions) { const blocks: Rect[] = []; for (const r of regions) blocksOf(r, d, blocks); pending.current.push(...blocks); batch = takeBatch(); }
-      else {
-        // the whole picture, cut into blocks: a frame draws a few of them, the middle of the window first, so that no single frame has to draw a whole map at once
-        pending.current = [];
-        blocksOf({ x0: 0, y0: 0, x1: sw, y1: sh }, d, pending.current);
-        batch = takeBatch();
-      }
-      st = renderGeometry(c, sw, sh, view, opts, batch);
-    } catch { st = { busy: false, failed: true, credit: '' }; } // a canvas that cannot draw leaves the locator in place
-    failedRef.current = st.failed;
-    dirtyAll.current = false;
-    scene.current = { z: v0.z, ox, oy };
-    if (pending.current.length && !drainer.current) drainer.current = requestAnimationFrame(drain);
-    if (full || !labelScene.current) labelsPass.current();
-    else {
-      // the names follow in a moment; until then the old ones are held where they belong
-      const ls = labelScene.current;
-      l.style.transform = ls.ox !== ox || ls.oy !== oy ? `translate(${ls.ox - ox}px,${ls.oy - oy}px)` : '';
-      // while a drag runs the whole layer moves with the picture: the names are laid out again when it ends, not on every strip it uncovers
-      if (!drag.current) scheduleLabels();
-    }
-    const perf = (globalThis as { __nmsPerf?: number[] }).__nmsPerf;
-    if (perf) perf.push(performance.now() - t0);
-    setStatus((p) => (p.busy === st.busy && p.credit === st.credit && p.failed === st.failed ? p : st));
-    placeLocator();
-    shift();
-  };
+  // NMS draws the picture as a grid of small canvases (see mapScene.ts): a drag moves the grid, and what comes into view is drawn chunk by chunk.
+  const scene = useRef<MapScene | null>(null);
+  const raf = useRef(0);
+  const wake = useRef(0);
+  const font = useRef('');
+  const tickRef = useRef<() => void>(() => undefined);
+  const request = useCallback(() => { if (!raf.current) raf.current = requestAnimationFrame(() => tickRef.current()); }, []);
+  const visible = useVisible(ref, request);
+
   /** The locator rests on the spot of the place, in the picture. */
   const placeLocator = () => {
-    const m = mk.current, s = scene.current;
+    const m = mk.current, s = scene.current, c0 = cur.current;
     if (!m) return;
-    if (!place || !marker || !s) { m.style.display = 'none'; return; }
+    if (!place || !marker || !s || !c0 || !sized) { m.style.display = 'none'; return; }
     const d = dprNow();
     if (m.width !== Math.round(LOCATOR.w * d)) { m.width = Math.round(LOCATOR.w * d); m.height = Math.round(LOCATOR.h * d); }
-    const p = toPixel(place.lat, place.lon, s.z), Wd = 256 * 2 ** s.z;
-    let x = p.x - s.ox;
-    while (x < sw / 2 - Wd / 2) x += Wd;
-    while (x > sw / 2 + Wd / 2) x -= Wd;
+    const p = toPixel(place.lat, place.lon, c0.z), Wd = 256 * 2 ** c0.z;
+    let x = p.x - s.vx;
+    while (x < size.w / 2 - Wd / 2) x += Wd;
+    while (x > size.w / 2 + Wd / 2) x -= Wd;
     m.style.display = '';
-    m.style.left = `${x - LOCATOR.ax}px`; m.style.top = `${p.y - s.oy - LOCATOR.ay}px`;
+    m.style.left = `${Math.round((x - LOCATOR.ax) * d) / d}px`; m.style.top = `${Math.round((p.y - s.vy - LOCATOR.ay) * d) / d}px`;
     drawMk(performance.now());
   };
   const drawMk = (t: number) => {
@@ -269,53 +134,51 @@ export function MapView({ place, fit = true, zoom = 16, marker = true, style = '
   };
   const drawMkRef = useRef(drawMk);
   drawMkRef.current = drawMk;
-  /** Moves the picture to where the view is now (a whole number of device pixels); returns how far from its place it is. */
-  const shift = (): number => {
-    const s = scene.current, v0 = cur.current, p = pan.current;
-    if (!s || !v0 || !p || v0.z !== s.z) return 0;
-    const C = toPixel(v0.lat, v0.lon, s.z), d = dprNow();
-    const dx = Math.round((s.ox + sw / 2 - C.x) * d) / d, dy = Math.round((s.oy + sh / 2 - C.y) * d) / d;
-    p.style.transform = dx || dy ? `translate3d(${dx}px,${dy}px,0)` : '';
-    return Math.max(Math.abs(dx), Math.abs(dy));
+
+  tickRef.current = () => {
+    raf.current = 0;
+    const s = scene.current, v0 = cur.current;
+    if (!s || !v0 || !sized || !visible.current) return;
+    if (!font.current) font.current = fontOf(ref.current);
+    const opts: MapOpts = { mode, lang, labels, light: style === 'light', font: font.current, dpr: dprNow() };
+    s.setView(v0, size.w, size.h, { opts, lightUi: light, place, transit, margin: interactive ? 128 : 0 });
+    const r = s.step(performance.now());
+    placeLocator();
+    if (r.more) request();
+    else if (r.wake) { clearTimeout(wake.current); wake.current = window.setTimeout(request, r.wake); }
   };
-  const frame = useRef(0);
-  const lastPaint = useRef(0);
-  const schedule = useCallback(() => {
-    if (frame.current) return;
-    frame.current = requestAnimationFrame(() => { frame.current = 0; lastPaint.current = performance.now(); paint.current(); });
-  }, []);
-  /** A tile that arrives is drawn in its own place on the ground; the names are laid out again, while dragging at most ten times a second. */
-  const scheduleData = useCallback((tz?: number, tx?: number, ty?: number) => {
-    const s = ground.current;
-    if (!s || !visible.current) dirtyAll.current = true;
-    else if (tz === undefined || tx === undefined || ty === undefined) dirtyAll.current = true;
-    else if (tz === dataZoom(s.z)) {
-      const W = 256 * 2 ** s.z, size = W / 2 ** tz;
-      for (const k of [-W, 0, W]) dirty.current.push({ x0: tx * size + k, y0: ty * size, x1: (tx + 1) * size + k, y1: (ty + 1) * size });
-      if (dirty.current.length > 64) dirtyAll.current = true;
-    } else if (tz > dataZoom(s.z)) { /* a tile nobody looks at any more */ return; }
-    if (!drag.current) { schedule(); return; }
-    const wait = 100 - (performance.now() - lastPaint.current);
-    if (wait <= 0) schedule(); else window.setTimeout(() => { if (drag.current) schedule(); }, wait);
-  }, [schedule, visible]);
-  useEffect(() => { schedule(); }, [schedule, v?.lat, v?.lon, v?.z, size.w, size.h, mode, lang, labels, style, place, marker, transit]);
   useEffect(() => {
-    const a = onTileLoad(scheduleData), b = onRasterLoad(() => { dirtyAll.current = true; scheduleData(); }), c = onFontLoad(() => scheduleData(0, 0, 0)), t = onTransitLoad(() => scheduleData(0, 0, 0)), o = onOnlineChange(() => scheduleData());
-    return () => { a(); b(); c(); t(); o(); if (frame.current) cancelAnimationFrame(frame.current); frame.current = 0; if (drainer.current) cancelAnimationFrame(drainer.current); drainer.current = 0; if (labelFrame.current) cancelAnimationFrame(labelFrame.current); labelFrame.current = 0; if (labelTimer.current) clearTimeout(labelTimer.current); labelTimer.current = 0; };
-  }, [scheduleData]);
+    const s = new MapScene(layersEl.current!, {
+      onStatus: (st, down) => { setStatus((p) => (p.busy === st.busy && p.credit === st.credit && p.failed === st.failed ? p : st)); setTransitDown((p) => (p === down ? p : down)); },
+    });
+    scene.current = s;
+    request();
+    return () => { s.destroy(); scene.current = null; cancelAnimationFrame(raf.current); raf.current = 0; clearTimeout(wake.current); };
+  }, [request]);
+  useEffect(() => { font.current = ''; }, [lang]);
+  useEffect(() => { request(); }, [request, v?.lat, v?.lon, v?.z, size.w, size.h, mode, lang, labels, style, place, marker, transit, interactive]);
+  useEffect(() => {
+    const ask = (f: () => void) => () => { f(); request(); };
+    const a = onTileLoad((tz, tx, ty) => { scene.current?.tileLoaded(tz, tx, ty); request(); });
+    const b = onRasterLoad(ask(() => scene.current?.markGround()));
+    const c = onFontLoad(ask(() => scene.current?.markLabels()));
+    const t = onTransitLoad(ask(() => scene.current?.markLabels()));
+    const o = onOnlineChange(ask(() => scene.current?.markGround()));
+    return () => { a(); b(); c(); t(); o(); };
+  }, [request]);
   // While data is still on its way the picture is asked again now and then, so that a name or a street that arrives is never left out.
   useEffect(() => {
     if (!status.busy) return;
-    const t = setInterval(() => { if (visible.current && !drag.current) schedule(); }, 700);
+    const t = setInterval(() => { if (visible.current && !drag.current) { scene.current?.refreshBusy(); request(); } }, 700);
     return () => clearInterval(t);
-  }, [status.busy, schedule, visible]);
+  }, [status.busy, request, visible]);
   // The locator spreads its ring a few times a second while the map is on screen; only its own small canvas is drawn.
   useEffect(() => {
     if (!sized || !place || !marker) return;
-    let raf = 0, last = 0;
-    const tick = (now: number) => { raf = requestAnimationFrame(tick); if (!visible.current || now - last < (interactive ? 50 : 90)) return; last = now; drawMkRef.current(now); };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
+    let r = 0, last = 0;
+    const tick = (now: number) => { r = requestAnimationFrame(tick); if (!visible.current || now - last < (interactive ? 50 : 90)) return; last = now; drawMkRef.current(now); };
+    r = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(r);
   }, [sized, place, marker, interactive, visible]);
 
   const zoomBy = (dz: number, cx = size.w / 2, cy = size.h / 2) => {
@@ -347,21 +210,13 @@ export function MapView({ place, fit = true, zoom = 16, marker = true, style = '
     return () => el.removeEventListener('wheel', h);
   }, [interactive, ref]);
 
-  // dragging: the pointer moves the view, the picture follows it by position alone, and is drawn again only when it has moved most of the way to its margin
-  const dragTick = useRef(0);
-  const follow = () => {
-    if (dragTick.current) return;
-    dragTick.current = requestAnimationFrame(() => {
-      dragTick.current = 0;
-      if (!drag.current) return;
-      if (shift() > pad * 0.6) { lastPaint.current = performance.now(); paint.current(); }
-    });
-  };
-  useEffect(() => () => { if (dragTick.current) cancelAnimationFrame(dragTick.current); }, []);
+  // dragging: the pointer moves the view, the layers follow it by position alone, and the chunks that come into view are drawn a few a frame
   const endDrag = () => {
     const d = drag.current;
     drag.current = null;
+    scene.current?.setDragging(false);
     if (d?.moved && cur.current) set(cur.current); // React learns where the view ended up
+    request();
   };
 
   // one line over the corner of the picture when something the map would show is missing, and why
@@ -380,17 +235,18 @@ export function MapView({ place, fit = true, zoom = 16, marker = true, style = '
           const d = drag.current;
           if (!d) return;
           if (!d.moved && Math.abs(e.clientX - d.x) + Math.abs(e.clientY - d.y) < 2) return;
+          if (!d.moved) scene.current?.setDragging(true);
           d.moved = true;
           const c = fromPixel(d.px - (e.clientX - d.x), d.py - (e.clientY - d.y), d.z);
           cur.current = { lat: clamp(c.lat, -85, 85), lon: wrapLon(c.lon), z: d.z };
-          follow();
+          request();
         },
         onPointerUp: endDrag, onPointerCancel: endDrag,
         onDoubleClick: (e: React.MouseEvent<HTMLDivElement>) => { const r = e.currentTarget.getBoundingClientRect(); zoomBy(1, e.clientX - r.left, e.clientY - r.top); },
       } : {})}>
-      <div ref={pan} className="mapv-pan" style={{ left: -pad, top: -pad, width: sw, height: sh }}>
-        <canvas ref={cv} className="mapv-canvas" role="img" aria-label={place ? placeLabel(place, getLang()) : tr('Map')} />
-        <canvas ref={lv} className="mapv-canvas mapv-names" aria-hidden="true" />
+      <div ref={pan} className="mapv-pan">
+        <canvas className="mapv-canvas" width={1} height={1} role="img" aria-label={place ? placeLabel(place, getLang()) : tr('Map')} />
+        <div ref={layersEl} className="mapv-layers" />
         <canvas ref={mk} className="mapv-locator" width={LOCATOR.w} height={LOCATOR.h} aria-hidden="true" style={{ display: 'none' }} />
       </div>
       <span className="mapv-credit">

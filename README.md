@@ -222,3 +222,8 @@ in `src/`.
 ## License
 
 [MIT](LICENSE) © 2026 maxander08
+
+
+## Map rendering notes
+
+How the Map draws (chunk grid, zoom layers, tile worker), the default view on the locator pin, and the metro sweep (`scripts/metro-sweep.mjs`, `docs/metro-sweep.md`) are described in [docs/map-rendering.md](docs/map-rendering.md).

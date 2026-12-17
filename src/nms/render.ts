@@ -26,7 +26,7 @@ export function sceneOrigin(view: View, w: number, h: number): { W: number; ox: 
 
 const merc = (lat: number) => { const s = Math.sin((clamp(lat, -85.0511, 85.0511) * Math.PI) / 180); return 0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI); };
 
-interface Frame { W: number; ox: number; oy: number; w: number; h: number; z: number }
+export interface Frame { W: number; ox: number; oy: number; w: number; h: number; z: number }
 const px = (f: Frame, lon: number) => ((lon + 180) / 360) * f.W - f.ox;
 const py = (f: Frame, lat: number) => merc(lat) * f.W - f.oy;
 
@@ -430,6 +430,102 @@ export function renderGeometry(cv: HTMLCanvasElement, w: number, h: number, view
   return { busy, failed: cov.failed && !cov.exact.length, credit: rmode ? rasterCredit(rmode) : '' };
 }
 
+
+/**
+ * One square chunk of the ground: `cs` × `cs` CSS pixels whose top-left corner is the world pixel (ox, oy) at zoom `z`, drawn whole on a canvas of its own. The map is a grid of
+ * these (see ui/mapScene.ts): a drag only moves the grid, and what comes into view is drawn chunk by chunk, so no frame ever draws, copies or uploads more than a few small
+ * bitmaps. `exact` says that every tile the chunk needs was there (a chunk that is not is drawn again when the tile arrives).
+ */
+export function renderChunk(cv: HTMLCanvasElement, cs: number, z: number, ox: number, oy: number, o: MapOpts): GeoStatus & { exact: boolean } {
+  const D = Math.max(1, Math.round(cs * o.dpr));
+  if (cv.width !== D || cv.height !== D) { cv.width = D; cv.height = D; }
+  const g = cv.getContext('2d', { alpha: false });
+  if (!g) return { busy: false, failed: true, credit: '', exact: false };
+  const k = D / cs;
+  g.setTransform(k, 0, 0, k, 0, 0);
+  const pal = paletteFor(o.mode, o.light);
+  const f: Frame = { W: 256 * 2 ** z, ox, oy, w: cs, h: cs, z };
+  const rmode = o.mode === 'satellite' || o.mode === 'terrain' ? o.mode : null;
+  const raster = rmode !== null;
+  const cov = cover(f, dataZoom(z));
+  let busy = cov.waiting;
+  g.save();
+  g.fillStyle = raster ? pal.bg : pal.water;
+  g.fillRect(0, 0, cs, cs);
+  if (cov.bare || raster || !cov.exact.length) drawBase(g, f, pal, o.mode, z, o.light);
+  if (rmode) busy = drawRaster(g, rmode, f.ox, f.oy, cs, cs, z) || busy;
+  g.lineCap = 'round'; g.lineJoin = 'round';
+  if (cov.under.length) drawTiles(g, f, cov.under, pal, o, !raster);
+  if (cov.exact.length) drawTiles(g, f, cov.exact, pal, o, !raster);
+  g.restore();
+  return { busy, failed: cov.failed && !cov.exact.length, credit: rmode ? rasterCredit(rmode) : '', exact: !cov.waiting && !cov.bare };
+}
+
+/** A name that has found its place (see `layoutLabels`). */
+export interface PlacedLabel { c: Cand; main: string; stack: string; wt: number; r: [number, number, number, number] }
+export interface LabelLayout { items: PlacedLabel[]; dots: [number, number][]; pal: Palette }
+
+let measureCtx: CanvasRenderingContext2D | null = null;
+const measurer = () => (measureCtx ??= document.createElement('canvas').getContext('2d')!);
+
+/** Decides which names a picture shows and where (the part of the work that depends on the whole view), without drawing any of them. */
+export function* layoutLabelsSteps(f: Frame, o: MapOpts): Generator<void, LabelLayout, void> {
+  const { w, h, z } = f;
+  const pal = paletteFor(o.mode, o.light);
+  const cov = cover(f, dataZoom(z));
+  const cand: Cand[] = [];
+  const dots: [number, number][] = [];
+  addCountries(cand, f, pal, o);
+  // one tile at a time, the most detailed first (it speaks first), so that the work can be cut between frames
+  const seen = new Set<string>();
+  for (const p of [...cov.under, ...cov.exact].sort((a, b) => b.t.z - a.t.z)) { addNames(cand, [p], f, pal, o, seen); yield; }
+  const bare = cov.waiting || !cov.exact.length;
+  if (bare) {
+    const minPop = z < 3 ? 5e6 : z < 4 ? 2e6 : z < 5 ? 8e5 : z < 6 ? 4e5 : z < 7 ? 2e5 : z < 8 ? 1e5 : z < 10 ? 4e4 : 1e4;
+    let n = 0;
+    const have = new Set(cand.map((c) => fold(c.text)));
+    for (const c of worldCities()) {
+      if (c.pop < minPop) break;
+      const x = px(f, c.lon), y = py(f, c.lat);
+      if (x < 0 || x > w || y < 0 || y > h || n > 60) continue;
+      const shown = o.lang === 'zh-Hans' ? c.hans : o.lang === 'zh-Hant' ? c.hant : c.name;
+      if (have.has(fold(shown))) continue;
+      n++;
+      cand.push({ text: shown, sub: '', x, y: y - 6, size: 11.5, prio: 70 + Math.log10(c.pop), color: pal.placeLabel });
+      dots.push([x, y]);
+    }
+  }
+  if (z < 8) for (const ft of worldFeatures()) {
+    const sea = ft.kind === 'o' || ft.kind === 's' || ft.kind === 'g';
+    if (ft.kind === 'v' || (sea && !bare) || (z >= 6 && sea)) continue;
+    const x = px(f, ft.lon), y = py(f, ft.lat);
+    if (x < 0 || x > w || y < 0 || y > h) continue;
+    cand.push({ text: o.lang === 'zh-Hans' ? ft.hans : o.lang === 'zh-Hant' ? ft.hant : ft.en, sub: '', x, y, size: ft.kind === 'o' ? 13 : 11, prio: 40, color: sea ? (o.mode === 'night' ? '#6fb4dd' : '#7f9db3') : pal.dim, upper: ft.kind === 'o' });
+  }
+  yield;
+  const items = yield* placeLabelsSteps(measurer(), cand, w, h);
+  return { items, dots, pal };
+}
+
+/** Paints names that were laid out, translated by (-dx, -dy): a chunk of the names canvas shows the part of the layout that lies under it. */
+export function paintLabelItems(g: CanvasRenderingContext2D, items: PlacedLabel[], dots: [number, number][], pal: Palette, dx: number, dy: number) {
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
+  g.fillStyle = pal.placeLabel;
+  for (const [x, y] of dots) { g.beginPath(); g.arc(x - dx, y - dy, 2, 0, Math.PI * 2); g.fill(); }
+  for (const it of items) {
+    const c = it.c;
+    g.save();
+    g.translate(c.x - dx, c.y - dy);
+    if (c.angle) g.rotate(c.angle);
+    g.strokeStyle = pal.halo; g.lineWidth = 3; g.fillStyle = c.color;
+    g.font = `${it.wt} ${c.size}px ${it.stack}`;
+    const yy = c.sub ? -c.size * 0.55 : 0;
+    g.strokeText(it.main, 0, yy); g.fillText(it.main, 0, yy);
+    if (c.sub) { g.font = `400 ${c.size - 1.5}px ${it.stack}`; g.globalAlpha = 0.85; g.strokeText(c.sub, 0, c.size * 0.65); g.fillText(c.sub, 0, c.size * 0.65); }
+    g.restore();
+  }
+}
+
 /** The names of a view, drawn on their own transparent canvas (or, with `clear` off, over the ground on the same one). */
 export function renderLabels(cv: HTMLCanvasElement, w: number, h: number, view: View, o: MapOpts, clear = true, under?: (g: CanvasRenderingContext2D, f: { W: number; ox: number; oy: number; w: number; h: number; z: number }) => void): void {
   const dpr = o.dpr;
@@ -507,15 +603,21 @@ function textWidth(g: CanvasRenderingContext2D, font: string, text: string): num
   return w;
 }
 
-export function drawLabels(g: CanvasRenderingContext2D, cand: Cand[], w: number, h: number, _o: Pick<MapOpts, 'mode' | 'lang' | 'labels' | 'light' | 'font' | 'dpr'>, pal: Palette) {
+/** The collision pass of the names: which candidates are shown, in priority order, with the room each takes. */
+export function placeLabels(g: CanvasRenderingContext2D, cand: Cand[], w: number, h: number): PlacedLabel[] {
+  const it = placeLabelsSteps(g, cand, w, h);
+  for (;;) { const r = it.next(); if (r.done) return r.value; }
+}
+/** `placeLabels`, giving the turn back every few dozen candidates. */
+function* placeLabelsSteps(g: CanvasRenderingContext2D, cand: Cand[], w: number, h: number): Generator<void, PlacedLabel[], void> {
   cand.sort((a, b) => b.prio - a.prio);
   const placed: [number, number, number, number][] = [];
-  g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
-  let count = 0;
+  const out: PlacedLabel[] = [];
   const limit = Math.min(cand.length, 420);
   for (let n = 0; n < limit; n++) {
+    if (n % 24 === 23) yield;
     const c = cand[n];
-    if (count > 140) break;
+    if (out.length > 140) break;
     const main = c.upper ? c.text.toUpperCase() : c.text;
     // the typeface follows the script of the text: Instrument Sans for Latin, a Noto face for any other script
     const stack = stackFor(main + c.sub);
@@ -530,15 +632,12 @@ export function drawLabels(g: CanvasRenderingContext2D, cand: Cand[], w: number,
     let hit = false;
     for (const p of placed) if (r[0] < p[2] && r[2] > p[0] && r[1] < p[3] && r[3] > p[1]) { hit = true; break; }
     if (hit) continue;
-    placed.push(r); count++;
-    g.save();
-    g.translate(c.x, c.y);
-    if (c.angle) g.rotate(c.angle);
-    g.strokeStyle = pal.halo; g.lineWidth = 3; g.fillStyle = c.color;
-    g.font = `${wt} ${c.size}px ${stack}`;
-    const dy = c.sub ? -c.size * 0.55 : 0;
-    g.strokeText(main, 0, dy); g.fillText(main, 0, dy);
-    if (c.sub) { g.font = `400 ${c.size - 1.5}px ${stack}`; g.globalAlpha = 0.85; g.strokeText(c.sub, 0, c.size * 0.65); g.fillText(c.sub, 0, c.size * 0.65); }
-    g.restore();
+    placed.push(r);
+    out.push({ c, main, stack, wt, r });
   }
+  return out;
+}
+
+export function drawLabels(g: CanvasRenderingContext2D, cand: Cand[], w: number, h: number, _o: Pick<MapOpts, 'mode' | 'lang' | 'labels' | 'light' | 'font' | 'dpr'>, pal: Palette) {
+  paintLabelItems(g, placeLabels(g, cand, w, h), [], pal, 0, 0);
 }
