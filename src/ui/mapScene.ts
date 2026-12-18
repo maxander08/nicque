@@ -14,8 +14,8 @@ import { toPixel, type Place } from '../core/geo';
 import { drawPlaceLines } from '../nms/overlay';
 import { layoutLabelsSteps, paintLabelItems, renderChunk, type Frame, type LabelLayout, type MapOpts, type MapStatus } from '../nms/render';
 import { paletteFor } from '../nms/style';
-import { dataZoom, setTileFocus } from '../nms/tiles';
-import { drawTransit, transitView, transitWarm } from '../nms/transit';
+import { dataZoom, onTileLoad, setTileFocus } from '../nms/tiles';
+import { drawTransit, setTransitHold, transitView, transitWarm } from '../nms/transit';
 
 /** Side of a chunk, in CSS pixels. */
 export const CS = 256;
@@ -48,6 +48,8 @@ const LAYOUT_SLICE = 4;
 /** The view must have been still this long (ms) before names are laid out, and the layout is not repeated more often than every `LABEL_EVERY`. */
 const QUIET = 90;
 const LABEL_EVERY = 150;
+/** The most a first picture may hold the transit cells back: a pipe that cannot finish the tiles asks for the lines at this point anyway */
+const TRANSIT_HOLD = 2500;
 const ZOOM_MS = 150;
 /** One wheel step following another within this long (ms) is the same burst of zooming, even in the gap between them: nothing is drawn while it lasts — the layer under it
  * is scaled by the compositor — and the rebuild waits for it to end, instead of paying a whole new picture per step that the next step throws away. */
@@ -84,6 +86,9 @@ export class MapScene {
   private lay: Layout | null = null;
   private status: MapStatus = { busy: false, failed: false, credit: '' };
   private transitDown = false;
+  /** the map has drawn itself from its own tiles: from here on a view change may start its transit requests without competing with the first tiles */
+  private coreSeen = false;
+  private warmFallback: number | ReturnType<typeof setTimeout> = 0;
   private timer = 0;
   private retire = 0;
   /** the chunks are being drawn while the view moves: at one pixel to the CSS pixel, a quarter of the bytes for the compositor to take (full sharpness comes back when the view rests) */
@@ -92,7 +97,12 @@ export class MapScene {
   private chunkMs = 4;
   private lowMs = 2;
 
-  constructor(private root: HTMLElement, private hooks: SceneHooks) {}
+  constructor(private root: HTMLElement, private hooks: SceneHooks) {
+    // The hook for this existed but was never connected: a tile that lands used to wait for the next "busy" sweep — up to 700 ms — before its chunks were drawn again.
+    this.offTiles = onTileLoad((z, x, y) => this.tileLoaded(z, x, y));
+    setTransitHold(true); // released when the map has its own picture (or TRANSIT_HOLD has passed), so the first tiles have the pipe to themselves
+  }
+  private offTiles?: () => void;
 
   // ---- what the view shows -----------------------------------------------------------------------------------------------------------
 
@@ -147,8 +157,19 @@ export class MapScene {
     const C = toPixel(v.lat, v.lon, v.z);
     this.vx = C.x - w / 2; this.vy = C.y - h / 2;
     setTileFocus(C.x / (256 * 2 ** v.z), C.y / (256 * 2 ** v.z), v.z);
-    // the cells of a view start being had as soon as the view exists, so that its lines need not wait for the first layout of the names to begin arriving
-    if (moved && cfg.transit) transitWarm(v.z, this.vx, this.vy, w, h);
+    // the cells of a view start being had once the map has drawn itself from its own tiles — three slow requests must not race the first tiles for bandwidth.
+    // The names lay their lines out later than that anyway, so nothing the user sees waits for the deferral (a cached line is read at layout as before); a
+    // picture that will not finish asks for them at TRANSIT_HOLD regardless, so a slow pipe still gets its lines.
+    if (moved && cfg.transit) {
+      if (this.coreSeen) transitWarm(v.z, this.vx, this.vy, w, h);
+      else if (!this.warmFallback) this.warmFallback = setTimeout(() => {
+        this.warmFallback = 0;
+        if (this.coreSeen) return;
+        this.coreSeen = true;
+        setTransitHold(false);
+        if (this.cfg.transit) transitWarm(this.view.z, this.vx, this.vy, this.w, this.h);
+      }, TRANSIT_HOLD);
+    }
     const L = this.cur();
     // A zoom step multiplies the world pixels of the origin into the millions without the view going anywhere, so a jump is told from a zoom by where the middle of the
     // window looks — in fractions of the world a zoom does not move it and a teleport does. (The pixel distance alone called every step above z 13 a teleport, and threw
@@ -254,10 +275,11 @@ export class MapScene {
     const todo: { c: Chunk; d: number }[] = [];
     const cx = this.vx + this.w / 2, cy = this.vy + this.h / 2;
     const core = this.range(L, 0);
-    let coreWaiting = false;
+    let coreWaiting = false, coreStandIn = false;
     for (const c of L.chunks.values()) {
-      if (c.painted && !c.stale) continue;
       const inCore = c.i >= core.i0 && c.i <= core.i1 && c.j >= core.j0 && c.j <= core.j1;
+      if (inCore && c.painted && !c.stale && !c.exact) coreStandIn = true; // the core still stands on a coarser picture: its own tiles are not in yet
+      if (c.painted && !c.stale) continue;
       if (inCore && !c.painted) coreWaiting = true;
       todo.push({ c, d: Math.hypot(c.i * CS + CS / 2 - cx, c.j * CS + CS / 2 - cy) + (inCore ? 0 : 1e6) });
     }
@@ -291,6 +313,14 @@ export class MapScene {
       else { more = true; wake = Math.max(wake, Math.ceil(this.lastZoom + ZOOM_SETTLE - now)); }
     }
     this.updateStatus(L);
+    // The map has its own picture — not the base standing in for it: from here a view change may fetch its transit cells at once again. The hold exists so the
+    // three slow requests never race the first tiles; TRANSIT_HOLD is the other end of it, a pipe too slow to finish must not hold the lines for ever either.
+    if (!this.coreSeen && L.shown && !coreWaiting && !coreStandIn) {
+      this.coreSeen = true;
+      if (this.warmFallback) { clearTimeout(this.warmFallback); this.warmFallback = 0; }
+      setTransitHold(false);
+      if (this.cfg.transit) transitWarm(this.view.z, this.vx, this.vy, this.w, this.h);
+    }
     // names
     const lm = this.stepLabels(L, now, coreWaiting);
     more = more || lm.more;
@@ -414,6 +444,9 @@ export class MapScene {
 
   destroy() {
     clearTimeout(this.retire); clearTimeout(this.timer);
+    clearTimeout(this.warmFallback);
+    setTransitHold(false);
+    this.offTiles?.();
     for (const L of this.layers) this.dropLayer(L);
     this.layers = []; this.pool = []; this.job = null; this.lay = null;
   }

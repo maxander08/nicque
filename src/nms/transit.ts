@@ -258,6 +258,11 @@ function wantOf(z: number, ox: number, oy: number, w: number, h: number): { want
   return { want, flood: want.length > TRANSIT_MAX_VIEW_CELLS };
 }
 
+/** The first picture of a map must not race the transit cells for the pipe. Held, the cells are read from the store as before — a line that is cached still
+ * arrives with the first picture — but none is asked for over the network. */
+let held = false;
+export const setTransitHold = (v: boolean) => { held = v; };
+
 export function transitView(z: number, ox: number, oy: number, w: number, h: number): TransitView {
   const wf = wantOf(z, ox, oy, w, h);
   if (!wf) return { segs: [], failed: false };
@@ -278,7 +283,7 @@ export function transitView(z: number, ox: number, oy: number, w: number, h: num
     if (Array.isArray(hit)) { for (const sg of hit) if (!seen.has(sg.id)) { seen.add(sg.id); out.push(sg); } continue; }
     if (hit === 'loading') continue;
     if (hit === 'failed') { failed = true; if (Date.now() - (failedAt.get(c.key) ?? 0) < 60000) continue; }
-    if (!flood && asked < 12) { ask(c.key, c.x, c.y); asked++; }
+    if (!held && !flood && asked < 12) { ask(c.key, c.x, c.y); asked++; }
   }
   return { segs: out, failed };
 }
@@ -287,6 +292,7 @@ export function transitView(z: number, ox: number, oy: number, w: number, h: num
  * map takes to draw themselves to arrive. Draws nothing; the next `transitView` finds what this began.
  */
 export function transitWarm(z: number, ox: number, oy: number, w: number, h: number): void {
+  if (held) return;
   const wf = wantOf(z, ox, oy, w, h);
   if (!wf || wf.flood) return;
   let asked = 0;

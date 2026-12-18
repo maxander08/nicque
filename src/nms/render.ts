@@ -121,6 +121,9 @@ function cover(f: Frame, dz: number): { exact: Placed[]; under: Placed[]; waitin
         break;
       }
       if (!stood) bare = true;
+      // Google's pyramid: while the finest tiles travel, one coarse rung of the ladder is asked for as well — tiny files that give the view its streets
+      // without waiting for the detail. Skipped when a stand-in already stands (nothing to gain) or when the map is local only.
+      if (!stood && onlineServices() && dz >= 7) getTile(dz - 3, Math.floor(wx / 8), Math.floor(ty / 8));
     }
   }
   return { exact, under: [...under.values()].sort((a, b) => a.t.z - b.t.z), waiting, failed, bare };

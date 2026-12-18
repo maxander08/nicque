@@ -8,7 +8,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { MAX_ZOOM, clamp, fromPixel, placeLabel, toPixel, unproject, wrapLon, zoomFor, type Place } from '../core/geo';
 import { getLang, tr } from '../i18n';
 import { useStore } from '../state/store';
-import { drawGlobe, type GlobeFacing } from '../nms/globe';
+import { drawGlobe, warmRaster, type GlobeFacing } from '../nms/globe';
 import type { MapOpts, MapStatus } from '../nms/render';
 import { MapScene } from './mapScene';
 import { drawLocator, LOCATOR } from '../nms/overlay';
@@ -287,6 +287,10 @@ export function GlobeView({ place, borders = true, grid = true, marker = true, s
   const langRef = useRef(lang);
   langRef.current = lang;
   useEffect(() => { dirty.current = true; }, [mode, labels, lang, borders, grid, marker]);
+  useEffect(() => {
+    // A picture globe's imagery starts downloading at mount, not when the first frame gets around to asking for it.
+    if (mode === 'satellite' || mode === 'terrain') warmRaster(mode);
+  }, [mode]);
   useEffect(() => onRasterLoad(() => { dirty.current = true; }), []);
   useEffect(() => onFontLoad(() => { dirty.current = true; }), []);
   useEffect(() => onOnlineChange(() => { dirty.current = true; }), []);

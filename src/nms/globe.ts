@@ -50,6 +50,9 @@ function vectorTexture(mode: Mode): Tex {
 }
 
 /** The Sentinel-2 or relief texture, assembled from the few tiles that cover the planet at a low zoom. Rebuilt as tiles arrive. */
+/** Ask for the imagery of a picture globe at once — the first frame used to be what asked for it, a moment later than it had to. */
+export function warmRaster(mode: 'satellite' | 'terrain') { rasterTexture(mode); }
+
 function rasterTexture(mode: 'satellite' | 'terrain'): { tex: Tex; busy: boolean } {
   const key = `ras:${mode}:${mode === 'satellite' ? satelliteSource().id : ''}`;
   let t = textures.get(key);
