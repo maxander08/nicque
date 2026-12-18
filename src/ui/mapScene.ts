@@ -40,10 +40,10 @@ interface Layer { z: number; key: string; el: HTMLDivElement; gd: HTMLDivElement
 interface Layout { gen: Generator<void, LabelLayout, void>; layer: Layer; f: Frame; seq: number; ver: string; t: number }
 interface LabelJob { layer: Layer; f: Frame; layout: LabelLayout; segs: ReturnType<typeof transitView>['segs']; queue: Chunk[]; seq: number; ver: string }
 
-/** Time a frame may spend drawing chunks of the ground, and chunks of the names (ms). */
+/** The floor of what a frame may spend drawing chunks of the ground, and of the names (ms): a machine whose chunks cost little gets a bigger share of the frame (see `pacing`), one whose chunks cost much gets exactly this. */
 const GROUND_BUDGET = 5;
 const LABEL_BUDGET = 6;
-/** How long a frame may spend on the layout of the names. */
+/** The floor of what a frame may spend on the layout of the names (ms). */
 const LAYOUT_SLICE = 4;
 /** The view must have been still this long (ms) before names are laid out, and the layout is not repeated more often than every `LABEL_EVERY`. */
 const QUIET = 90;
@@ -80,6 +80,9 @@ export class MapScene {
   private retire = 0;
   /** the chunks are being drawn while the view moves: at one pixel to the CSS pixel, a quarter of the bytes for the compositor to take (full sharpness comes back when the view rests) */
   private low = false;
+  /** What one chunk has cost to draw lately (ms), for each resolution: the machine saying how much room it has. Learns down fast and up slowly, so a cold first chunk cannot talk the budgets down for long. */
+  private chunkMs = 4;
+  private lowMs = 2;
 
   constructor(private root: HTMLElement, private hooks: SceneHooks) {}
 
@@ -107,6 +110,14 @@ export class MapScene {
   refreshBusy() { const L = this.cur(); if (L) for (const c of L.chunks.values()) if (c.painted && !c.exact) c.stale = true; }
 
   private cur(): Layer | undefined { return this.layers[this.layers.length - 1]; }
+
+  /** How much a frame draws, sized by what a chunk actually costs here: cheap chunks (a fast machine) mean a whole window in a frame, expensive ones mean exactly the two (or six low) a frame this has always done — the pacing only ever goes faster, never slower than that. */
+  private pacing(): { b: number; cap: number } {
+    const m = this.low ? this.lowMs : this.chunkMs;
+    if (m > 2.5) return { b: this.low ? 6 : GROUND_BUDGET, cap: this.low ? 6 : 2 };
+    const b = Math.min(12, 16 - m * 1.5);
+    return { b, cap: Math.min(14, Math.max(2, Math.floor(b / Math.max(0.5, m)))) };
+  }
 
   /** The view and the settings it is drawn with. A change of what the ground looks like (mode, resolution, …) starts a new layer. */
   setView(v: { lat: number; lon: number; z: number }, w: number, h: number, cfg: SceneConfig) {
@@ -234,9 +245,10 @@ export class MapScene {
     if (todo.length) {
       todo.sort((a, b) => a.d - b.d);
       const t0 = performance.now();
+      const { b, cap } = this.pacing();
       let n = 0;
       for (const { c } of todo) {
-        if (n > 0 && (performance.now() - t0 > GROUND_BUDGET || n >= (this.low ? 6 : 2))) break; // at full resolution a chunk is a megabyte for the compositor: two a frame
+        if (n > 0 && (performance.now() - t0 > b || n >= cap)) break; // the frame takes what a chunk costs here allows (see `pacing`), never less than it always could
         this.paintGround(L, c);
         n++;
       }
@@ -258,12 +270,17 @@ export class MapScene {
 
   private paintGround(L: Layer, c: Chunk) {
     const o = this.cfg.opts;
+    const t0 = performance.now();
     try {
       const r = renderChunk(c.g, CS, L.z, c.i * CS, c.j * CS, this.low ? { ...o, dpr: 1 } : o);
       c.low = this.low;
       c.busy = r.busy; c.failed = r.failed; c.exact = r.exact;
       this.status.credit = r.credit;
     } catch { c.busy = false; c.failed = true; c.exact = false; c.painted = true; c.stale = false; return; }
+    // what a chunk cost, learned: good draws count quickly, bad ones slowly (clamped, so one cold Path2D build cannot hold the pacing down)
+    const dt = Math.min(40, Math.max(0.1, performance.now() - t0));
+    if (this.low) this.lowMs += (dt - this.lowMs) * (dt < this.lowMs ? 0.4 : 0.1);
+    else this.chunkMs += (dt - this.chunkMs) * (dt < this.chunkMs ? 0.4 : 0.1);
     // the names go on the same canvas (one canvas a chunk: every canvas costs the compositor a fixed time in every frame, whatever it shows), from the last layout
     const job = L.lay;
     if (job && c.i * CS >= job.f.ox && c.j * CS >= job.f.oy && (c.i + 1) * CS <= job.f.ox + job.f.w && (c.j + 1) * CS <= job.f.oy + job.f.h) { this.paintNames(job, c); }
@@ -286,8 +303,10 @@ export class MapScene {
     // the chunks of an old layout are drawn, a few a frame
     if (this.job) {
       const t0 = performance.now();
+      const { b, cap } = this.pacing();
+      const lb = Math.max(LABEL_BUDGET, b);
       let n = 0;
-      while (this.job.queue.length && (n === 0 || (n < 2 && performance.now() - t0 < LABEL_BUDGET))) { const c = this.job.queue.shift()!; if (c.stale) continue; this.paintGround(L, c); n++; }
+      while (this.job.queue.length && (n === 0 || (n < cap && performance.now() - t0 < lb))) { const c = this.job.queue.shift()!; if (c.stale) continue; this.paintGround(L, c); n++; }
       perf(performance.now() - t0, `names x${n}`);
       if (!this.job.queue.length) this.job = null;
       return { more: !!this.job, wake: 0 };
@@ -308,8 +327,10 @@ export class MapScene {
     }
     const ly = this.lay;
     if (ly.layer !== L || ly.seq !== this.moveSeq || ly.ver !== this.ver) { this.lay = null; return { more: false, wake: 1 }; }
+    // the layout of a fast machine fits in a frame or two; anything else keeps the slice it has always had
+    const slice = this.chunkMs <= 2.5 ? Math.min(14, 16 - this.chunkMs * 1.5) : LAYOUT_SLICE;
     let res: IteratorResult<void, LabelLayout>;
-    try { do { res = ly.gen.next(); } while (!res.done && performance.now() - t0 < LAYOUT_SLICE); } catch { res = { done: true, value: { items: [], dots: [], pal: layoutPal(o) } }; }
+    try { do { res = ly.gen.next(); } while (!res.done && performance.now() - t0 < slice); } catch { res = { done: true, value: { items: [], dots: [], pal: layoutPal(o) } }; }
     ly.t += performance.now() - t0;
     perf(performance.now() - t0, 'layout');
     if (!res.done) return { more: true, wake: 0 };

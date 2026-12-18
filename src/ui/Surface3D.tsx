@@ -58,9 +58,14 @@ function fitOf(surf: SurfaceSet, W: number, H: number): Fit {
   return { k, dx: -((x0 + x1) / 2 - W / 2) * k, dy: -((y0 + y1) / 2 - H / 2) * k };
 }
 
-function project(surf: SurfaceSet, cam: Cam, W: number, H: number, step: number, fit: Fit) {
+/**
+ * The quads of the surface at a camera's turn (az, el) alone: the zoom and the pan are one transform of the whole picture (see below), so they change no point of it
+ * and are never projected again — a pan or a zoom rewrites one attribute of one group, not ten thousand polygons.
+ */
+function project(surf: SurfaceSet, az: number, el: number, W: number, H: number, step: number, fit: Fit) {
   const { xMin, xMax, yMin, yMax, zMin, zMax, nx, ny } = surf;
-  const P = projector(surf, cam, W, H, fit);
+  const P = projector(surf, { az, el, zoom: 1, ox: 0, oy: 0 }, W, H, fit);
+  const X = (k: number) => xMin + ((xMax - xMin) * k) / (nx - 1), Y = (k: number) => yMin + ((yMax - yMin) * k) / (ny - 1);
   const quads: Quad[] = [];
   surf.surfaces.forEach((sf, si) => {
     const color = CURVE_COLORS[si % CURVE_COLORS.length];
@@ -68,12 +73,14 @@ function project(surf: SurfaceSet, cam: Cam, W: number, H: number, step: number,
       const j2 = Math.min(ny - 1, j + step);
       for (let i = 0; i < nx - 1; i += step) {
         const i2 = Math.min(nx - 1, i + step);
-        const z = [sf.z[j * nx + i], sf.z[j * nx + i2], sf.z[j2 * nx + i2], sf.z[j2 * nx + i]];
-        if (z.some((q) => Number.isNaN(q))) continue;
-        const X = (k: number) => xMin + ((xMax - xMin) * k) / (nx - 1), Y = (k: number) => yMin + ((yMax - yMin) * k) / (ny - 1);
-        const c = [P(X(i), Y(j), z[0]), P(X(i2), Y(j), z[1]), P(X(i2), Y(j2), z[2]), P(X(i), Y(j2), z[3])];
-        const zc = (z[0] + z[1] + z[2] + z[3]) / 4;
-        quads.push({ p: c.map((q) => `${q[0].toFixed(1)},${q[1].toFixed(1)}`).join(' '), depth: (c[0][2] + c[1][2] + c[2][2] + c[3][2]) / 4, color, t: Math.min(1, Math.max(0, (zc - zMin) / (zMax - zMin))) });
+        const z0 = sf.z[j * nx + i], z1 = sf.z[j * nx + i2], z2 = sf.z[j2 * nx + i2], z3 = sf.z[j2 * nx + i];
+        if (Number.isNaN(z0) || Number.isNaN(z1) || Number.isNaN(z2) || Number.isNaN(z3)) continue;
+        const a = P(X(i), Y(j), z0), b = P(X(i2), Y(j), z1), c = P(X(i2), Y(j2), z2), d = P(X(i), Y(j2), z3);
+        const zc = (z0 + z1 + z2 + z3) / 4;
+        quads.push({
+          p: `${a[0].toFixed(1)},${a[1].toFixed(1)} ${b[0].toFixed(1)},${b[1].toFixed(1)} ${c[0].toFixed(1)},${c[1].toFixed(1)} ${d[0].toFixed(1)},${d[1].toFixed(1)}`,
+          depth: (a[2] + b[2] + c[2] + d[2]) / 4, color, t: Math.min(1, Math.max(0, (zc - zMin) / (zMax - zMin))),
+        });
       }
     }
   });
@@ -90,7 +97,12 @@ export const Surface3D = memo(function Surface3D({ surf, detail = false }: { sur
   const step = Math.max(1, Math.ceil(surf.nx / (detail ? 100 : 40)));
   // the graph is centred in its frame (see fitOf), on the node and in the full-size window
   const fit = useMemo(() => fitOf(surf, W, H), [surf, W, H]);
-  const { quads, P } = useMemo(() => project(surf, cam, W, H, step, fit), [surf, cam, W, H, step, fit]);
+  const { az, el, zoom, ox, oy } = cam;
+  const { quads, P } = useMemo(() => project(surf, az, el, W, H, step, fit), [surf, az, el, W, H, step, fit]);
+  // The zoom and the pan are the transform of the whole picture — the projection of a point at (zoom, ox, oy) is zoom·(its projection at 1, 0) plus this offset,
+  // exactly as the projector wrote it — so turning the graph re-projects, but zooming or panning it touches one attribute of one group.
+  const turn = zoom === 1 && ox === 0 && oy === 0 ? undefined
+    : `translate(${(1 - zoom) * (W / 2 + fit.dx) + ox} ${(1 - zoom) * (H / 2 + fit.dy) + oy}) scale(${zoom})`;
   // the three axes are drawn as plain lines: no letters and no numbers on them
   const axis = useMemo(() => {
     const o = P(surf.xMin, surf.yMin, surf.zMin);
@@ -122,12 +134,14 @@ export const Surface3D = memo(function Surface3D({ surf, detail = false }: { sur
       <title>{title}</title>
       <defs><clipPath id={`s3clip-${detail ? 'd' : 'n'}`}><rect x="0" y="0" width={W} height={H} /></clipPath></defs>
       <g clipPath={`url(#s3clip-${detail ? 'd' : 'n'})`}>
-        {quads.map((q, i) => <polygon key={i} points={q.p} fill={q.color} fillOpacity={0.14 + 0.5 * q.t} stroke={q.color} strokeOpacity={0.55} strokeWidth={detail ? 0.6 : 0.35} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />)}
-        {axis.ends.map((e) => (
-          <g key={e.n}>
-            <line x1={axis.o[0]} y1={axis.o[1]} x2={e.a[0]} y2={e.a[1]} stroke="#8a8a8a" strokeOpacity={0.7} strokeWidth={1} vectorEffect="non-scaling-stroke" />
-          </g>
-        ))}
+        <g transform={turn}>
+          {quads.map((q, i) => <polygon key={i} points={q.p} fill={q.color} fillOpacity={0.14 + 0.5 * q.t} stroke={q.color} strokeOpacity={0.55} strokeWidth={detail ? 0.6 : 0.35} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />)}
+          {axis.ends.map((e) => (
+            <g key={e.n}>
+              <line x1={axis.o[0]} y1={axis.o[1]} x2={e.a[0]} y2={e.a[1]} stroke="#8a8a8a" strokeOpacity={0.7} strokeWidth={1} vectorEffect="non-scaling-stroke" />
+            </g>
+          ))}
+        </g>
       </g>
     </svg>
   );

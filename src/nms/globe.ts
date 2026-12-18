@@ -20,8 +20,9 @@ const INK = '255,255,255';
 // the texture of the planet: 2048 × 1024 (about 0.18° a pixel), twice what it was, so that coasts stay sharp when the globe is zoomed in
 const TW = 2048, TH = 1024;
 
-interface Tex { canvas: HTMLCanvasElement; data: Uint32Array | null; version: number; done: boolean; have: number }
+interface Tex { canvas: HTMLCanvasElement; data: Uint32Array | null; version: number; done: boolean; have: number; uid: number }
 const textures = new Map<string, Tex>();
+let texSeq = 0;
 
 function vectorTexture(mode: Mode): Tex {
   const key = `vec:${mode}`;
@@ -43,7 +44,7 @@ function vectorTexture(mode: Mode): Tex {
   // ice caps: the polygons of Antarctica end at the pole line
   g.fillStyle = pal.land; g.fillRect(0, Y(-89), TW, TH - Y(-89));
   fill(b.lakes, pal.water);
-  t = { canvas: c, data: null, version: 1, done: true, have: 0 };
+  t = { canvas: c, data: null, version: 1, done: true, have: 0, uid: texSeq++ };
   textures.set(key, t);
   return t;
 }
@@ -55,7 +56,7 @@ function rasterTexture(mode: 'satellite' | 'terrain'): { tex: Tex; busy: boolean
   if (!t) {
     const c = document.createElement('canvas');
     c.width = TW; c.height = TH;
-    t = { canvas: c, data: null, version: 0, done: false, have: -1 };
+    t = { canvas: c, data: null, version: 0, done: false, have: -1, uid: texSeq++ };
     textures.set(key, t);
   }
   if (t.done) return { tex: t, busy: false };
@@ -98,6 +99,21 @@ const pix = (t: Tex): Uint32Array => {
 
 /** The last sphere painted on a canvas: a globe that only has its marker pulsing re-uses it instead of looking every pixel up again. */
 const painted = new WeakMap<HTMLCanvasElement, { key: string; img: HTMLCanvasElement }>();
+/** The last whole picture on a canvas — everything but the marker: at rest the marker's pulse is the only thing that changes, so the next frame composites this and draws the marker over it. */
+const scenes = new WeakMap<HTMLCanvasElement, { key: string; img: HTMLCanvasElement }>();
+
+/** The marker of the place: the one part of the picture that moves with time. */
+function drawMarker(g: CanvasRenderingContext2D, pl: Place | undefined, marker: boolean | undefined, P: (lat: number, lon: number) => { x: number; y: number; z: number }, t: number) {
+  if (!pl || marker === false) return;
+  const p = P(pl.lat, pl.lon);
+  if (p.z <= 0) return;
+  const pulse = (t % 2400) / 2400;
+  g.strokeStyle = `rgba(${INK},${0.8 * (1 - pulse)})`; g.lineWidth = 1.3;
+  g.beginPath(); g.arc(p.x, p.y, 4 + pulse * 12, 0, Math.PI * 2); g.stroke();
+  g.strokeStyle = '#fff'; g.lineWidth = 1.2;
+  g.beginPath(); g.moveTo(p.x - 11, p.y); g.lineTo(p.x - 5, p.y); g.moveTo(p.x + 5, p.y); g.lineTo(p.x + 11, p.y); g.moveTo(p.x, p.y - 11); g.lineTo(p.x, p.y - 5); g.moveTo(p.x, p.y + 5); g.lineTo(p.x, p.y + 11); g.stroke();
+  g.beginPath(); g.arc(p.x, p.y, 3, 0, Math.PI * 2); g.fillStyle = '#fff'; g.fill(); g.strokeStyle = '#000'; g.lineWidth = 1; g.stroke();
+}
 
 /** Paints the sphere of a filled mode: every pixel looked up in the texture. */
 function paintSphere(g: CanvasRenderingContext2D, tex: Tex, cx: number, cy: number, R: number, f: GlobeFacing, dpr: number, owner: HTMLCanvasElement, mode: Mode) {
@@ -113,18 +129,21 @@ function paintSphere(g: CanvasRenderingContext2D, tex: Tex, cx: number, cy: numb
   const out = new Uint32Array(img.data.buffer);
   const src = pix(tex);
   const la0 = (f.lat * Math.PI) / 180, sl = Math.sin(la0), cl = Math.cos(la0);
+  const lon0 = f.lon * Math.PI / 180;
+  const uMax = TW - 1, vMax = TH - 1;
   const lightX = -0.45, lightY = 0.5;
   for (let y = 0; y < size; y++) {
     const yy = -(y + 0.5 - r) / r;
+    const yc = yy * cl, ys = yy * sl; // constant along the row: kept out of the pixel loop
     for (let x = 0; x < size; x++) {
       const xx = (x + 0.5 - r) / r;
       const rho2 = xx * xx + yy * yy;
       if (rho2 > 1) continue;
       const zz = Math.sqrt(1 - rho2);
-      const lat = Math.asin(clamp(zz * sl + yy * cl, -1, 1));
-      let lon = f.lon * Math.PI / 180 + Math.atan2(xx, zz * cl - yy * sl);
+      const lat = Math.asin(clamp(zz * sl + yc, -1, 1));
+      let lon = lon0 + Math.atan2(xx, zz * cl - ys);
       lon = ((lon + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
-      const u = Math.min(TW - 1, Math.floor(((lon + Math.PI) / (Math.PI * 2)) * TW)), v = Math.min(TH - 1, Math.floor(((Math.PI / 2 - lat) / Math.PI) * TH));
+      const u = Math.min(uMax, Math.floor(((lon + Math.PI) / (Math.PI * 2)) * TW)), v = Math.min(vMax, Math.floor(((Math.PI / 2 - lat) / Math.PI) * TH));
       const c = src[v * TW + u];
       // the light comes from the upper left; the limb is darker
       const lit = clamp(0.55 + 0.45 * (xx * lightX + yy * lightY + zz * 0.75) / 0.9, 0.35, 1.08) * (0.6 + 0.4 * Math.sqrt(zz));
@@ -152,12 +171,27 @@ export function drawGlobe(cv: HTMLCanvasElement, w: number, h: number, f: GlobeF
   let busy = false;
   const wire = mode === 'street';
   // the sphere
+  let tex: Tex | null = null;
   if (wire) {
     g.beginPath(); g.arc(cx, cy, R, 0, Math.PI * 2); g.fillStyle = '#000'; g.fill();
+  } else if (mode === 'night') {
+    tex = vectorTexture('night');
   } else {
-    let tex: Tex;
-    if (mode === 'night') tex = vectorTexture('night');
-    else { const r = rasterTexture(mode); tex = r.tex; busy = r.busy; }
+    const r = rasterTexture(mode); tex = r.tex; busy = r.busy;
+  }
+  const credit = mode === 'satellite' || mode === 'terrain' ? rasterCredit(mode) : '';
+  const pl = o.place;
+  const key = `${w}x${h}x${dpr}|${mode}|${tex ? `${tex.uid}:${tex.version}` : 'wire'}|${f.lat.toFixed(4)}|${f.lon.toFixed(4)}|${f.k.toFixed(4)}|${o.grid !== false}|${o.borders !== false}|${o.labels !== false}|${o.lang}|${o.font}|${pl ? `${pl.lat},${pl.lon},${pl.outline?.length ?? 0},${pl.lines?.length ?? 0}` : ''}`;
+  const prev = scenes.get(cv);
+  if (prev && prev.key === key) {
+    // the picture is already there: lay it down and draw the marker over it — the coastlines, the grid and the names are not looked at again
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.drawImage(prev.img, 0, 0);
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    drawMarker(g, pl, o.marker, P, t);
+    return { busy, credit };
+  }
+  if (tex) {
     // the glow of the atmosphere, then the planet
     if (mode === 'night' || mode === 'satellite') {
       const gr = g.createRadialGradient(cx, cy, R * 0.98, cx, cy, R * 1.08);
@@ -216,7 +250,6 @@ export function drawGlobe(cv: HTMLCanvasElement, w: number, h: number, f: GlobeF
     g.strokeStyle = wire ? `${ink}0.7)` : mode === 'terrain' ? 'rgba(90,60,40,.8)' : 'rgba(255,255,255,.75)'; g.lineWidth = 1; g.stroke();
   }
   // the place: the outline of an area
-  const pl = o.place;
   if (pl && o.marker !== false) {
     if (pl.outline) { g.strokeStyle = '#fff'; g.lineWidth = 1.6; g.fillStyle = `rgba(${INK},0.22)`; for (const r of pl.outline) { path(r, true); g.fill(); g.stroke(); } }
     if (pl.lines) { g.strokeStyle = ACCENT; g.lineWidth = 2.2; for (const l of pl.lines) { path(l); g.stroke(); } }
@@ -259,17 +292,18 @@ export function drawGlobe(cv: HTMLCanvasElement, w: number, h: number, f: GlobeF
     drawLabels(g, cand, w, h, { mode, lang: o.lang, labels: true, light: false, font: o.font, dpr }, wire ? { ...pal, halo: '#000' } : pal);
   }
 
-  // the marker
-  if (pl && o.marker !== false) {
-    const p = P(pl.lat, pl.lon);
-    if (p.z > 0) {
-      const pulse = (t % 2400) / 2400;
-      g.strokeStyle = `rgba(${INK},${0.8 * (1 - pulse)})`; g.lineWidth = 1.3;
-      g.beginPath(); g.arc(p.x, p.y, 4 + pulse * 12, 0, Math.PI * 2); g.stroke();
-      g.strokeStyle = '#fff'; g.lineWidth = 1.2;
-      g.beginPath(); g.moveTo(p.x - 11, p.y); g.lineTo(p.x - 5, p.y); g.moveTo(p.x + 5, p.y); g.lineTo(p.x + 11, p.y); g.moveTo(p.x, p.y - 11); g.lineTo(p.x, p.y - 5); g.moveTo(p.x, p.y + 5); g.lineTo(p.x, p.y + 11); g.stroke();
-      g.beginPath(); g.arc(p.x, p.y, 3, 0, Math.PI * 2); g.fillStyle = '#fff'; g.fill(); g.strokeStyle = '#000'; g.lineWidth = 1; g.stroke();
-    }
+  // keep the picture for the pulses to come — a spinning globe changes every frame, there is nothing worth keeping
+  if (!o.spin) {
+    const img = prev?.img ?? document.createElement('canvas');
+    const Wd = Math.round(w * dpr), Hd = Math.round(h * dpr);
+    if (img.width !== Wd || img.height !== Hd) { img.width = Wd; img.height = Hd; }
+    const ig = img.getContext('2d')!;
+    ig.setTransform(1, 0, 0, 1, 0, 0);
+    ig.clearRect(0, 0, Wd, Hd);
+    ig.drawImage(cv, 0, 0);
+    scenes.set(cv, { key, img });
   }
-  return { busy, credit: mode === 'satellite' || mode === 'terrain' ? rasterCredit(mode) : '' };
+  // the marker
+  drawMarker(g, pl, o.marker, P, t);
+  return { busy, credit };
 }

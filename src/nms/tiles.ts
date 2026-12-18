@@ -142,7 +142,7 @@ const stamp = new Map<string, number>();
 const failedAt = new Map<string, number>();
 const subs = new Set<(z: number, x: number, y: number) => void>();
 const MAX_TILES = 260;
-const MAX_ACTIVE = 10;
+const MAX_ACTIVE = 16;
 let active = 0;
 const queue: { key: string; z: number; x: number; y: number }[] = [];
 /** Asks to be told when a tile has arrived (or failed to), with which tile it was, so that a view can draw just that place again. */
