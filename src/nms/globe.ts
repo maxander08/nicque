@@ -12,7 +12,13 @@ import { drawLabels, twoLines, type Cand } from './render';
 import { terrainTile, tileFailed, tileImage, satelliteSource, TERRAIN_SOURCE, rasterCredit } from './raster';
 import { ACCENT, paletteFor, type Mode } from './style';
 
-export interface GlobeOpts { place?: Place; borders?: boolean; grid?: boolean; marker?: boolean; spin?: boolean; mode: Mode; labels: boolean; lang: Lang; font: string }
+export interface GlobeOpts {
+  place?: Place; borders?: boolean; grid?: boolean; marker?: boolean; spin?: boolean; mode: Mode; labels: boolean; lang: Lang; font: string;
+  /** the globe is in motion (turning, dragged, gliding to a place): the sphere is painted at a lower resolution, and sharp again when it rests */
+  fast?: boolean;
+  /** the marker will pulse again (so the picture without it is kept to draw it over); a globe that rests does not keep a second copy of itself */
+  keep?: boolean;
+}
 export interface GlobeFacing { lat: number; lon: number; k: number }
 export interface GlobeStatus { busy: boolean; credit: string }
 
@@ -118,46 +124,81 @@ function drawMarker(g: CanvasRenderingContext2D, pl: Place | undefined, marker: 
   g.beginPath(); g.arc(p.x, p.y, 3, 0, Math.PI * 2); g.fillStyle = '#fff'; g.fill(); g.strokeStyle = '#000'; g.lineWidth = 1; g.stroke();
 }
 
+/** What does not change with the turn of the globe, for a size: where each pixel is on the unit disc and how it is lit. Looking a pixel up in the texture then costs two
+ *  trigonometric calls, not the dozen it did. */
+interface Sph { size: number; xx: Float32Array; yy: Float32Array; zz: Float32Array; lit: Float32Array }
+const sphTables = new Map<number, Sph>();
+function sphereTable(size: number): Sph {
+  let t = sphTables.get(size);
+  if (t) { sphTables.delete(size); sphTables.set(size, t); return t; }
+  const r = size / 2, xx = new Float32Array(size * size), yy = new Float32Array(size * size), zz = new Float32Array(size * size).fill(-1), lit = new Float32Array(size * size);
+  const lightX = -0.45, lightY = 0.5;
+  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+    const X = (x + 0.5 - r) / r, Y = -(y + 0.5 - r) / r, rho2 = X * X + Y * Y;
+    if (rho2 > 1) continue;
+    const Z = Math.sqrt(1 - rho2), i = y * size + x;
+    xx[i] = X; yy[i] = Y; zz[i] = Z;
+    // the light comes from the upper left; the limb is darker
+    lit[i] = clamp(0.55 + 0.45 * (X * lightX + Y * lightY + Z * 0.75) / 0.9, 0.35, 1.08) * (0.6 + 0.4 * Math.sqrt(Z));
+  }
+  t = { size, xx, yy, zz, lit };
+  sphTables.set(size, t);
+  while (sphTables.size > 4) sphTables.delete(sphTables.keys().next().value as number);
+  return t;
+}
+
 /** Paints the sphere of a filled mode: every pixel looked up in the texture. */
-function paintSphere(g: CanvasRenderingContext2D, tex: Tex, cx: number, cy: number, R: number, f: GlobeFacing, dpr: number, owner: HTMLCanvasElement, mode: Mode) {
-  const size = Math.max(2, Math.min(Math.ceil(R * 2 * dpr), 900));
+function paintSphere(g: CanvasRenderingContext2D, tex: Tex, cx: number, cy: number, R: number, f: GlobeFacing, dpr: number, owner: HTMLCanvasElement, mode: Mode, fast: boolean) {
+  const size = Math.max(2, Math.min(Math.ceil(R * 2 * dpr), fast ? 480 : 900));
   const key = `${mode}|${tex.version}|${size}|${f.lat.toFixed(3)}|${f.lon.toFixed(3)}`;
   const prev = painted.get(owner);
   if (prev && prev.key === key) { g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(prev.img, cx - R, cy - R, R * 2, R * 2); return; }
-  const r = size / 2;
   const mine = prev?.img ?? document.createElement('canvas');
   if (mine.width !== size || mine.height !== size) { mine.width = size; mine.height = size; }
   const sg = mine.getContext('2d', { willReadFrequently: true })!;
   const img = sg.createImageData(size, size);
   const out = new Uint32Array(img.data.buffer);
   const src = pix(tex);
+  const T = sphereTable(size), { xx, zz, lit } = T, yyT = T.yy;
   const la0 = (f.lat * Math.PI) / 180, sl = Math.sin(la0), cl = Math.cos(la0);
   const lon0 = f.lon * Math.PI / 180;
-  const uMax = TW - 1, vMax = TH - 1;
-  const lightX = -0.45, lightY = 0.5;
+  const uMax = TW - 1, vMax = TH - 1, TAU = Math.PI * 2, kU = TW / TAU, kV = TH / Math.PI;
   for (let y = 0; y < size; y++) {
-    const yy = -(y + 0.5 - r) / r;
-    const yc = yy * cl, ys = yy * sl; // constant along the row: kept out of the pixel loop
+    const row = y * size;
     for (let x = 0; x < size; x++) {
-      const xx = (x + 0.5 - r) / r;
-      const rho2 = xx * xx + yy * yy;
-      if (rho2 > 1) continue;
-      const zz = Math.sqrt(1 - rho2);
-      const lat = Math.asin(clamp(zz * sl + yc, -1, 1));
-      let lon = lon0 + Math.atan2(xx, zz * cl - ys);
-      lon = ((lon + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
-      const u = Math.min(uMax, Math.floor(((lon + Math.PI) / (Math.PI * 2)) * TW)), v = Math.min(vMax, Math.floor(((Math.PI / 2 - lat) / Math.PI) * TH));
-      const c = src[v * TW + u];
-      // the light comes from the upper left; the limb is darker
-      const lit = clamp(0.55 + 0.45 * (xx * lightX + yy * lightY + zz * 0.75) / 0.9, 0.35, 1.08) * (0.6 + 0.4 * Math.sqrt(zz));
-      const rr = Math.min(255, (c & 255) * lit), gg = Math.min(255, ((c >> 8) & 255) * lit), bb = Math.min(255, ((c >> 16) & 255) * lit);
-      out[y * size + x] = (255 << 24) | (bb << 16) | (gg << 8) | rr;
+      const i = row + x, z = zz[i];
+      if (z < 0) continue;
+      const yy = yyT[i];
+      const lat = Math.asin(clamp(z * sl + yy * cl, -1, 1));
+      let lon = lon0 + Math.atan2(xx[i], z * cl - yy * sl);
+      lon = ((lon + Math.PI * 3) % TAU) - Math.PI;
+      const u = Math.min(uMax, Math.floor((lon + Math.PI) * kU)), v = Math.min(vMax, Math.floor((Math.PI / 2 - lat) * kV));
+      const c = src[v * TW + u], l = lit[i];
+      const rr = Math.min(255, (c & 255) * l), gg = Math.min(255, ((c >> 8) & 255) * l), bb = Math.min(255, ((c >> 16) & 255) * l);
+      out[i] = (255 << 24) | (bb << 16) | (gg << 8) | rr;
     }
   }
   sg.putImageData(img, 0, 0);
   painted.set(owner, { key, img: mine });
   g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
   g.drawImage(mine, cx - R, cy - R, R * 2, R * 2);
+}
+
+/** The points of a line as unit vectors on the sphere (x, y, z), worked out once: turning the globe is then a few multiplications a point, with nothing allocated. */
+const unitCache = new WeakMap<object, Float32Array>();
+function unitVectors(pts: ArrayLike<number> | [number, number][], flat: boolean): Float32Array {
+  let u = unitCache.get(pts as object);
+  if (u) return u;
+  const n = flat ? (pts as ArrayLike<number>).length / 2 : (pts as [number, number][]).length;
+  u = new Float32Array(n * 3);
+  const D = Math.PI / 180;
+  for (let k = 0; k < n; k++) {
+    const lo = (flat ? (pts as ArrayLike<number>)[2 * k] : (pts as [number, number][])[k][0]) * D, la = (flat ? (pts as ArrayLike<number>)[2 * k + 1] : (pts as [number, number][])[k][1]) * D;
+    const c = Math.cos(la);
+    u[3 * k] = c * Math.cos(lo); u[3 * k + 1] = c * Math.sin(lo); u[3 * k + 2] = Math.sin(la);
+  }
+  unitCache.set(pts as object, u);
+  return u;
 }
 
 export function drawGlobe(cv: HTMLCanvasElement, w: number, h: number, f: GlobeFacing, o: GlobeOpts, t: number, dpr: number): GlobeStatus {
@@ -184,7 +225,7 @@ export function drawGlobe(cv: HTMLCanvasElement, w: number, h: number, f: GlobeF
   }
   const credit = mode === 'satellite' || mode === 'terrain' ? rasterCredit(mode) : '';
   const pl = o.place;
-  const key = `${w}x${h}x${dpr}|${mode}|${tex ? `${tex.uid}:${tex.version}` : 'wire'}|${f.lat.toFixed(4)}|${f.lon.toFixed(4)}|${f.k.toFixed(4)}|${o.grid !== false}|${o.borders !== false}|${o.labels !== false}|${o.lang}|${o.font}|${pl ? `${pl.lat},${pl.lon},${pl.outline?.length ?? 0},${pl.lines?.length ?? 0}` : ''}`;
+  const key = `${w}x${h}x${dpr}|${o.fast ? 'f' : 's'}|${mode}|${tex ? `${tex.uid}:${tex.version}` : 'wire'}|${f.lat.toFixed(4)}|${f.lon.toFixed(4)}|${f.k.toFixed(4)}|${o.grid !== false}|${o.borders !== false}|${o.labels !== false}|${o.lang}|${o.font}|${pl ? `${pl.lat},${pl.lon},${pl.outline?.length ?? 0},${pl.lines?.length ?? 0}` : ''}`;
   const prev = scenes.get(cv);
   if (prev && prev.key === key) {
     // the picture is already there: lay it down and draw the marker over it — the coastlines, the grid and the names are not looked at again
@@ -201,20 +242,24 @@ export function drawGlobe(cv: HTMLCanvasElement, w: number, h: number, f: GlobeF
       gr.addColorStop(0, mode === 'night' ? 'rgba(70,150,210,.45)' : 'rgba(120,170,230,.4)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
       g.fillStyle = gr; g.beginPath(); g.arc(cx, cy, R * 1.08, 0, Math.PI * 2); g.fill();
     }
-    paintSphere(g, tex, cx, cy, R, f, dpr, cv, mode);
+    paintSphere(g, tex, cx, cy, R, f, dpr, cv, mode, o.fast === true);
   }
   g.save();
   g.beginPath(); g.arc(cx, cy, R, 0, Math.PI * 2); g.clip();
+  // the turn of the globe as a few numbers: a point is placed by three multiplications and no allocation (see unitVectors)
+  const sφ = Math.sin((f.lat * Math.PI) / 180), cφ = Math.cos((f.lat * Math.PI) / 180), sλ = Math.sin((f.lon * Math.PI) / 180), cλ = Math.cos((f.lon * Math.PI) / 180);
   const path = (pts: ArrayLike<number> | [number, number][], close = false, flat = false) => {
     g.beginPath();
-    let pen = false, first: { x: number; y: number } | null = null;
-    const n = flat ? (pts as ArrayLike<number>).length : (pts as [number, number][]).length;
-    for (let i = 0; i < n; i += flat ? 2 : 1) {
-      const lo = flat ? (pts as ArrayLike<number>)[i] : (pts as [number, number][])[i][0], la = flat ? (pts as ArrayLike<number>)[i + 1] : (pts as [number, number][])[i][1];
-      const p = P(la, lo);
-      if (p.z > 0) { if (pen) g.lineTo(p.x, p.y); else { g.moveTo(p.x, p.y); pen = true; first = first ?? p; } } else pen = false;
+    const u = unitVectors(pts, flat), n = u.length / 3;
+    let pen = false, have = false;
+    for (let k = 0; k < n; k++) {
+      const ux = u[3 * k], uy = u[3 * k + 1], uz = u[3 * k + 2], wv = ux * cλ + uy * sλ;
+      if (sφ * uz + cφ * wv > 0) {
+        const x = cx + (uy * cλ - ux * sλ) * R, y = cy - (cφ * uz - sφ * wv) * R;
+        if (pen) g.lineTo(x, y); else { g.moveTo(x, y); pen = true; have = true; }
+      } else pen = false;
     }
-    if (close && pen && first) g.closePath();
+    if (close && pen && have) g.closePath();
   };
   const b = worldBase();
   const ink = wire ? `rgba(${INK},` : '';
@@ -226,11 +271,15 @@ export function drawGlobe(cv: HTMLCanvasElement, w: number, h: number, f: GlobeF
   const stroke = (lines: ArrayLike<number>[], style: string, width: number, jump = true) => {
     g.beginPath();
     for (const l of lines) {
+      const u = unitVectors(l, true), n = u.length / 3;
       let pen = false;
-      for (let i = 0; i < l.length; i += 2) {
-        if (jump && i > 0 && Math.abs(l[i] - l[i - 2]) > 180) pen = false;
-        const p = P(l[i + 1], l[i]);
-        if (p.z > 0) { if (pen) g.lineTo(p.x, p.y); else { g.moveTo(p.x, p.y); pen = true; } } else pen = false;
+      for (let k = 0; k < n; k++) {
+        if (jump && k > 0 && Math.abs(l[2 * k] - l[2 * k - 2]) > 180) pen = false;
+        const ux = u[3 * k], uy = u[3 * k + 1], uz = u[3 * k + 2], wv = ux * cλ + uy * sλ;
+        if (sφ * uz + cφ * wv > 0) {
+          const x = cx + (uy * cλ - ux * sλ) * R, y = cy - (cφ * uz - sφ * wv) * R;
+          if (pen) g.lineTo(x, y); else { g.moveTo(x, y); pen = true; }
+        } else pen = false;
       }
     }
     g.strokeStyle = style; g.lineWidth = width; g.stroke();
@@ -296,7 +345,7 @@ export function drawGlobe(cv: HTMLCanvasElement, w: number, h: number, f: GlobeF
   }
 
   // keep the picture for the pulses to come — a spinning globe changes every frame, there is nothing worth keeping
-  if (!o.spin) {
+  if (!o.spin && o.keep !== false) {
     const img = prev?.img ?? document.createElement('canvas');
     const Wd = Math.round(w * dpr), Hd = Math.round(h * dpr);
     if (img.width !== Wd || img.height !== Hd) { img.width = Wd; img.height = Hd; }
@@ -305,7 +354,7 @@ export function drawGlobe(cv: HTMLCanvasElement, w: number, h: number, f: GlobeF
     ig.clearRect(0, 0, Wd, Hd);
     ig.drawImage(cv, 0, 0);
     scenes.set(cv, { key, img });
-  }
+  } else scenes.delete(cv);
   // the marker
   drawMarker(g, pl, o.marker, P, t);
   return { busy, credit };

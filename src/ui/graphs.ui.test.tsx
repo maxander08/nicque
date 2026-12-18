@@ -128,11 +128,13 @@ describe('full-size 2D and 3D graphs can be dragged, panned and zoomed', () => {
     const surf = { xMin: -1, xMax: 1, yMin: -1, yMax: 1, zMin: 0, zMax: 0.5, nx, ny, invalid: 0, surfaces: [{ expr: 'x', z }] };
     await act(async () => r.root.render(<Surface3D surf={surf} detail />));
     try {
-      const svg = r.host.querySelector('svg.gv')!, before = svg.innerHTML;
+      // the surface is one canvas; its camera is written on it (data-cam), and the drawing itself is checked in surface3d.test.ts
+      const cv = r.host.querySelector('canvas.gv')!, before = cv.getAttribute('data-cam');
+      expect(before).toBeTruthy();
       await act(async () => (r.host.querySelector('button[aria-label="Zoom out"]') as HTMLButtonElement).click());
-      expect(svg.innerHTML).not.toBe(before);
+      expect(cv.getAttribute('data-cam')).not.toBe(before);
       await act(async () => (r.host.querySelector('button[aria-label="Reset the view"]') as HTMLButtonElement).click());
-      expect(svg.innerHTML).toBe(before);
+      expect(cv.getAttribute('data-cam')).toBe(before);
     } finally { await r.done(); }
   });
 });

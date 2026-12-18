@@ -8,6 +8,7 @@ import { isObjectRow } from '../nesobject';
 import { decodeRows } from '../../nes/store';
 import { toPlain as nesPlain } from '../../nes/convert';
 import { inp, num, txt } from './kit';
+import { performanceParam } from './perf';
 import { ENGINE_SQUARE } from './engines';
 
 const base = { category: 'Behavior' as const, family: 'behavior' as const, size: 'square' as const };
@@ -25,6 +26,7 @@ const surfaceParams: ParamDef[] = [
   num('yMin', 'y min', -5, -1e6, 1e6, 0.1, 'The near edge of the surface in y.'),
   num('yMax', 'y max', 5, -1e6, 1e6, 0.1, 'The far edge of the surface in y. It has to be greater than y min.'),
   num('res', 'Grid resolution', 40, 8, 200, 4, 'How many grid lines the surface has in each direction. More is smoother and slower.'),
+  performanceParam('graph'),
 ];
 
 export const graph3d: ModuleDef = {

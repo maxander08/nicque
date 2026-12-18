@@ -292,7 +292,7 @@ fieldset.driven { margin: 0; padding: 0; border: 0; min-width: 0; opacity: 0.5; 
 @media (pointer: coarse) { .expand::after { content: ''; position: absolute; inset: -5px -3px; } }
 /* The full-size 2D and 3D graphs: dragged, panned, zoomed (useGraphGestures). The picture takes every gesture; the page never scrolls or zooms under it. */
 .gv-wrap { position: relative; width: 100%; height: 100%; min-width: 0; min-height: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; }
-.gv-wrap > svg, .gv-wrap > .gv-plot { width: 100%; height: 100%; min-height: 0; }
+.gv-wrap > svg, .gv-wrap > canvas, .gv-wrap > .gv-plot { width: 100%; height: 100%; min-height: 0; }
 .gv { touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; outline: none; }
 .gv.grabbing { cursor: grabbing; }
 .gv:focus-visible { outline: 2px solid var(--k-accent, #ff5a1f); outline-offset: 2px; border-radius: 6px; }
@@ -323,7 +323,7 @@ fieldset.driven { margin: 0; padding: 0; border: 0; min-width: 0; opacity: 0.5; 
 .eqplot { color: #fff; }
 /* The graph window: the drawing is fitted INTO this box (never the box grown to the drawing), so nothing of it can run over the tools, the legend or the window edge. */
 .graph-full { background: #000; border: 1.5px solid var(--line2); border-radius: 12px; padding: 12px; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; min-height: 240px; min-width: 0; overflow: hidden; box-sizing: border-box; }
-.graph-full > svg, .graph-full > .gv-wrap > svg, .graph-full .gv-plot > svg, .graph-full .gv-plot svg.eqplot { width: 100%; height: 100%; max-height: 100%; min-height: 0; display: block; }
+.graph-full > svg, .graph-full > .gv-wrap > svg, .graph-full > .gv-wrap > canvas, .graph-full .gv-plot > svg, .graph-full .gv-plot svg.eqplot { width: 100%; height: 100%; max-height: 100%; min-height: 0; display: block; }
 .graph-full > * { min-width: 0; min-height: 0; max-width: 100%; max-height: 100%; }
 .graph-full .gv-plot { width: 100%; height: 100%; }
 .graph-legend { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 12px; }
@@ -532,6 +532,9 @@ fieldset.driven { margin: 0; padding: 0; border: 0; min-width: 0; opacity: 0.5; 
 /* the picture of a map: an interactive one is drawn bigger than its window and moved by position alone while it is dragged */
 .mapv-pan { position: absolute; inset: 0; contain: layout paint; }
 .mapv-layers { position: absolute; inset: 0; }
+/* the finished picture of a map on a node: one bitmap instead of a grid of canvases (see nms/budget.ts) */
+.mapv-stillhost { position: absolute; inset: 0; pointer-events: none; }
+.mapv-still { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; user-select: none; pointer-events: none; }
 .mapv-layer { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; will-change: transform; }
 .mapv-ground, .mapv-names { position: absolute; left: 0; top: 0; width: 0; height: 0; }
 .mapv-ck { position: absolute; width: 256px; height: 256px; display: block; user-select: none; pointer-events: none; }

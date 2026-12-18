@@ -216,17 +216,29 @@ function cellBox(x: number, y: number): [number, number, number, number] {
   return [lat(y + 1), (x / n) * 360 - 180, lat(y), ((x + 1) / n) * 360 - 180];
 }
 
+/** At most this many cells are fetched from Overpass at once: a workspace of a hundred maps used to start hundreds of 70-second queries together, which the mirrors answer with errors. */
+const NET_SLOTS = 3;
+/** A cell nobody has looked at for this long (ms) is not fetched when its turn comes. */
+const NET_STALE = 20000;
+let netActive = 0;
+const netWait: (() => void)[] = [];
+const netTake = () => new Promise<void>((res) => { if (netActive < NET_SLOTS) { netActive++; res(); } else netWait.push(() => { netActive++; res(); }); });
+const netFree = () => { netActive--; netWait.shift()?.(); };
+
 /** Fills a cell: from what is stored when that is fresh, otherwise from Overpass (and then stored). */
 async function fill(key: string, x: number, y: number): Promise<void> {
   const cached = await Promise.resolve().then(() => loadCell(key));
   if (cached) { cells.set(key, segmentsOf(cached)); return; }
   const [s, w, n, e] = cellBox(x, y);
+  await netTake();
   try {
+    if (Date.now() - (stamp.get(key) ?? 0) > NET_STALE) { cells.delete(key); return; } // nobody looks at it any more: asked for again when somebody does
     const r = await overpass(transitQuery(s, w, n, e), 70000, {}, { check: transitCheck, confirmEmpty: 2 });
     const routes = readRoutes(r.elements);
     cells.set(key, segmentsOf(routes));
     saveCell(key, routes);
   } catch { cells.set(key, 'failed'); failedAt.set(key, Date.now()); }
+  finally { netFree(); }
 }
 
 function ask(key: string, x: number, y: number) {
@@ -261,7 +273,9 @@ function wantOf(z: number, ox: number, oy: number, w: number, h: number): { want
 /** The first picture of a map must not race the transit cells for the pipe. Held, the cells are read from the store as before — a line that is cached still
  * arrives with the first picture — but none is asked for over the network. */
 let held = false;
-export const setTransitHold = (v: boolean) => { held = v; };
+const holders = new Set<unknown>();
+/** Several views may hold the cells back at once (a workspace of maps): they are asked for when the last of them lets go, not when the first does. */
+export const setTransitHold = (v: boolean, owner: unknown = holders) => { if (v) holders.add(owner); else holders.delete(owner); held = holders.size > 0; };
 
 export function transitView(z: number, ox: number, oy: number, w: number, h: number): TransitView {
   const wf = wantOf(z, ox, oy, w, h);

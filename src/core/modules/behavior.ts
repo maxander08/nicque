@@ -6,6 +6,7 @@ import { toDec } from '../decmath';
 import { isEquation, samplePlot } from '../equation';
 import { isObjectRow } from '../nesobject';
 import { bol, details, inp, num, out, sel, txt } from './kit';
+import { performanceParam } from './perf';
 import { requestPlace, type Place } from '../geo';
 import { cityLabels } from '../worldclock';
 import { getLang } from '../../i18n';
@@ -279,6 +280,7 @@ export const places: ModuleDef[] = [
       sel('mode', 'Map mode', 'street', MODE_OPTIONS, 'Street is the program’s own black map. Night is a dark blue night map. Satellite is Copernicus Sentinel-2 imagery. Terrain is relief: elevation and hill shade, with water.'),
       bol('labels', 'Show labels', true, 'Writes the names of places, streets, water and natural features on the map, in the interface language and, under them, in the language of the place. Off shows the picture alone.'),
       bol('transit', 'Show metro lines', true, 'Draws the metro, subway, underground, MRT, U-Bahn and light-rail lines of a city in the colours of the lines themselves, from zoom 11. Off leaves them out.'),
+      performanceParam('map'),
     ],
     run(c) { runPlace(c, {}); },
     doc: {
@@ -301,6 +303,7 @@ export const places: ModuleDef[] = [
       details('the place’s name and coordinates'),
       sel('mode', 'Globe mode', 'street', MODE_OPTIONS, 'Street is the program’s wire-frame: thin white lines on black. Night is a dark blue night globe. Satellite is Copernicus Sentinel-2 imagery. Terrain is relief: elevation and hill shade.'),
       bol('labels', 'Show labels', true, 'Writes the names of oceans, countries, mountain ranges and cities on the globe, in the interface language. Off shows the picture alone.'),
+      performanceParam('globe'),
     ],
     run(c) { runPlace(c, {}); },
     doc: {

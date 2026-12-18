@@ -117,7 +117,7 @@ export function MeterWindow({ onClose }: { onClose: () => void }) {
         <GraphToolsSlot.Provider value={toolsSlot}>
         <div className="graph-full" aria-live="polite" style={{ flex: '1 1 auto', minHeight: 0 }}>
           {vectors?.length ? <VectorPlot vectors={vectors} dim={view.dim === '3d' ? '3d' : '2d'} detail />
-            : surf ? <Surface3D surf={surf} detail />
+            : surf ? <Surface3D surf={surf} detail quality={String(params.quality ?? 'auto')} />
             : plot ? <PlotView plot={plot} />
             : series ? <SeriesPlot series={series} detail />
             : stats ? <History hist={hist!} auto={params.auto !== false} />
@@ -180,8 +180,8 @@ export function PlaceWindow({ kind, onClose }: { kind: 'map' | 'globe'; onClose:
         </div>
         <div className="pw-stage place-stage">
           {kind === 'map'
-            ? <MapView interactive place={place} fit={params.fit !== false} zoom={Number(params.zoom) || 16} marker={params.marker !== false} style={String(params.style ?? 'dark')} mode={String(params.mode ?? 'street')} labels={params.labels !== false} transit={params.transit !== false} />
-            : <GlobeView interactive place={place} borders={params.borders !== false} grid={params.grid !== false} marker={params.marker !== false} spin={params.spin === true} mode={String(params.mode ?? 'street')} labels={params.labels !== false} />}
+            ? <MapView interactive place={place} fit={params.fit !== false} zoom={Number(params.zoom) || 16} marker={params.marker !== false} style={String(params.style ?? 'dark')} mode={String(params.mode ?? 'street')} labels={params.labels !== false} transit={params.transit !== false} quality={String(params.quality ?? 'auto')} />
+            : <GlobeView interactive place={place} borders={params.borders !== false} grid={params.grid !== false} marker={params.marker !== false} spin={params.spin === true} mode={String(params.mode ?? 'street')} labels={params.labels !== false} quality={String(params.quality ?? 'auto')} />}
         </div>
       </div>
     </FullWindow>

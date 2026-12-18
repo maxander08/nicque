@@ -421,8 +421,8 @@ function NodeViewImpl({ node, def, selected, conn, prefix, ro }: Props) {
       body = (
         <div className="place-wrap">
           {def.type === 'map'
-            ? <MapView place={pl} fit={params.fit !== false} zoom={Number(params.zoom) || 16} marker={params.marker !== false} style={String(params.style ?? 'dark')} mode={String(params.mode ?? 'street')} labels={params.labels !== false} transit={params.transit !== false} />
-            : <GlobeView place={pl} borders={params.borders !== false} grid={params.grid !== false} marker={params.marker !== false} spin={params.spin === true} mode={String(params.mode ?? 'street')} labels={params.labels !== false} />}
+            ? <MapView place={pl} fit={params.fit !== false} zoom={Number(params.zoom) || 16} marker={params.marker !== false} style={String(params.style ?? 'dark')} mode={String(params.mode ?? 'street')} labels={params.labels !== false} transit={params.transit !== false} quality={String(params.quality ?? 'auto')} />
+            : <GlobeView place={pl} borders={params.borders !== false} grid={params.grid !== false} marker={params.marker !== false} spin={params.spin === true} mode={String(params.mode ?? 'street')} labels={params.labels !== false} quality={String(params.quality ?? 'auto')} />}
           {!pl && view.state === 'loading' && <div className="place-note">{tr('Looking up…')}</div>}
           {more && pl && <div className="place-cap"><b className="clamp1" title={placeLabel(pl, getLang())}>{placeLabel(pl, getLang())}</b><span className="clamp1">{fmtCoords(pl.lat, pl.lon)}</span></div>}
           {!ro && <button className="expand" data-interactive aria-label={tr(def.type === 'map' ? "Open the map full size" : "Open the globe full size")} title={tr(def.type === 'map' ? "Open the map full size" : "Open the globe full size")} onClick={() => useStore.getState().openDialog(def.type === 'map' ? 'map' : 'globe', rid)}><Icon name="expand" /></button>}
@@ -460,7 +460,7 @@ function NodeViewImpl({ node, def, selected, conn, prefix, ro }: Props) {
       const gtip = tr('Open graph full size');
       body = (
         <div className="meter-wrap graph-node">
-          {three ? (view.surf ? <Surface3D surf={view.surf} /> : <svg className="art meter" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><path d="M8 26 L34 12 L62 20 L90 8 M8 34 L34 22 L62 30 L90 18 M8 26 L8 34 M34 12 L34 22 M62 20 L62 30 M90 8 L90 18" fill="none" stroke="currentColor" strokeWidth="1.2" vectorEffect="non-scaling-stroke" strokeLinejoin="round" opacity=".45" /></svg>)
+          {three ? (view.surf ? <Surface3D surf={view.surf} quality={String(params.quality ?? 'auto')} /> : <svg className="art meter" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><path d="M8 26 L34 12 L62 20 L90 8 M8 34 L34 22 L62 30 L90 18 M8 26 L8 34 M34 12 L34 22 M62 20 L62 30 M90 8 L90 18" fill="none" stroke="currentColor" strokeWidth="1.2" vectorEffect="non-scaling-stroke" strokeLinejoin="round" opacity=".45" /></svg>)
             : (view.plot ? <EquationPlot plot={view.plot} /> : <svg className="art meter" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><polyline points="0,30 18,25 36,13 50,9 64,13 82,25 100,30" fill="none" stroke="currentColor" strokeWidth="1.4" vectorEffect="non-scaling-stroke" strokeLinejoin="round" opacity=".45" /></svg>)}
           {!ro && (
             <EngineButtons items={[
@@ -489,7 +489,7 @@ function NodeViewImpl({ node, def, selected, conn, prefix, ro }: Props) {
           className={`calc-face view-${cv}${cv === 'all' ? ' with-expr' : ''}${showText && !showGraph ? ' only' : ''}`}
           graphClassName="calc-graph"
           exprClassName="calc-expr"
-          graph={showGraph ? (view.surf ? <Surface3D surf={view.surf} /> : view.plot ? <EquationPlot plot={view.plot} /> : <svg className="art meter" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><polyline points="0,30 18,25 36,13 50,9 64,13 82,25 100,30" fill="none" stroke="currentColor" strokeWidth="1.4" vectorEffect="non-scaling-stroke" strokeLinejoin="round" opacity=".45" /></svg>) : undefined}
+          graph={showGraph ? (view.surf ? <Surface3D surf={view.surf} quality={String(params.quality ?? 'auto')} /> : view.plot ? <EquationPlot plot={view.plot} /> : <svg className="art meter" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><polyline points="0,30 18,25 36,13 50,9 64,13 82,25 100,30" fill="none" stroke="currentColor" strokeWidth="1.4" vectorEffect="non-scaling-stroke" strokeLinejoin="round" opacity=".45" /></svg>) : undefined}
           expr={showText ? (
             <div className="eng-lines" data-i18n-exempt="math">
               {textOn

@@ -14,7 +14,7 @@ import { toPixel, type Place } from '../core/geo';
 import { drawPlaceLines } from '../nms/overlay';
 import { layoutLabelsSteps, paintLabelItems, renderChunk, type Frame, type LabelLayout, type MapOpts, type MapStatus } from '../nms/render';
 import { paletteFor } from '../nms/style';
-import { dataZoom, onTileLoad, setTileFocus } from '../nms/tiles';
+import { dataZoom, dropTileFocus, onTileLoad, setTileFocus } from '../nms/tiles';
 import { drawTransit, setTransitHold, transitView, transitWarm } from '../nms/transit';
 
 /** Side of a chunk, in CSS pixels. */
@@ -100,7 +100,7 @@ export class MapScene {
   constructor(private root: HTMLElement, private hooks: SceneHooks) {
     // The hook for this existed but was never connected: a tile that lands used to wait for the next "busy" sweep — up to 700 ms — before its chunks were drawn again.
     this.offTiles = onTileLoad((z, x, y) => this.tileLoaded(z, x, y));
-    setTransitHold(true); // released when the map has its own picture (or TRANSIT_HOLD has passed), so the first tiles have the pipe to themselves
+    setTransitHold(true, this); // released when the map has its own picture (or TRANSIT_HOLD has passed), so the first tiles have the pipe to themselves
   }
   private offTiles?: () => void;
 
@@ -156,7 +156,7 @@ export class MapScene {
     this.w = w; this.h = h;
     const C = toPixel(v.lat, v.lon, v.z);
     this.vx = C.x - w / 2; this.vy = C.y - h / 2;
-    setTileFocus(C.x / (256 * 2 ** v.z), C.y / (256 * 2 ** v.z), v.z);
+    setTileFocus(C.x / (256 * 2 ** v.z), C.y / (256 * 2 ** v.z), v.z, this);
     // the cells of a view start being had once the map has drawn itself from its own tiles — three slow requests must not race the first tiles for bandwidth.
     // The names lay their lines out later than that anyway, so nothing the user sees waits for the deferral (a cached line is read at layout as before); a
     // picture that will not finish asks for them at TRANSIT_HOLD regardless, so a slow pipe still gets its lines.
@@ -166,7 +166,7 @@ export class MapScene {
         this.warmFallback = 0;
         if (this.coreSeen) return;
         this.coreSeen = true;
-        setTransitHold(false);
+        setTransitHold(false, this);
         if (this.cfg.transit) transitWarm(this.view.z, this.vx, this.vy, this.w, this.h);
       }, TRANSIT_HOLD);
     }
@@ -318,7 +318,7 @@ export class MapScene {
     if (!this.coreSeen && L.shown && !coreWaiting && !coreStandIn) {
       this.coreSeen = true;
       if (this.warmFallback) { clearTimeout(this.warmFallback); this.warmFallback = 0; }
-      setTransitHold(false);
+      setTransitHold(false, this);
       if (this.cfg.transit) transitWarm(this.view.z, this.vx, this.vy, this.w, this.h);
     }
     // names
@@ -442,10 +442,42 @@ export class MapScene {
     c.lsig = this.sigOf(job, c);
   }
 
+  // ---- a finished picture, kept as one bitmap ------------------------------------------------------------------------------------------
+
+  /** Whether the picture is whole: one layer, every chunk of the window drawn at full resolution with nothing still on its way, names laid out and drawn. `exact` says whether
+   *  every chunk was drawn from its own tiles (not from the coarser stand-ins of a slow or absent connection). */
+  settled(): { done: boolean; exact: boolean } {
+    const L = this.cur();
+    if (!L || !L.shown || this.layers.length > 1 || this.job || this.lay || this.labelsDirty || this.dragging || !L.chunks.size) return { done: false, exact: false };
+    let exact = true;
+    for (const c of L.chunks.values()) {
+      if (!c.painted || c.stale || c.low || c.busy) return { done: false, exact: false };
+      if (!c.exact || c.failed) exact = false;
+    }
+    return { done: true, exact };
+  }
+
+  /** Draws the window as it is onto `into` (one canvas the size of the view at the scene's pixel ratio): what a node keeps when its scene goes. */
+  snapshot(into: HTMLCanvasElement): boolean {
+    const L = this.cur(), d = this.cfg?.opts.dpr;
+    if (!L || !d || !this.w || !this.h) return false;
+    into.width = Math.round(this.w * d); into.height = Math.round(this.h * d);
+    const g = into.getContext('2d');
+    if (!g) return false;
+    g.fillStyle = paletteFor(this.cfg.opts.mode, this.cfg.opts.light).bg;
+    g.fillRect(0, 0, into.width, into.height);
+    for (const c of L.chunks.values()) {
+      if (!c.painted || !c.g.width) continue;
+      g.drawImage(c.g, Math.round((c.i * CS - this.vx) * d), Math.round((c.j * CS - this.vy) * d), Math.round(CS * d), Math.round(CS * d));
+    }
+    return true;
+  }
+
   destroy() {
     clearTimeout(this.retire); clearTimeout(this.timer);
     clearTimeout(this.warmFallback);
-    setTransitHold(false);
+    setTransitHold(false, this);
+    dropTileFocus(this);
     this.offTiles?.();
     for (const L of this.layers) this.dropLayer(L);
     this.layers = []; this.pool = []; this.job = null; this.lay = null;

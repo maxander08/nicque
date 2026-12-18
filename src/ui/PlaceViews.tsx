@@ -17,7 +17,8 @@ import { onFontLoad } from '../nms/fonts';
 import { onRasterLoad } from '../nms/raster';
 import { isMode, type Mode } from '../nms/style';
 import { onTileLoad } from '../nms/tiles';
-import { onTransitLoad } from '../nms/transit';
+import { onTransitLoad, transitBusy } from '../nms/transit';
+import { asQuality, gateOpen, gateSpend, paintSnap, snapGet, snapPut, useAnimAllowed, usePulse, useVisible, type Quality, type Snap } from '../nms/budget';
 import { onOnlineChange } from '../nms/online';
 import { Icon } from './icons';
 
@@ -37,32 +38,14 @@ function useSize() {
   return [ref, size] as const;
 }
 
-/** Whether the element is on screen (with a margin). A map or globe that is scrolled or panned out of view does not draw, so a workspace of a hundred of them
- *  costs what the few in view cost; `onShow` draws it again when it comes back. */
-function useVisible(ref: React.RefObject<HTMLElement | null>, onShow: () => void) {
-  const vis = useRef(typeof IntersectionObserver === 'undefined');
-  const cb = useRef(onShow);
-  cb.current = onShow;
-  useEffect(() => {
-    const el = ref.current;
-    if (!el || typeof IntersectionObserver === 'undefined') return;
-    const io = new IntersectionObserver((es) => {
-      for (const e of es) { const was = vis.current; vis.current = e.isIntersecting; if (e.isIntersecting && !was) cb.current(); }
-    }, { rootMargin: '200px' });
-    io.observe(el);
-    return () => io.disconnect();
-  }, [ref]);
-  return vis;
-}
-
 // ---- Map -----------------------------------------------------------------------------------------------------------------------
 
-interface MapProps { place?: Place; fit?: boolean; zoom?: number; marker?: boolean; style?: string; interactive?: boolean; mode?: string; labels?: boolean; transit?: boolean }
+interface MapProps { place?: Place; fit?: boolean; zoom?: number; marker?: boolean; style?: string; interactive?: boolean; mode?: string; labels?: boolean; transit?: boolean; quality?: string }
 interface MapState { lat: number; lon: number; z: number }
 
 /** The font stack of the surrounding interface, for the names NMS writes on a canvas. */
 const fontOf = (el: HTMLElement | null) => (el ? getComputedStyle(el).fontFamily : '') || 'sans-serif';
-const dprNow = () => Math.min(2, (typeof window !== 'undefined' && window.devicePixelRatio) || 1);
+const dprNow = (q: Quality = 'auto') => Math.min(q === 'light' ? 1 : 2, (typeof window !== 'undefined' && window.devicePixelRatio) || 1);
 
 /** The zoom at which a place fits, with the view centred on the place's own point (the pin): the box that has to fit is the place's box mirrored about the pin, so a place whose pin is
  *  not in the middle of its box (a road, a country with an overseas territory) is still wholly in view. For a place whose pin is the middle of its box this is the plain fit. */
@@ -74,8 +57,9 @@ function homeZoom(place: Place, fit: boolean, zoom: number, w: number, h: number
   return zoomFor({ ...place, bbox: box }, fit, zoom, w, h);
 }
 
-export function MapView({ place, fit = true, zoom = 16, marker = true, style = 'dark', interactive = false, mode: modeProp = 'street', labels = true, transit = true }: MapProps) {
+export function MapView({ place, fit = true, zoom = 16, marker = true, style = 'dark', interactive = false, mode: modeProp = 'street', labels = true, transit = true, quality: qualityProp = 'auto' }: MapProps) {
   const [ref, size] = useSize();
+  const quality = asQuality(qualityProp);
   const lang = useStore((s) => s.settings.language);
   const mode: Mode = isMode(modeProp) ? modeProp : 'street';
   const light = (mode === 'street' && style === 'light') || mode === 'terrain';
@@ -102,84 +86,147 @@ export function MapView({ place, fit = true, zoom = 16, marker = true, style = '
   if (!drag.current) cur.current = v;
 
   // NMS draws the picture as a grid of small canvases (see mapScene.ts): a drag moves the grid, and what comes into view is drawn chunk by chunk.
+  // A map on a node does not keep that grid: when it is finished it leaves one bitmap of itself (see budget.ts) and gives the canvases back, so a workspace of a hundred
+  // maps holds a hundred small pictures, not a hundred grids. The window (`interactive`) keeps its grid, because it is dragged.
   const scene = useRef<MapScene | null>(null);
   const raf = useRef(0);
   const wake = useRef(0);
   const font = useRef('');
-  const tickRef = useRef<() => void>(() => undefined);
-  const request = useCallback(() => { if (!raf.current) raf.current = requestAnimationFrame(() => tickRef.current()); }, []);
-  const visible = useVisible(ref, request);
+  const tickRef = useRef<(ts?: number) => void>(() => undefined);
+  const request = useCallback(() => { if (!raf.current && scene.current) raf.current = requestAnimationFrame((ts) => tickRef.current(ts)); }, []);
+  const wakeRef = useRef<() => void>(() => undefined);
+  const visible = useVisible(ref, () => { request(); wakeRef.current(); });
+  const dpr = dprNow(quality);
+
+  // what the still of this node is called: everything that changes the picture, and nothing that does not (the locator is its own canvas)
+  const skey = useMemo(() => (interactive || !place || !home ? '' : [place.query, place.lat, place.lon, place.outline?.length ?? 0, place.lines?.length ?? 0, home.lat, home.lon, home.z, mode, style, labels, transit, lang, online, size.w, size.h, dpr].join('|')),
+    [interactive, place, home, mode, style, labels, transit, lang, online, size.w, size.h, dpr]);
+  const [done, setDone] = useState('');           // the key of the picture this node has finished and kept
+  const still = !interactive && !!skey && (done === skey || (snapGet(skey) !== undefined && snapGet(skey)!.partial === false));
+  const stillHost = useRef<HTMLDivElement>(null);
+  const shown = useRef<Snap | null>(null);
+  const settleT = useRef(0), settleFrom = useRef(0), tickKey = useRef(''), lastWake = useRef(0);
+  const skeyRef = useRef(skey); skeyRef.current = skey;
+  const showStill = (sn: Snap) => {
+    const host = stillHost.current;
+    if (!host) return;
+    host.replaceChildren();
+    let c = sn.canvas;
+    if (c.parentNode) { c = document.createElement('canvas'); paintSnap(c, sn); } // the same picture is on another node: that one keeps the original
+    c.className = 'mapv-still'; c.setAttribute('aria-hidden', 'true');
+    host.appendChild(c);
+    shown.current = sn;
+  };
+  const hideStill = () => { stillHost.current?.replaceChildren(); shown.current = null; };
+  useEffect(() => {
+    if (interactive) return;
+    const sn = skey ? snapGet(skey) : undefined;
+    if (sn) { if (shown.current !== sn) showStill(sn); } else if (shown.current) hideStill();
+    settleFrom.current = performance.now();
+  }, [skey, still, interactive, done]);
+  useEffect(() => () => { stillHost.current?.replaceChildren(); }, []);
 
   /** The locator rests on the spot of the place, in the picture. */
+  const animOk = useAnimAllowed(ref, interactive, quality, () => undefined);
   const placeLocator = () => {
-    const m = mk.current, s = scene.current, c0 = cur.current;
+    const m = mk.current, c0 = cur.current;
     if (!m) return;
-    if (!place || !marker || !s || !c0 || !sized) { m.style.display = 'none'; return; }
-    const d = dprNow();
+    if (!place || !marker || !c0 || !sized) { m.style.display = 'none'; return; }
+    const d = dprNow(quality);
     if (m.width !== Math.round(LOCATOR.w * d)) { m.width = Math.round(LOCATOR.w * d); m.height = Math.round(LOCATOR.h * d); }
+    const C = toPixel(c0.lat, c0.lon, c0.z), vx = C.x - size.w / 2, vy = C.y - size.h / 2; // the world pixel of the corner of the window, as the scene has it
     const p = toPixel(place.lat, place.lon, c0.z), Wd = 256 * 2 ** c0.z;
-    let x = p.x - s.vx;
+    let x = p.x - vx;
     while (x < size.w / 2 - Wd / 2) x += Wd;
     while (x > size.w / 2 + Wd / 2) x -= Wd;
     m.style.display = '';
-    m.style.left = `${Math.round((x - LOCATOR.ax) * d) / d}px`; m.style.top = `${Math.round((p.y - s.vy - LOCATOR.ay) * d) / d}px`;
-    drawMk(performance.now());
+    m.style.left = `${Math.round((x - LOCATOR.ax) * d) / d}px`; m.style.top = `${Math.round((p.y - vy - LOCATOR.ay) * d) / d}px`;
+    drawMk(animOk.current ? performance.now() : 0, !animOk.current);
   };
-  const drawMk = (t: number) => {
+  const drawMk = (t: number, rest = false) => {
     const m = mk.current, g = m?.getContext('2d');
     if (!m || !g || m.style.display === 'none') return;
-    const d = dprNow();
+    const d = dprNow(quality);
     g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, LOCATOR.w, LOCATOR.h);
-    drawLocator(g, t, LOCATOR.ax, LOCATOR.ay, { light, pin: true, still: isReducedMotion() });
+    drawLocator(g, t, LOCATOR.ax, LOCATOR.ay, { light, pin: true, still: rest || isReducedMotion() });
   };
   const drawMkRef = useRef(drawMk);
   drawMkRef.current = drawMk;
 
-  tickRef.current = () => {
+  /** A node's picture is done: keep it as one bitmap and give the working canvases back. */
+  const capture = (partial: boolean) => {
+    const s = scene.current, key = skeyRef.current;
+    if (!s || !key || tickKey.current !== key) return;
+    const cv = document.createElement('canvas');
+    if (!s.snapshot(cv)) return;
+    snapPut(key, { canvas: cv, partial });
+    setDone(key);
+  };
+  const trySettle = () => {
+    const s = scene.current;
+    if (!s || !skeyRef.current || tickKey.current !== skeyRef.current || !visible.current) return;
+    const st = s.settled();
+    if (!st.done) return; // the next tick (a tile, a name, the busy sweep) comes back here
+    const waiting = transit && transitBusy();
+    if (waiting && performance.now() - settleFrom.current < 6000) { clearTimeout(settleT.current); settleT.current = window.setTimeout(trySettle, 600); return; }
+    capture(!st.exact || waiting);
+  };
+  // a still that was drawn before everything had arrived is drawn again when its node comes back into view, or when metro lines arrive
+  wakeRef.current = () => {
+    const sn = skeyRef.current ? snapGet(skeyRef.current) : undefined;
+    if (!interactive && sn?.partial && done === skeyRef.current && performance.now() - lastWake.current > 8000) { lastWake.current = performance.now(); setDone(''); }
+  };
+
+  tickRef.current = (ts) => {
     raf.current = 0;
     const s = scene.current, v0 = cur.current;
     if (!s || !v0 || !sized || !visible.current) return;
+    const now = ts ?? performance.now();
+    // all the maps of the page share the few milliseconds a frame can spare; the window being dragged does not wait for them
+    if (!interactive && !gateOpen(now)) { request(); return; }
+    const t0 = performance.now();
     if (!font.current) font.current = fontOf(ref.current);
-    const opts: MapOpts = { mode, lang, labels, light: style === 'light', font: font.current, dpr: dprNow() };
+    const opts: MapOpts = { mode, lang, labels, light: style === 'light', font: font.current, dpr };
     s.setView(v0, size.w, size.h, { opts, lightUi: light, place, transit, margin: interactive ? 128 : 0 });
     const r = s.step(performance.now());
     placeLocator();
+    if (!interactive) { gateSpend(performance.now() - t0); tickKey.current = skeyRef.current; clearTimeout(settleT.current); settleT.current = window.setTimeout(trySettle, 450); }
     if (r.more) request();
     else if (r.wake) { clearTimeout(wake.current); wake.current = window.setTimeout(request, r.wake); }
   };
+  const wantScene = !still && (interactive || !!skey);
   useEffect(() => {
+    if (!wantScene) return;
     const s = new MapScene(layersEl.current!, {
       onStatus: (st, down) => { setStatus((p) => (p.busy === st.busy && p.credit === st.credit && p.failed === st.failed ? p : st)); setTransitDown((p) => (p === down ? p : down)); },
     });
     scene.current = s;
+    settleFrom.current = performance.now();
     request();
-    return () => { s.destroy(); scene.current = null; cancelAnimationFrame(raf.current); raf.current = 0; clearTimeout(wake.current); };
-  }, [request]);
+    return () => { s.destroy(); scene.current = null; cancelAnimationFrame(raf.current); raf.current = 0; clearTimeout(wake.current); clearTimeout(settleT.current); };
+  }, [request, wantScene]);
   useEffect(() => { font.current = ''; }, [lang]);
-  useEffect(() => { request(); }, [request, v?.lat, v?.lon, v?.z, size.w, size.h, mode, lang, labels, style, place, marker, transit, interactive]);
+  useEffect(() => { request(); placeLocator(); },
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  [request, v?.lat, v?.lon, v?.z, size.w, size.h, mode, lang, labels, style, place, marker, transit, interactive, quality, still]);
   useEffect(() => {
     const ask = (f: () => void) => () => { f(); request(); };
-    const a = onTileLoad((tz, tx, ty) => { scene.current?.tileLoaded(tz, tx, ty); request(); });
+    const a = onTileLoad(() => { request(); });
     const b = onRasterLoad(ask(() => scene.current?.markGround()));
     const c = onFontLoad(ask(() => scene.current?.markLabels()));
-    const t = onTransitLoad(ask(() => scene.current?.markLabels()));
+    const t = onTransitLoad(ask(() => { scene.current?.markLabels(); if (visible.current) wakeRef.current(); }));
     const o = onOnlineChange(ask(() => scene.current?.markGround()));
     return () => { a(); b(); c(); t(); o(); };
-  }, [request]);
+  }, [request, visible]);
   // While data is still on its way the picture is asked again now and then, so that a name or a street that arrives is never left out.
   useEffect(() => {
-    if (!status.busy) return;
+    if (!status.busy || still) return;
     const t = setInterval(() => { if (visible.current && !drag.current) { scene.current?.refreshBusy(); request(); } }, 700);
     return () => clearInterval(t);
-  }, [status.busy, request, visible]);
-  // The locator spreads its ring a few times a second while the map is on screen; only its own small canvas is drawn.
-  useEffect(() => {
-    if (!sized || !place || !marker) return;
-    let r = 0, last = 0;
-    const tick = (now: number) => { r = requestAnimationFrame(tick); if (!visible.current || now - last < (interactive ? 50 : 90)) return; last = now; drawMkRef.current(now); };
-    r = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(r);
-  }, [sized, place, marker, interactive, visible]);
+  }, [status.busy, request, visible, still]);
+  // The locator spreads its ring a few times a second while the map is on screen (one loop for all the maps, see budget.ts): only its own small canvas is drawn. The maps
+  // that are not among the few nearest the middle of the screen (or that are set to Light) rest, ring half open.
+  usePulse(interactive ? 50 : 90, () => visible.current, () => animOk.current, (now, rest) => drawMkRef.current(rest ? 0 : now, rest), sized && !!place && marker);
 
   const zoomBy = (dz: number, cx = size.w / 2, cy = size.h / 2) => {
     const c0 = cur.current;
@@ -246,6 +293,7 @@ export function MapView({ place, fit = true, zoom = 16, marker = true, style = '
       } : {})}>
       <div ref={pan} className="mapv-pan">
         <canvas className="mapv-canvas" width={1} height={1} role="img" aria-label={place ? placeLabel(place, getLang()) : tr('Map')} />
+        <div ref={stillHost} className="mapv-stillhost" />
         <div ref={layersEl} className="mapv-layers" />
         <canvas ref={mk} className="mapv-locator" width={LOCATOR.w} height={LOCATOR.h} aria-hidden="true" style={{ display: 'none' }} />
       </div>
@@ -268,12 +316,13 @@ export function MapView({ place, fit = true, zoom = 16, marker = true, style = '
 
 // ---- Globe ---------------------------------------------------------------------------------------------------------------------
 
-interface GlobeProps { place?: Place; borders?: boolean; grid?: boolean; marker?: boolean; spin?: boolean; interactive?: boolean; mode?: string; labels?: boolean }
+interface GlobeProps { place?: Place; borders?: boolean; grid?: boolean; marker?: boolean; spin?: boolean; interactive?: boolean; mode?: string; labels?: boolean; quality?: string }
 type Facing = GlobeFacing;
 
 
-export function GlobeView({ place, borders = true, grid = true, marker = true, spin = false, interactive = false, mode: modeProp = 'street', labels = true }: GlobeProps) {
+export function GlobeView({ place, borders = true, grid = true, marker = true, spin = false, interactive = false, mode: modeProp = 'street', labels = true, quality: qualityProp = 'auto' }: GlobeProps) {
   const [ref, size] = useSize();
+  const quality = asQuality(qualityProp);
   const lang = useStore((s) => s.settings.language);
   const mode: Mode = isMode(modeProp) ? modeProp : 'street';
   const [credit, setCredit] = useState('');
@@ -283,10 +332,12 @@ export function GlobeView({ place, borders = true, grid = true, marker = true, s
   const drag = useRef<{ x: number; y: number; lat: number; lon: number } | null>(null);
   const opts = useRef<GlobeProps>({});
   opts.current = { place, borders, grid, marker, spin, mode, labels };
+  const fontRef = useRef('');
+  useEffect(() => { fontRef.current = ''; dirty.current = true; }, [lang]);
   const dirty = useRef(true);
   const langRef = useRef(lang);
   langRef.current = lang;
-  useEffect(() => { dirty.current = true; }, [mode, labels, lang, borders, grid, marker]);
+  useEffect(() => { dirty.current = true; }, [mode, labels, lang, borders, grid, marker, quality]);
   useEffect(() => {
     // A picture globe's imagery starts downloading at mount, not when the first frame gets around to asking for it.
     if (mode === 'satellite' || mode === 'terrain') warmRaster(mode);
@@ -296,6 +347,8 @@ export function GlobeView({ place, borders = true, grid = true, marker = true, s
   useEffect(() => onOnlineChange(() => { dirty.current = true; }), []);
   const online = useStore((s) => s.settings.onlineMaps !== false);
   const onScreen = useVisible(ref, () => { dirty.current = true; });
+  // only a few globes turn and pulse at once (see budget.ts); the rest rest on a still picture, drawn once
+  const animOk = useAnimAllowed(ref, interactive, quality, () => { dirty.current = true; });
 
   // A new place: turn to face it (an area is looked at from further away than a point).
   useEffect(() => {
@@ -307,26 +360,40 @@ export function GlobeView({ place, borders = true, grid = true, marker = true, s
 
   useEffect(() => {
     if (!size.w || !size.h) return;
-    let raf = 0, last = performance.now(), pulsed = 0, lastBusy = 0;
+    let raf = 0, last = performance.now(), pulsed = 0, lastBusy = 0, spun = 0, moving = false;
     const frame = (now: number) => {
       raf = requestAnimationFrame(frame);
       const dt = Math.min(64, now - last); last = now;
       if (!onScreen.current) return; // out of view: nothing is drawn, nothing is turned
       const f = facing.current, g = goal.current;
+      const alive = animOk.current;
       if (g) {
         const dl = ((g.lon - f.lon + 540) % 360) - 180;
         f.lon = wrapLon(f.lon + dl * Math.min(1, dt / 160)); f.lat += (g.lat - f.lat) * Math.min(1, dt / 160); f.k += (g.k - f.k) * Math.min(1, dt / 160);
         if (Math.abs(dl) < 0.05 && Math.abs(g.lat - f.lat) < 0.05 && Math.abs(g.k - f.k) < 0.003) goal.current = null;
         dirty.current = true;
       }
-      if (opts.current.spin && !drag.current && !goal.current) { f.lon = wrapLon(f.lon + dt * 0.012); dirty.current = true; }
-      // The marker pulses while it faces us, so the picture is redrawn a few times a second even at rest.
-      if (opts.current.place && opts.current.marker !== false && now - pulsed > (interactive ? 66 : 90)) { dirty.current = true; pulsed = now; }
+      // A globe on a node turns at 30 frames a second (the picture of a small globe does not show more); the one in the window at the screen's rate.
+      if (opts.current.spin && alive && !drag.current && !goal.current) {
+        spun += dt;
+        if (interactive || spun >= 32) { f.lon = wrapLon(f.lon + spun * 0.012); spun = 0; dirty.current = true; }
+      }
+      // The marker pulses while it faces us, so the picture is redrawn a few times a second even at rest — when this globe is among the few that animate.
+      const pulses = alive && !!opts.current.place && opts.current.marker !== false;
+      if (pulses && now - pulsed > (interactive ? 66 : 90)) { dirty.current = true; pulsed = now; }
       if (dirty.current && cv.current) {
+        if (!interactive && !gateOpen(now)) return; // every globe of the page shares the frame; this one is drawn in the next
+        const t0 = performance.now();
         dirty.current = false;
         const o = opts.current;
+        // in motion the sphere of a picture globe is painted smaller (sharp again the moment it rests)
+        const inMotion = !!g || !!drag.current || (!!o.spin && alive);
+        if (!fontRef.current) fontRef.current = fontOf(ref.current);
         let st: { busy: boolean; credit: string };
-        try { st = drawGlobe(cv.current, size.w, size.h, f, { place: o.place, borders: o.borders, grid: o.grid, marker: o.marker, spin: o.spin, mode: isMode(o.mode) ? o.mode : 'street', labels: o.labels !== false, lang: langRef.current, font: fontOf(ref.current) }, now, Math.min(2, window.devicePixelRatio || 1)); } catch { st = { busy: false, credit: '' }; }
+        try { st = drawGlobe(cv.current, size.w, size.h, f, { place: o.place, borders: o.borders, grid: o.grid, marker: o.marker, spin: o.spin && alive, mode: isMode(o.mode) ? o.mode : 'street', labels: o.labels !== false, lang: langRef.current, font: fontRef.current, fast: inMotion, keep: pulses }, pulses ? now : 720, dprNow(quality)); } catch { st = { busy: false, credit: '' }; }
+        if (!interactive) gateSpend(performance.now() - t0);
+        if (moving && !inMotion) dirty.current = true; // the globe has come to rest: one sharp picture
+        moving = inMotion;
         if (st.busy) dirty.current = now - lastBusy > 300 ? ((lastBusy = now), true) : false;
         setCredit((c) => (c === st.credit ? c : st.credit));
       }

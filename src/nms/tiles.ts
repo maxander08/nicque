@@ -227,14 +227,24 @@ async function fetchTile(z: number, x: number, y: number): Promise<VTile> {
   } finally { clearTimeout(timer); }
 }
 
-/** Where the view is looking (the middle of the window, as fractions of the world): the tiles nearest to it are fetched first. */
-let focus = { x: 0.5, y: 0.5, z: 0 };
-export const setTileFocus = (x: number, y: number, z: number) => { focus = { x, y, z }; };
-/** How soon a queued tile is wanted: its distance from the focus in tiles of its own size, the tiles of other zoom levels after the ones of the zoom being looked at. */
+/** Where each view is looking (the middle of its window, as fractions of the world): the tiles nearest to any of them are fetched first. Every view has a focus of its own —
+ *  with one shared focus the last view to look decided the order for all, and a workspace of many maps fetched in an order nobody asked for. */
+type Focus = { x: number; y: number; z: number };
+const foci = new Map<unknown, Focus>();
+export const setTileFocus = (x: number, y: number, z: number, owner: unknown = foci) => { foci.set(owner, { x, y, z }); };
+/** A view has gone: its focus goes with it. */
+export const dropTileFocus = (owner: unknown) => { foci.delete(owner); };
+/** How soon a queued tile is wanted: its distance from the nearest focus in tiles of its own size, the tiles of other zoom levels after the ones of the zoom being looked at. */
 const urgency = (j: { z: number; x: number; y: number }) => {
   const n = 2 ** j.z;
-  let dx = Math.abs((j.x + 0.5) / n - focus.x); if (dx > 0.5) dx = 1 - dx;
-  return Math.hypot(dx, Math.abs((j.y + 0.5) / n - focus.y)) * n + Math.abs(j.z - dataZoom(focus.z)) * 64;
+  let best = Infinity;
+  if (!foci.size) return 0;
+  for (const focus of foci.values()) {
+    let dx = Math.abs((j.x + 0.5) / n - focus.x); if (dx > 0.5) dx = 1 - dx;
+    const u = Math.hypot(dx, Math.abs((j.y + 0.5) / n - focus.y)) * n + Math.abs(j.z - dataZoom(focus.z)) * 64;
+    if (u < best) best = u;
+  }
+  return best;
 };
 
 function pump() {
