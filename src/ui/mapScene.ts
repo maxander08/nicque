@@ -49,6 +49,11 @@ const LAYOUT_SLICE = 4;
 const QUIET = 90;
 const LABEL_EVERY = 150;
 const ZOOM_MS = 150;
+/** One wheel step following another within this long (ms) is the same burst of zooming, even in the gap between them: nothing is drawn while it lasts — the layer under it
+ * is scaled by the compositor — and the rebuild waits for it to end, instead of paying a whole new picture per step that the next step throws away. */
+const ZOOM_ROLL = 300;
+/** A zoom's new layer takes the old one's place only once the view has been still this long (ms) after the last step: the full-resolution picture is the one worth painting. */
+const ZOOM_SETTLE = 250;
 
 /** The rig reads `__nmsPerf` (one entry per piece of drawing work); `__nmsPerfTag` says which piece it was. */
 const perf = (ms: number, tag = '') => {
@@ -69,6 +74,9 @@ export class MapScene {
   vx = 0; vy = 0;
   private dragging = false;
   private lastMove = 0;
+  /** when the last step of the zoom changed the zoom, and whether it followed another within `ZOOM_ROLL` (a roll of wheel steps) */
+  private lastZoom = 0;
+  private zoomRoll = false;
   private moveSeq = 0;
   private lastLabels = 0;
   private labelsDirty = true;
@@ -128,6 +136,12 @@ export class MapScene {
     this.cfg = cfg;
     let moved = false;
     if (v.lat !== this.view.lat || v.lon !== this.view.lon || v.z !== this.view.z || w !== this.w || h !== this.h) { this.moveSeq++; this.lastMove = performance.now(); moved = true; }
+    if (v.z !== this.view.z) {
+      const nw = performance.now();
+      this.zoomRoll = this.lastZoom > 0 && nw - this.lastZoom < ZOOM_ROLL;
+      this.lastZoom = nw;
+    }
+    const pv = this.view;
     this.view = { lat: v.lat, lon: v.lon, z: v.z };
     this.w = w; this.h = h;
     const C = toPixel(v.lat, v.lon, v.z);
@@ -136,7 +150,15 @@ export class MapScene {
     // the cells of a view start being had as soon as the view exists, so that its lines need not wait for the first layout of the names to begin arriving
     if (moved && cfg.transit) transitWarm(v.z, this.vx, this.vy, w, h);
     const L = this.cur();
-    const far = L && Math.abs(this.vx - L.sox) > 2e6;
+    // A zoom step multiplies the world pixels of the origin into the millions without the view going anywhere, so a jump is told from a zoom by where the middle of the
+    // window looks — in fractions of the world a zoom does not move it and a teleport does. (The pixel distance alone called every step above z 13 a teleport, and threw
+    // away the layer the zoom would have glided from — the whole picture repainted from nothing at every notch of the wheel in a dense city.)
+    let far = false;
+    if (L && Math.abs(this.vx - L.sox) > 2e6) {
+      const n0 = 256 * 2 ** pv.z, n1 = 256 * 2 ** v.z;
+      const a = toPixel(pv.lat, pv.lon, pv.z);
+      far = Math.hypot(a.x / n0 - C.x / n1, a.y / n0 - C.y / n1) > 0.1;
+    }
     if (!L || L.key !== key || L.z !== v.z || far) this.newLayer(key, v.z, !!L && !far && cfg.margin > 0 && L.z !== v.z);
   }
 
@@ -239,9 +261,11 @@ export class MapScene {
       if (inCore && !c.painted) coreWaiting = true;
       todo.push({ c, d: Math.hypot(c.i * CS + CS / 2 - cx, c.j * CS + CS / 2 - cy) + (inCore ? 0 : 1e6) });
     }
-    // while the view is still changing (a burst of wheel steps) and an older layer stands in, nothing is drawn: it would be thrown away by the next step
-    const burst = this.layers.length > 1 && now - this.lastMove < QUIET;
-    if (burst) { if (todo.length) wake = Math.ceil(QUIET - (now - this.lastMove)); todo.length = 0; coreWaiting = true; }
+    // while the view is still changing (a burst of wheel steps — one following another within ZOOM_ROLL keeps the burst alive in the gap between them) and an older layer
+    // stands in, nothing is drawn: it would be thrown away by the next step. The layer under it is scaled by the compositor, which is the picture the whole time.
+    const bEnd = Math.max(this.lastMove + QUIET, this.zoomRoll ? this.lastZoom + ZOOM_ROLL : 0);
+    const burst = this.layers.length > 1 && now < bEnd;
+    if (burst) { if (todo.length) wake = Math.ceil(bEnd - now); todo.length = 0; coreWaiting = true; }
     if (todo.length) {
       todo.sort((a, b) => a.d - b.d);
       const t0 = performance.now();
@@ -254,12 +278,18 @@ export class MapScene {
       }
       perf(performance.now() - t0, `ground x${n}`);
       more = n < todo.length;
-      if (more) coreWaiting = todo.slice(n).some((e) => e.d < 1e6 && !e.c.painted);
+      // Everything the frame asked for has been drawn: nothing in the core is waiting any more. The test must be repeated even when the frame finishes the picture —
+      // a stale "still waiting" would block the names forever and sleep the loop with them undrawn.
+      coreWaiting = more ? todo.slice(n).some((e) => e.d < 1e6 && !e.c.painted) : false;
     }
-    // a new layer is shown once the glide of the old one is over, and the old layers go once it covers the window
+    // a new layer is shown once the glide of the old one is over, and the old layers go once it covers the window — but never mid-roll: the full-resolution picture is
+    // painted for a view that has settled (ZOOM_SETTLE after the last step), not for one the next wheel step would throw away
     if (!L.shown && now >= L.showAt) { L.shown = true; L.el.style.visibility = ''; }
     else if (!L.shown) { more = true; }
-    if (L.shown && !coreWaiting && this.layers.length > 1) { for (const o of this.layers.slice(0, -1)) this.dropLayer(o); this.layers = [L]; }
+    if (L.shown && !coreWaiting && this.layers.length > 1) {
+      if (now - this.lastZoom >= ZOOM_SETTLE) { for (const o of this.layers.slice(0, -1)) this.dropLayer(o); this.layers = [L]; }
+      else { more = true; wake = Math.max(wake, Math.ceil(this.lastZoom + ZOOM_SETTLE - now)); }
+    }
     this.updateStatus(L);
     // names
     const lm = this.stepLabels(L, now, coreWaiting);

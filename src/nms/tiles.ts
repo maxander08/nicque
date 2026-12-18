@@ -150,6 +150,41 @@ export const onTileLoad = (f: (z: number, x: number, y: number) => void) => { su
 const notify = (z: number, x: number, y: number) => subs.forEach((f) => f(z, x, y));
 const keyOf = (z: number, x: number, y: number) => `${z}/${x}/${y}`;
 
+// ---- having the shapes ready before the first picture ------------------------------------------------------------------------------------------------------------------
+
+/** What render.ts draws of a tile — the same list, kept here so it can be built when the tile arrives: the areas, the waterways, the rails, the airfields, the roads
+ * with their three variants, the borders. The build is plain CPU on the main thread, and one tile of a dense city holds tens of thousands of buildings, so it belongs to
+ * the quiet after arrival, never to the first frame of a wheel gesture. A layer the tile does not have costs nothing to ask for. */
+const PREBUILD: [group: 'poly' | 'line' | 'border', kind: string, grouped: boolean][] = [
+  ...['ice', 'landuse', 'farm', 'sand', 'wood', 'park', 'airport', 'apron', 'water', 'building'].map((k) => ['poly', k, true] as ['poly', string, boolean]),
+  ['line', 'stream', true], ['line', 'river', true], ['line', 'stream:t', false], ['line', 'river:t', false],
+  ['line', 'rail', true], ['line', 'subway', true], ['line', 'taxiway', true], ['line', 'runway', true],
+  ...['path', 'service', 'street', 'tertiary', 'secondary', 'primary', 'motorway'].flatMap((k) => [['line', `${k}:t`, false], ['line', k, true], ['line', `${k}:b`, true]] as ['line', string, boolean][]),
+  ['border', 'region', true], ['border', 'country', true],
+];
+const prebuildQ: { t: VTile; i: number }[] = [];
+let preIdle: number | ReturnType<typeof setTimeout> = 0;
+function schedulePrebuild() {
+  if (!prebuildQ.length || preIdle) return;
+  preIdle = typeof requestIdleCallback === 'function' ? requestIdleCallback(pumpPrebuild, { timeout: 500 }) : setTimeout(pumpPrebuild, 120);
+}
+function pumpPrebuild() {
+  preIdle = 0;
+  const t0 = performance.now();
+  while (prebuildQ.length && performance.now() - t0 < 8) {
+    const j = prebuildQ.shift()!;
+    if (cache.get(j.t.key) === j.t) { const [g, k, gd] = PREBUILD[j.i]; tileCells(j.t, g, k, gd); }
+  }
+  schedulePrebuild();
+}
+/** A tile has arrived: queue its shapes to be built a slice of idle time at a time, so that the first picture of the tile (or the ten-thousandth building of it) never
+ * costs a gesture a frame. */
+function prebuild(t: VTile) {
+  if (typeof Path2D === 'undefined') return;
+  for (let i = 0; i < PREBUILD.length; i++) prebuildQ.push({ t, i });
+  schedulePrebuild();
+}
+
 // ---- decoding off the main thread ------------------------------------------------------------------------------------------------------
 
 let worker: Worker | null | undefined;
@@ -211,7 +246,7 @@ function pump() {
     if (Date.now() - (stamp.get(job.key) ?? 0) > 4000) { cache.delete(job.key); continue; } // nobody looks at it any more
     active++;
     fetchTile(job.z, job.x, job.y).then(
-      (t) => { cache.set(job.key, t); },
+      (t) => { cache.set(job.key, t); prebuild(t); },
       () => { cache.set(job.key, 'failed'); failedAt.set(job.key, Date.now()); },
     ).finally(() => { active--; notify(job.z, job.x, job.y); pump(); });
   }
@@ -246,4 +281,4 @@ export function peekTile(z: number, x: number, y: number): VTile | null {
 }
 export const tileState = (z: number, x: number, y: number) => { const h = cache.get(keyOf(z, x, y)); return h === 'loading' ? 'loading' : h === 'failed' ? 'failed' : h ? 'ready' : 'none'; };
 /** Forgets every tile (used by tests). */
-export const clearTiles = () => { cache.clear(); stamp.clear(); failedAt.clear(); queue.length = 0; };
+export const clearTiles = () => { cache.clear(); stamp.clear(); failedAt.clear(); queue.length = 0; prebuildQ.length = 0; };
