@@ -18,7 +18,7 @@ import { onRasterLoad } from '../nms/raster';
 import { isMode, type Mode } from '../nms/style';
 import { onTileLoad } from '../nms/tiles';
 import { onTransitLoad, transitBusy } from '../nms/transit';
-import { asQuality, gateOpen, gateSpend, paintSnap, snapGet, snapPut, useAnimAllowed, usePulse, useVisible, type Quality, type Snap } from '../nms/budget';
+import { asQuality, useFarZoom, gateOpen, gateSpend, paintSnap, snapGet, snapPut, useAnimAllowed, usePulse, useVisible, type Quality, type Snap } from '../nms/budget';
 import { onOnlineChange } from '../nms/online';
 import { Icon } from './icons';
 
@@ -57,7 +57,18 @@ function homeZoom(place: Place, fit: boolean, zoom: number, w: number, h: number
   return zoomFor({ ...place, bbox: box }, fit, zoom, w, h);
 }
 
-export function MapView({ place, fit = true, zoom = 16, marker = true, style = 'dark', interactive = false, mode: modeProp = 'street', labels = true, transit = true, quality: qualityProp = 'auto' }: MapProps) {
+/** What a node shows in place of its map while the workspace is zoomed so far out that the map is a speck. */
+function MapFar({ place, light }: { place?: Place; light: boolean }) {
+  return <div className={`mapv ${light ? 'light' : 'dark'} far`} role="img" aria-label={place ? placeLabel(place, getLang()) : tr('Map')}><i className="far-grid" /></div>;
+}
+
+export function MapView(props: MapProps) {
+  const far = useFarZoom();
+  if (far && !props.interactive) return <MapFar place={props.place} light={(props.mode ?? 'street') === 'terrain' || ((props.mode ?? 'street') === 'street' && props.style === 'light')} />;
+  return <MapImpl {...props} />;
+}
+
+function MapImpl({ place, fit = true, zoom = 16, marker = true, style = 'dark', interactive = false, mode: modeProp = 'street', labels = true, transit = true, quality: qualityProp = 'auto' }: MapProps) {
   const [ref, size] = useSize();
   const quality = asQuality(qualityProp);
   const lang = useStore((s) => s.settings.language);
@@ -320,14 +331,32 @@ interface GlobeProps { place?: Place; borders?: boolean; grid?: boolean; marker?
 type Facing = GlobeFacing;
 
 
-export function GlobeView({ place, borders = true, grid = true, marker = true, spin = false, interactive = false, mode: modeProp = 'street', labels = true, quality: qualityProp = 'auto' }: GlobeProps) {
+/** Where a globe faces to show a place: the place itself, from further away for an area than for a point. */
+function facingFor(place: Place, interactive: boolean): Facing {
+  const span = Math.max(place.bbox[2] - place.bbox[0], place.bbox[3] - place.bbox[1]);
+  return { lat: clamp(place.lat, -80, 80), lon: place.lon, k: interactive ? 1 : clamp(1 + Math.log2(Math.max(1, 40 / Math.max(span, 1))) * 0.35, 1, 1.9) };
+}
+
+/** What a node shows in place of its globe while the workspace is zoomed so far out that the globe is a speck: a plain disc, no canvas. */
+function GlobeFar({ place }: { place?: Place }) {
+  return <div className="globev far" role="img" aria-label={place ? tr('Globe showing {place}', { place: placeLabel(place, getLang()) }) : tr('Globe')}><svg className="far-disc" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><circle cx="50" cy="50" r="44" fill="rgba(255,255,255,.07)" stroke="rgba(255,255,255,.85)" strokeWidth="2.5" vectorEffect="non-scaling-stroke" /></svg></div>;
+}
+
+export function GlobeView(props: GlobeProps) {
+  const far = useFarZoom();
+  if (far && !props.interactive) return <GlobeFar place={props.place} />;
+  return <GlobeImpl {...props} />;
+}
+
+function GlobeImpl({ place, borders = true, grid = true, marker = true, spin = false, interactive = false, mode: modeProp = 'street', labels = true, quality: qualityProp = 'auto' }: GlobeProps) {
   const [ref, size] = useSize();
   const quality = asQuality(qualityProp);
   const lang = useStore((s) => s.settings.language);
   const mode: Mode = isMode(modeProp) ? modeProp : 'street';
   const [credit, setCredit] = useState('');
   const cv = useRef<HTMLCanvasElement>(null);
-  const facing = useRef<Facing>({ lat: 20, lon: 0, k: 1 });
+  // The globe opens already facing its place: there is no turn from the default view to the place (see `facingFor`).
+  const facing = useRef<Facing>(place ? facingFor(place, interactive) : { lat: 20, lon: 0, k: 1 });
   const goal = useRef<Facing | null>(null);
   const drag = useRef<{ x: number; y: number; lat: number; lon: number } | null>(null);
   const opts = useRef<GlobeProps>({});
@@ -350,11 +379,11 @@ export function GlobeView({ place, borders = true, grid = true, marker = true, s
   // only a few globes turn and pulse at once (see budget.ts); the rest rest on a still picture, drawn once
   const animOk = useAnimAllowed(ref, interactive, quality, () => { dirty.current = true; });
 
-  // A new place: turn to face it (an area is looked at from further away than a point).
+  // A new place: the globe faces it at once, with no turn in between (an area is looked at from further away than a point).
   useEffect(() => {
     if (!place) return;
-    const span = Math.max(place.bbox[2] - place.bbox[0], place.bbox[3] - place.bbox[1]);
-    goal.current = { lat: clamp(place.lat, -80, 80), lon: place.lon, k: interactive ? 1 : clamp(1 + Math.log2(Math.max(1, 40 / Math.max(span, 1))) * 0.35, 1, 1.9) };
+    facing.current = facingFor(place, interactive);
+    goal.current = null;
     dirty.current = true;
   }, [place, interactive]);
 
@@ -390,7 +419,7 @@ export function GlobeView({ place, borders = true, grid = true, marker = true, s
         const inMotion = !!g || !!drag.current || (!!o.spin && alive);
         if (!fontRef.current) fontRef.current = fontOf(ref.current);
         let st: { busy: boolean; credit: string };
-        try { st = drawGlobe(cv.current, size.w, size.h, f, { place: o.place, borders: o.borders, grid: o.grid, marker: o.marker, spin: o.spin && alive, mode: isMode(o.mode) ? o.mode : 'street', labels: o.labels !== false, lang: langRef.current, font: fontRef.current, fast: inMotion, keep: pulses }, pulses ? now : 720, dprNow(quality)); } catch { st = { busy: false, credit: '' }; }
+        try { st = drawGlobe(cv.current, size.w, size.h, f, { place: o.place, borders: o.borders, grid: o.grid, marker: o.marker, spin: o.spin && alive, mode: isMode(o.mode) ? o.mode : 'street', labels: o.labels !== false, lang: langRef.current, font: fontRef.current, fast: inMotion, keep: pulses, node: !interactive }, pulses ? now : 720, dprNow(quality)); } catch { st = { busy: false, credit: '' }; }
         if (!interactive) gateSpend(performance.now() - t0);
         if (moving && !inMotion) dirty.current = true; // the globe has come to rest: one sharp picture
         moving = inMotion;

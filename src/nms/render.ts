@@ -183,8 +183,11 @@ function drawTiles(g: CanvasRenderingContext2D, f: Frame, all: Placed[], pal: Pa
   // buildings
   if (mode !== 'terrain' && mode !== 'satellite' && z >= 14.5) {
     g.fillStyle = pal.building; g.strokeStyle = pal.buildingEdge;
+    // The outline of a house is a hairline in nearly the tone of its fill. Stroking tens of thousands of them doubles the cost of a dense neighbourhood, and below street level it is
+    // not seen: from zoom 17 on (a few hundred houses in view) the outline is drawn, before that the fill alone — the houses are the same, drawn a little lighter.
+    const edge = z >= 17;
     const ok = solid(pal.building) && solid(pal.buildingEdge);
-    for (const p of tiles) { const ps = vis(p, 'poly', 'building', 2, ok); if (ps.length) inTile(g, f, p, (s) => { g.lineWidth = 0.8 / s; for (const q of ps) { g.fill(q, 'evenodd'); g.stroke(q); } }); }
+    for (const p of tiles) { const ps = vis(p, 'poly', 'building', 2, ok); if (ps.length) inTile(g, f, p, (s) => { g.lineWidth = 0.8 / s; for (const q of ps) { g.fill(q, 'evenodd'); if (edge) g.stroke(q); } }); }
   }
   // runways, rails
   if (wantRoads && z >= 11) {

@@ -432,7 +432,7 @@ export class MapScene {
     const ox = c.i * CS, oy = c.j * CS;
     const f: Frame = { W: job.f.W, ox, oy, w: CS, h: CS, z: job.f.z };
     try {
-      if (job.segs.length) drawTransit(g, job.segs, f, o.light);
+      if (job.segs.length) drawTransit(g, job.segs, f, o.light, this.cfg.margin === 0);
       const x0 = ox - job.f.ox - 6, y0 = oy - job.f.oy - 6;
       const items = job.layout.items.filter((it) => it.r[2] >= x0 && it.r[0] <= x0 + CS + 12 && it.r[3] >= y0 && it.r[1] <= y0 + CS + 12);
       const dots = job.layout.dots.filter(([x, y]) => x >= x0 && x <= x0 + CS + 12 && y >= y0 && y <= y0 + CS + 12);

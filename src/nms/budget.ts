@@ -8,7 +8,7 @@
 //   • one pulse ticker  — the locators of all maps are drawn by one loop (`usePulse`), not one loop a map;
 //   • still pictures    — a view that has finished drawing leaves a bitmap of itself (`snapGet` / `snapPut`) and gives its working canvases back.
 // Nothing here knows what a map is; the views ask. `quality` is the node setting “Performance”: auto (this budget), full (no limit on animation), light (stills only).
-import { useEffect, useRef, type RefObject } from 'react';
+import { useEffect, useRef, useSyncExternalStore, type RefObject } from 'react';
 
 export type Quality = 'auto' | 'full' | 'light';
 export const asQuality = (v: unknown): Quality => (v === 'full' || v === 'light' ? v : 'auto');
@@ -182,3 +182,22 @@ export function paintSnap(to: HTMLCanvasElement, s: Snap) {
   g.clearRect(0, 0, to.width, to.height);
   g.drawImage(s.canvas, 0, 0);
 }
+
+// ---- zoomed far out ----------------------------------------------------------------------------------------------------------------
+// A workspace zoomed far out shows every node a few dozen pixels wide, so a node's Map, Globe or 3D Graph is a speck: drawing it (and keeping a canvas for it) is wasted
+// work. The workspace says when it is that far out (`setFarZoom`, with a little hysteresis so a view resting on the edge does not flicker) and the views of the nodes
+// show a plain stand-in instead of a picture. Nothing is lost: the stills and the data are untouched, the picture is back the moment the workspace is zoomed in.
+const FAR_BELOW = 0.3, FAR_ABOVE = 0.34;
+let far = false;
+const farSubs = new Set<() => void>();
+/** The zoom of the workspace changed. */
+export function setFarZoom(k: number) {
+  const next = far ? k < FAR_ABOVE : k < FAR_BELOW;
+  if (next === far) return;
+  far = next;
+  farSubs.forEach((f) => f());
+}
+export const isFarZoom = () => far;
+const subFar = (f: () => void) => { farSubs.add(f); return () => { farSubs.delete(f); }; };
+/** Whether the workspace is zoomed so far out that a node's picture is only a speck. */
+export function useFarZoom(): boolean { return useSyncExternalStore(subFar, isFarZoom, isFarZoom); }

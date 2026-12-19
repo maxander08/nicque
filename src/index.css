@@ -555,6 +555,11 @@ fieldset.driven { margin: 0; padding: 0; border: 0; min-width: 0; opacity: 0.5; 
 .mapv-credit { max-width: calc(100% - 8px); overflow: hidden; text-overflow: ellipsis; }
 .globev { position: relative; } .globev .globe-credit { left: 4px; bottom: 2px; }
 .globev canvas { width: 100%; height: 100%; display: block; }
+/* zoomed far out: a node's globe and map are specks, shown as plain shapes (no canvas) */
+.globev.far, .mapv.far { pointer-events: none; }
+.globev .far-disc { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.mapv .far-grid { position: absolute; inset: 0; background: repeating-linear-gradient(0deg, rgba(255,255,255,.07) 0 2px, transparent 2px 26px), repeating-linear-gradient(90deg, rgba(255,255,255,.07) 0 2px, transparent 2px 26px); }
+.mapv.light .far-grid { background: repeating-linear-gradient(0deg, rgba(0,0,0,.08) 0 2px, transparent 2px 26px), repeating-linear-gradient(90deg, rgba(0,0,0,.08) 0 2px, transparent 2px 26px); }
 .place-ctls { position: absolute; top: 8px; right: 8px; display: flex; flex-direction: column; gap: 4px; z-index: 2; }
 .place-ctl { width: 30px; height: 30px; display: grid; place-items: center; background: #000c; color: #fff; border: 1px solid #ffffff55; border-radius: 6px; padding: 0; }
 .place-ctl:hover:not(:disabled) { background: #262626; border-color: #fff; } .place-ctl:disabled { opacity: 0.4; }

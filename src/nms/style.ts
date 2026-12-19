@@ -7,6 +7,9 @@ export type Mode = 'street' | 'night' | 'satellite' | 'terrain';
 export const MODES: Mode[] = ['street', 'night', 'satellite', 'terrain'];
 export const isMode = (v: unknown): v is Mode => typeof v === 'string' && (MODES as string[]).includes(v);
 
+/** The blue of a river: the Map writes the names of rivers in it, and the Globe draws its rivers in it, in every mode. */
+export const RIVER_BLUE = '#6fa6c8';
+
 /** The accent of the program: the colour of everything NMS highlights (a road, a section of road, a lane). */
 export const ACCENT = '#ED734B';
 

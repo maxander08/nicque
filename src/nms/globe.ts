@@ -10,7 +10,7 @@ import type { Lang } from '../i18n';
 import { worldBase, worldCities, worldCountries, worldFeatures } from './base';
 import { drawLabels, twoLines, type Cand } from './render';
 import { terrainTile, tileFailed, tileImage, satelliteSource, TERRAIN_SOURCE, rasterCredit } from './raster';
-import { ACCENT, paletteFor, type Mode } from './style';
+import { ACCENT, RIVER_BLUE, paletteFor, type Mode } from './style';
 
 export interface GlobeOpts {
   place?: Place; borders?: boolean; grid?: boolean; marker?: boolean; spin?: boolean; mode: Mode; labels: boolean; lang: Lang; font: string;
@@ -18,6 +18,8 @@ export interface GlobeOpts {
   fast?: boolean;
   /** the marker will pulse again (so the picture without it is kept to draw it over); a globe that rests does not keep a second copy of itself */
   keep?: boolean;
+  /** the globe of a node in the workspace (not the window): a lighter sphere, and the finished picture is shared with every other node that looks the same */
+  node?: boolean;
 }
 export interface GlobeFacing { lat: number; lon: number; k: number }
 export interface GlobeStatus { busy: boolean; credit: string }
@@ -106,6 +108,22 @@ const pix = (t: Tex): Uint32Array => {
   return t.data;
 };
 
+/** The finished pictures of resting node globes, shared: a hundred nodes that show the same place in the same way cost one drawing and a hundred blits. The least recently used
+ *  go first when the pictures together pass the budget (about 24 MB). */
+const stills = new Map<string, HTMLCanvasElement>();
+let stillPx = 0;
+const STILL_PX = 6_000_000;
+function stillGet(key: string) { const c = stills.get(key); if (c) { stills.delete(key); stills.set(key, c); } return c; }
+function stillPut(key: string, c: HTMLCanvasElement) {
+  const old = stills.get(key); if (old) { stillPx -= old.width * old.height; stills.delete(key); }
+  stills.set(key, c); stillPx += c.width * c.height;
+  for (const [k, v] of stills) { if (stillPx <= STILL_PX || stills.size <= 1) break; if (v === c) continue; stills.delete(k); stillPx -= v.width * v.height; }
+}
+/** the one sphere canvas every node globe paints into (a globe on a node keeps no sphere of its own) */
+const SCRATCH = typeof document !== 'undefined' ? document.createElement('canvas') : (null as unknown as HTMLCanvasElement);
+/** the biggest sphere (in device pixels) painted for a node: a node is small, and the pixels above this are not seen */
+const NODE_SPHERE = 320;
+
 /** The last sphere painted on a canvas: a globe that only has its marker pulsing re-uses it instead of looking every pixel up again. */
 const painted = new WeakMap<HTMLCanvasElement, { key: string; img: HTMLCanvasElement }>();
 /** The last whole picture on a canvas — everything but the marker: at rest the marker's pulse is the only thing that changes, so the next frame composites this and draws the marker over it. */
@@ -148,8 +166,9 @@ function sphereTable(size: number): Sph {
 }
 
 /** Paints the sphere of a filled mode: every pixel looked up in the texture. */
-function paintSphere(g: CanvasRenderingContext2D, tex: Tex, cx: number, cy: number, R: number, f: GlobeFacing, dpr: number, owner: HTMLCanvasElement, mode: Mode, fast: boolean) {
-  const size = Math.max(2, Math.min(Math.ceil(R * 2 * dpr), fast ? 480 : 900));
+function paintSphere(g: CanvasRenderingContext2D, tex: Tex, cx: number, cy: number, R: number, f: GlobeFacing, dpr: number, owner0: HTMLCanvasElement, mode: Mode, fast: boolean, node = false) {
+  const owner = node ? SCRATCH : owner0;
+  const size = Math.max(2, Math.min(Math.ceil(R * 2 * dpr), node ? NODE_SPHERE : fast ? 480 : 900));
   const key = `${mode}|${tex.version}|${size}|${f.lat.toFixed(3)}|${f.lon.toFixed(3)}`;
   const prev = painted.get(owner);
   if (prev && prev.key === key) { g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(prev.img, cx - R, cy - R, R * 2, R * 2); return; }
@@ -227,6 +246,13 @@ export function drawGlobe(cv: HTMLCanvasElement, w: number, h: number, f: GlobeF
   const pl = o.place;
   const key = `${w}x${h}x${dpr}|${o.fast ? 'f' : 's'}|${mode}|${tex ? `${tex.uid}:${tex.version}` : 'wire'}|${f.lat.toFixed(4)}|${f.lon.toFixed(4)}|${f.k.toFixed(4)}|${o.grid !== false}|${o.borders !== false}|${o.labels !== false}|${o.lang}|${o.font}|${pl ? `${pl.lat},${pl.lon},${pl.outline?.length ?? 0},${pl.lines?.length ?? 0}` : ''}`;
   const prev = scenes.get(cv);
+  // a node globe at rest (it does not turn or pulse): the picture, marker and all, is the same for every node that looks the same
+  const shareable = o.node === true && !o.spin && o.keep === false && !busy;
+  const sk = shareable ? `${key}|${o.marker !== false}` : '';
+  if (shareable) {
+    const hit = stillGet(sk);
+    if (hit) { g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(hit, 0, 0); g.setTransform(dpr, 0, 0, dpr, 0, 0); return { busy, credit }; }
+  }
   if (prev && prev.key === key) {
     // the picture is already there: lay it down and draw the marker over it — the coastlines, the grid and the names are not looked at again
     g.setTransform(1, 0, 0, 1, 0, 0);
@@ -242,7 +268,7 @@ export function drawGlobe(cv: HTMLCanvasElement, w: number, h: number, f: GlobeF
       gr.addColorStop(0, mode === 'night' ? 'rgba(70,150,210,.45)' : 'rgba(120,170,230,.4)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
       g.fillStyle = gr; g.beginPath(); g.arc(cx, cy, R * 1.08, 0, Math.PI * 2); g.fill();
     }
-    paintSphere(g, tex, cx, cy, R, f, dpr, cv, mode, o.fast === true);
+    paintSphere(g, tex, cx, cy, R, f, dpr, cv, mode, o.fast === true, o.node === true);
   }
   g.save();
   g.beginPath(); g.arc(cx, cy, R, 0, Math.PI * 2); g.clip();
@@ -285,22 +311,13 @@ export function drawGlobe(cv: HTMLCanvasElement, w: number, h: number, f: GlobeF
     g.strokeStyle = style; g.lineWidth = width; g.stroke();
   };
   // natural features: rivers and lakes, then borders, then the coast
-  stroke(b.rivers, wire ? `${ink}0.38)` : mode === 'terrain' ? 'rgba(80,140,185,.9)' : mode === 'night' ? 'rgba(60,150,200,.85)' : 'rgba(110,170,230,.7)', wire ? 0.7 : 0.9);
+  stroke(b.rivers, RIVER_BLUE, wire ? 0.7 : 0.9);
   if (wire || mode === 'night') stroke(b.lakes, wire ? `${ink}0.6)` : 'rgba(60,150,200,.8)', 0.7);
   if (o.borders !== false) stroke(b.borders, wire ? `${ink}0.32)` : pal.boundary, wire ? 0.7 : 0.8);
   if (wire) stroke(b.land, `${ink}0.92)`, 1.1, false);
   else if (mode === 'night') { stroke(b.land, 'rgba(80,170,230,.35)', 3); stroke(b.land, 'rgba(120,200,255,.9)', 0.9, false); }
   else if (mode === 'satellite') stroke(b.land, 'rgba(255,255,255,.25)', 0.7, false);
-  // mountains: a small ridge symbol on every range
-  const feats = worldFeatures();
-  for (const ft of feats) {
-    if (ft.kind !== 'r') continue;
-    const p = P(ft.lat, ft.lon);
-    if (p.z <= 0.05) continue;
-    const s = 3.2 * clamp(Math.sqrt(f.k), 1, 2.2) * (0.6 + 0.4 * p.z);
-    g.beginPath(); g.moveTo(p.x - s * 1.3, p.y + s * 0.7); g.lineTo(p.x - s * 0.4, p.y - s * 0.8); g.lineTo(p.x + s * 0.2, p.y + s * 0.2); g.lineTo(p.x + s * 0.7, p.y - s * 0.4); g.lineTo(p.x + s * 1.4, p.y + s * 0.7);
-    g.strokeStyle = wire ? `${ink}0.7)` : mode === 'terrain' ? 'rgba(90,60,40,.8)' : 'rgba(255,255,255,.75)'; g.lineWidth = 1; g.stroke();
-  }
+  const feats = worldFeatures(); // (the ranges are named, not drawn: no ridge symbols)
   // the place: the outline of an area
   if (pl && o.marker !== false) {
     if (pl.outline) { g.strokeStyle = '#fff'; g.lineWidth = 1.6; g.fillStyle = `rgba(${INK},0.22)`; for (const r of pl.outline) { path(r, true); g.fill(); g.stroke(); } }
@@ -357,5 +374,11 @@ export function drawGlobe(cv: HTMLCanvasElement, w: number, h: number, f: GlobeF
   } else scenes.delete(cv);
   // the marker
   drawMarker(g, pl, o.marker, P, t);
+  if (shareable) {
+    const c = document.createElement('canvas');
+    c.width = cv.width; c.height = cv.height;
+    const cg = c.getContext('2d');
+    if (cg) { cg.drawImage(cv, 0, 0); stillPut(sk, c); }
+  }
   return { busy, credit };
 }

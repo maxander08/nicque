@@ -11,6 +11,10 @@ import { easeInOutCubic, easeOutCubic, motion, tween } from './motion';
 import { emitView, mainView } from './viewBus';
 import { describe } from '../core/util';
 import { tr } from '../i18n';
+import { setFarZoom } from '../nms/budget';
+
+/** A workspace with this many nodes or more mounts only the nodes in (or near) view. */
+const CULL_FROM = 70;
 
 interface Layout { def: ModuleDef; w: number; h: number }
 type Pt = { x: number; y: number };
@@ -192,7 +196,7 @@ function CanvasImpl({ graph, compounds, prefix = '', ro = false, main = false }:
     cullTimer.current = 0;
     const { graph: g, layout: l } = live.current;
     const ids = Object.keys(g.nodes);
-    if (ids.length < 70) { setVisible((v) => (v === null ? v : null)); return; }
+    if (ids.length < CULL_FROM) { setVisible((v) => (v === null ? v : null)); return; }
     const { x, y, k } = view.current;
     const { w, h } = size.current;
     const m = 240 / k;
@@ -209,6 +213,7 @@ function CanvasImpl({ graph, compounds, prefix = '', ro = false, main = false }:
     const { x, y, k } = view.current;
     if (world.current) world.current.style.transform = `translate3d(${x}px, ${y}px, 0) scale(${k})`;
     root.current?.style.setProperty('--k', String(k));
+    if (main) setFarZoom(k);
     if (main) { mainView.x = x; mainView.y = y; mainView.k = k; emitView(); }
     if (!cullTimer.current) cullTimer.current = window.setTimeout(computeVisible, 60);
   }, [main, computeVisible]);
@@ -712,7 +717,10 @@ function CanvasImpl({ graph, compounds, prefix = '', ro = false, main = false }:
     void dropOnWorkspace(list, { x: p.x - 72, y: p.y - 66 });
   };
 
-  const nodeIds: string[] = visible ? [...visible] : Object.keys(graph.nodes);
+  // Before the first cull has run, a big graph shows no nodes at all (the cull runs right after the first commit): mounting every node of a workspace of thousands, only to
+  // unmount nearly all of them a moment later, was the whole cost of opening one.
+  const allIds = Object.keys(graph.nodes);
+  const nodeIds: string[] = visible ? [...visible] : allIds.length >= CULL_FROM ? [] : allIds;
   const selSet = new Set(selection);
 
   return (

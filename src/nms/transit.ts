@@ -325,10 +325,14 @@ export const transitIn = (z: number, ox: number, oy: number, w: number, h: numbe
 export const transitBusy = () => [...cells.values()].some((v) => v === 'loading');
 export const clearTransit = () => { cells.clear(); stamp.clear(); failedAt.clear(); };
 
+/** How much of its full width a metro line has on the Map of a node. */
+export const THIN_TRANSIT = 0.6;
+
 /** Draws metro segments over a picture: a dark (or pale) edge, then the colour of the line. The width follows the zoom. */
-export function drawTransit(g: CanvasRenderingContext2D, segs: TransitSeg[], f: { W: number; ox: number; oy: number; w: number; h: number; z: number }, light: boolean): void {
+export function drawTransit(g: CanvasRenderingContext2D, segs: TransitSeg[], f: { W: number; ox: number; oy: number; w: number; h: number; z: number }, light: boolean, thin = false): void {
   if (!segs.length) return;
-  const wd = f.z >= 17 ? 6 : f.z >= 15 ? 4.6 : f.z >= 13 ? 3.4 : 2.6;
+  // `thin`: the Map on a node in the workspace — the lines are drawn lighter (about 60 %) so they do not drown the roads, buildings and names; the full-size window keeps the full weight
+  const wd = (f.z >= 17 ? 6 : f.z >= 15 ? 4.6 : f.z >= 13 ? 3.4 : 2.6) * (thin ? THIN_TRANSIT : 1);
   const shifts = f.ox < 0 || f.ox + f.w > f.W ? [-f.W, 0, f.W] : [0];
   const lod = 0.5, pad = wd + 4;
   const byColor = new Map<string, Path2D>();
@@ -350,7 +354,7 @@ export function drawTransit(g: CanvasRenderingContext2D, segs: TransitSeg[], f: 
   }
   g.save();
   g.lineCap = 'round'; g.lineJoin = 'round';
-  g.strokeStyle = light ? 'rgba(255,255,255,.85)' : 'rgba(0,0,0,.8)'; g.lineWidth = wd + 2;
+  g.strokeStyle = light ? 'rgba(255,255,255,.85)' : 'rgba(0,0,0,.8)'; g.lineWidth = wd + (thin ? 1.2 : 2);
   for (const p of byColor.values()) g.stroke(p);
   g.lineWidth = wd;
   for (const [c, p] of byColor) { g.strokeStyle = c; g.stroke(p); }

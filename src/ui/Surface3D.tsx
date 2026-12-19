@@ -11,7 +11,7 @@ import { CURVE_COLORS } from './EquationPlot';
 import { tr } from '../i18n';
 import { useStore } from '../state/store';
 import { GraphTools, clampZoom, useGraphGestures } from './useGraphGestures';
-import { asQuality, gateOpen, gateSpend, useVisible, type Quality } from '../nms/budget';
+import { asQuality, gateOpen, gateSpend, snapGet, snapPut, useFarZoom, useVisible, type Quality } from '../nms/budget';
 import '../nes/nes.css';
 
 export interface Cam { az: number; el: number; zoom: number; ox: number; oy: number }
@@ -157,7 +157,21 @@ export function paintSurface(g: CanvasRenderingContext2D, surf: SurfaceSet, o: P
   return cells;
 }
 
-export const Surface3D = memo(function Surface3D({ surf, detail = false, quality: qualityProp = 'auto' }: { surf: SurfaceSet; detail?: boolean; quality?: string }) {
+/** What a surface is called in the shared cache of still pictures: the same surface (nodes that draw the same equation share one) at the same size and grid. */
+const surfIds = new WeakMap<object, number>();
+let surfSeq = 0;
+const surfId = (s: object) => { let i = surfIds.get(s); if (i === undefined) { i = ++surfSeq; surfIds.set(s, i); } return i; };
+
+/** The 3D Graph of a node, or the full-size one. A node of a workspace zoomed so far out that the graph is a speck shows the plain outline of a surface instead (no canvas). */
+export const Surface3D = memo(function Surface3D(props: { surf: SurfaceSet; detail?: boolean; quality?: string }) {
+  const far = useFarZoom();
+  if (far && !props.detail) {
+    return <svg className="art meter" viewBox="0 0 100 40" preserveAspectRatio="none" role="img" aria-label={tr('3D graph of {title}', { title: props.surf.surfaces.map((s) => `z = ${s.expr}`).join(' ; ') })} data-i18n-exempt="math"><path d="M8 26 L34 12 L62 20 L90 8 M8 34 L34 22 L62 30 L90 18 M8 26 L8 34 M34 12 L34 22 M62 20 L62 30 M90 8 L90 18" fill="none" stroke="currentColor" strokeWidth="1.2" vectorEffect="non-scaling-stroke" strokeLinejoin="round" opacity=".45" /></svg>;
+  }
+  return <Surface3DImpl {...props} />;
+});
+
+const Surface3DImpl = memo(function Surface3DImpl({ surf, detail = false, quality: qualityProp = 'auto' }: { surf: SurfaceSet; detail?: boolean; quality?: string }) {
   useStore((s) => s.settings.language); // the accessible graph title changes with the interface language
   const quality: Quality = asQuality(qualityProp);
   const [cam, setCam] = useState<Cam>(CAM0);
@@ -176,7 +190,8 @@ export const Surface3D = memo(function Surface3D({ surf, detail = false, quality
   // On the node the drawing is square and fitted, never stretched: the picture keeps the shape it has, whatever the shape of the node
   const W = detail ? 720 : 100, H = detail ? 440 : 100;
   const light = quality === 'light';
-  const step = Math.max(1, Math.ceil(surf.nx / (detail ? (light ? 64 : 100) : (light ? 24 : 40))));
+  // on a node the grid is drawn at about 22 cells across (a node is a hundred pixels wide; the data keeps every point, the full-size window draws up to a hundred)
+  const step = Math.max(1, Math.ceil(surf.nx / (detail ? (light ? 64 : 100) : (light ? 14 : 22))));
   // the graph is centred in its frame (see fitOf), on the node and in the full-size window
   const fit = useMemo(() => fitOf(surf, W, H), [surf, W, H]);
   const { az, el, zoom, ox, oy } = cam;
@@ -199,7 +214,12 @@ export const Surface3D = memo(function Surface3D({ surf, detail = false, quality
     if (c.width !== cw || c.height !== ch) { c.width = cw; c.height = ch; }
     // while the surface is being turned or dragged, the grid is half as fine; it is drawn sharp as soon as the camera has been still for a moment
     const moving = detail && !sharp && t0 - camAt.current < 150 && surf.nx / step > 36;
+    // a node's picture is a still, and nodes that draw the same surface at the same size share it
+    const sk = detail ? '' : `s3|${surfId(surf)}|${cw}x${ch}|${step}`;
+    const hit = sk ? snapGet(sk) : undefined;
+    if (hit) { g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, cw, ch); g.drawImage(hit.canvas, 0, 0); return; }
     paintSurface(g, surf, { cam, W, H, fit, step: moving ? step * 2 : step, cssW: box.w, cssH: box.h, dpr: cw / box.w, detail });
+    if (sk) { const sc = document.createElement('canvas'); sc.width = cw; sc.height = ch; const sg = sc.getContext('2d'); if (sg) { sg.drawImage(c, 0, 0); snapPut(sk, { canvas: sc, partial: false }); } }
     if (!detail) gateSpend(performance.now() - t0);
     clearTimeout(fine.current);
     if (moving) fine.current = window.setTimeout(() => draw.current(undefined, true), 170);

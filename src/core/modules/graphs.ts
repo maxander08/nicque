@@ -3,7 +3,7 @@
 // surfaces, and the full-size window (pan, turn, zoom, full screen) is the Meter window, so nothing is drawn twice.
 import type { ModuleDef, ParamDef } from '../types';
 import { isEquation, splitEquations } from '../equation';
-import { buildSurfaces, type Source } from '../multivar';
+import { buildSurfaces, type Source, type SurfaceSet } from '../multivar';
 import { isObjectRow } from '../nesobject';
 import { decodeRows } from '../../nes/store';
 import { toPlain as nesPlain } from '../../nes/convert';
@@ -17,6 +17,20 @@ const base = { category: 'Behavior' as const, family: 'behavior' as const, size:
 const stripZ = (s: string) => s.replace(/^\s*(?:z|f\s*\(\s*x\s*,\s*y\s*\))\s*=(?!=)/i, '').trim();
 
 export { graph2d } from './graph2d';
+
+/** Surfaces already worked out, by what they were worked out from. A workspace of many 3D Graphs usually draws a few distinct surfaces many times over; the grid of one is built once
+ *  and shared (nothing reads a SurfaceSet to change it), so the thousandth copy costs a lookup. The least recently used go first. */
+const SURFACES = new Map<string, SurfaceSet>();
+const SURFACES_MAX = 400;
+function cachedSurfaces(sources: Source[], win: { xMin: number; xMax: number; yMin: number; yMax: number }, res: number, t: number): SurfaceSet {
+  const key = JSON.stringify([sources.map((s) => [s.src, s.nes ?? null]), win.xMin, win.xMax, win.yMin, win.yMax, res, t]);
+  const hit = SURFACES.get(key);
+  if (hit) { SURFACES.delete(key); SURFACES.set(key, hit); return hit; }
+  const surf = buildSurfaces(sources, [], win, res, t); // throws as before when the surface cannot be built (nothing is cached then)
+  SURFACES.set(key, surf);
+  if (SURFACES.size > SURFACES_MAX) SURFACES.delete(SURFACES.keys().next().value as string);
+  return surf;
+}
 
 const surfaceParams: ParamDef[] = [
   { ...(txt('expr', 'Equation', 'sin(x) * cos(y)', 'The surface z = ƒ(x, y): any expression in x and y (and t, the simulation time in seconds). Put one surface on each line, or split them with “;”, to draw several. A leading “z =” is fine. Used when no Equation is connected.', { multiline: true, maxLength: 6000, placeholder: 'z = sin(x) * cos(y)' })), noVars: ['x', 'y', 't'], nesKey: 'nes', nesMulti: true, pinType: 'nes' } as ParamDef,
@@ -52,7 +66,7 @@ export const graph3d: ModuleDef = {
     if (!(c.num('yMax') > c.num('yMin'))) { c.view({}); return c.fail('y max must be greater than y min.'); }
     const usesT = sources.some((s) => /\bt\b/.test(s.src));
     try {
-      const surf = buildSurfaces(sources, [], { xMin: c.num('xMin'), xMax: c.num('xMax'), yMin: c.num('yMin'), yMax: c.num('yMax') }, c.num('res'), usesT ? c.time / 1000 : 0);
+      const surf = cachedSurfaces(sources, { xMin: c.num('xMin'), xMax: c.num('xMax'), yMin: c.num('yMin'), yMax: c.num('yMax') }, c.num('res'), usesT ? c.time / 1000 : 0);
       if (surf.invalid > 0) c.warn('Parts of the surface are undefined or run off to infinity; they are left as gaps.');
       c.view({ surf, dim: '3d' });
     } catch (e) { c.view({}); return c.fail(e instanceof Error ? e.message : String(e)); }
